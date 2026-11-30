@@ -8,7 +8,8 @@
  * engine's own start/end/error events and timings for each.
  */
 import { ref, computed, onMounted } from 'vue'
-import { whenVoicesReady, englishVoices, chosenVoice, plainMode, setPlainMode, ttsSupported } from '@/lib/tts'
+import { whenVoicesReady, englishVoices, chosenVoice, plainMode, setPlainMode, ttsSupported, activeEngine } from '@/lib/tts'
+import { speakAudio, unlockAudio } from '@/lib/audioTts'
 import { useSettings } from '@/stores/settings'
 import { diagFlag, setDiagFlag } from '@/lib/audioSession'
 
@@ -35,6 +36,8 @@ function toggle (name) {
   add(`${name === 'noSession' ? '不設定音訊模式' : '不送靜音解鎖'}：${r.value ? '開' : '關'}（完全關掉 App 再打開才生效）`)
 }
 let n = 0
+const version = __APP_VERSION__
+const engineNow = activeEngine() === 'audio' ? '音檔' : '系統語音'
 
 function sessionType () {
   try { return navigator.audioSession ? navigator.audioSession.type : '（不支援）' } catch { return '（讀取失敗）' }
@@ -85,6 +88,20 @@ function run (label, { voice = null, lang = '', warm = false } = {}) {
   }
 }
 
+/** v6.2.1: the audio-file path itself — what iOS 27 actually uses now. */
+async function runAudio (label, text) {
+  const tag = `${++n}. ${label}`
+  const t0 = performance.now()
+  const c = unlockAudio()
+  add(`${tag}：已送出（AudioContext ${c ? c.state : '無'}）`)
+  try {
+    const ok = await speakAudio(text, { rate: 0.9 })
+    add(`${tag}：${ok ? '播完' : '被中斷'} ${Math.round(performance.now() - t0)}ms（AudioContext ${c?.state}）`)
+  } catch (e) {
+    add(`${tag}：失敗 ${e?.code || ''} ${e?.message || e}`)
+  }
+}
+
 const picked = () => voices.value.find(v => v.voiceURI === pick.value) || null
 const autoVoice = () => chosenVoice(settings.state.ttsVoiceURI)
 
@@ -101,6 +118,7 @@ function resetPlain () {
 }
 
 const report = computed(() => [
+  `版本: ${__APP_VERSION__}　發音來源: ${activeEngine() === 'audio' ? '音檔' : '系統語音'}`,
   `UA: ${navigator.userAgent}`,
   `voices: ${allCount.value} 個（英文 ${voices.value.length}）`,
   `自動選擇: ${auto.value}`,
@@ -145,6 +163,15 @@ async function copy () {
         <button class="btn btn--ghost btn--sm zh" @click="run('B 只設 en-US', { lang: 'en-US' })">B 只指定英文</button>
         <button class="btn btn--ghost btn--sm zh" @click="run('C 自動選擇的語音', { voice: autoVoice() })">C 自動選擇的語音</button>
         <button class="btn btn--ghost btn--sm zh" @click="run('D C＋靜音前導', { voice: autoVoice(), warm: true })">D C＋靜音前導</button>
+      </div>
+
+      <p class="note zh">
+        A～E 測的是系統語音（iOS 27 上本來就沒聲音）；<strong>F、G 測的是新的音檔播放</strong>。
+        版本 {{ version }}，目前發音來源：<strong>{{ engineNow }}</strong>。
+      </p>
+      <div class="diag__grid">
+        <button class="btn btn--ghost btn--sm zh" @click="runAudio('F 單字音檔', 'people')">F 單字音檔</button>
+        <button class="btn btn--ghost btn--sm zh" @click="runAudio('G Gemini 句子', 'Ted took the train to the airport.')">G Gemini 句子</button>
       </div>
 
       <div class="field">
