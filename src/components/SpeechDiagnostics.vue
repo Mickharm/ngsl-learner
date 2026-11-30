@@ -10,6 +10,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { whenVoicesReady, englishVoices, chosenVoice, plainMode, setPlainMode, ttsSupported } from '@/lib/tts'
 import { useSettings } from '@/stores/settings'
+import { diagFlag, setDiagFlag } from '@/lib/audioSession'
 
 const settings = useSettings()
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
@@ -22,6 +23,14 @@ const pick = ref('')
 const log = ref([])
 const plain = ref(plainMode())
 const session = ref(sessionType())
+const noSession = ref(diagFlag('noSession'))
+const noUnlock = ref(diagFlag('noUnlock'))
+function toggle (name, r) {
+  r.value = !r.value
+  setDiagFlag(name, r.value)
+  add(`${name === 'noSession' ? '不設定音訊模式' : '不送靜音解鎖'}：${r.value ? '開' : '關'}（完全關掉 App 再打開才生效）`)
+}
+let n = 0
 
 function sessionType () {
   try { return navigator.audioSession ? navigator.audioSession.type : '（不支援）' } catch { return '（讀取失敗）' }
@@ -48,7 +57,7 @@ function run (label, { voice = null, lang = '', warm = false } = {}) {
   if (!synth) return
   const t0 = performance.now()
   const ms = () => Math.round(performance.now() - t0)
-  const tag = `${log.value.length + 1}. ${label}`
+  const tag = `${++n}. ${label}`
   let started = false
   try {
     if (synth.speaking || synth.pending) synth.cancel()
@@ -93,6 +102,7 @@ const report = computed(() => [
   `自動選擇: ${auto.value}`,
   `audioSession: ${session.value}`,
   `預設語音模式: ${plain.value ? '是' : '否'}`,
+  `開關: 不設定音訊模式=${noSession.value ? '開' : '關'} 不送靜音解鎖=${noUnlock.value ? '開' : '關'}`,
   `英文語音: ${voices.value.slice(0, 12).map(v => `${v.name}/${v.lang}${v.localService ? '' : '/net'}${v.default ? '/default' : ''}`).join(', ')}`,
   '--',
   ...log.value
@@ -148,6 +158,21 @@ async function copy () {
         <button class="btn btn--quiet btn--sm" @click="setSession('playback')">audioSession → playback</button>
       </div>
 
+      <div class="diag__flags">
+        <p class="note zh">
+          乾淨啟動測試：兩個都打開 → <strong>從多工畫面把 App 完全關掉再打開</strong> →
+          直接進設定按 A。測完記得關回來。
+        </p>
+        <div class="row between">
+          <span class="label zh">不設定音訊模式（audioSession）</span>
+          <button class="toggle" :data-on="String(noSession)" :aria-pressed="noSession" @click="toggle('noSession', noSession)" />
+        </div>
+        <div class="row between">
+          <span class="label zh">不送靜音解鎖語音</span>
+          <button class="toggle" :data-on="String(noUnlock)" :aria-pressed="noUnlock" @click="toggle('noUnlock', noUnlock)" />
+        </div>
+      </div>
+
       <pre class="diag__log">{{ log.join('\n') || '（尚無紀錄）' }}</pre>
       <button class="btn btn--ghost btn--sm btn--block zh" @click="copy">複製診斷結果</button>
     </div>
@@ -161,6 +186,7 @@ async function copy () {
 .diag__info dd { margin: 0; overflow-wrap: anywhere; }
 .diag__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
 .diag__wrap { flex-wrap: wrap; }
+.diag__flags { display: grid; gap: var(--sp-2); }
 .diag .row .input { flex: 1; min-width: 0; }
 .diag__log {
   margin: 0; padding: var(--sp-3); max-height: 220px; overflow: auto;

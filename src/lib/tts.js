@@ -58,7 +58,7 @@
  * matters for the "read the whole article" button.
  */
 
-import { claimPlaybackSession } from './audioSession.js'
+import { claimPlaybackSession, diagFlag } from './audioSession.js'
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
 
@@ -213,7 +213,7 @@ export function primeAudio () {
   if (!synth || primed) return
   primed = true
   claimPlaybackSession()
-  if (!isSafari) return
+  if (!isSafari || diagFlag('noUnlock')) return
   try {
     const u = new SpeechSynthesisUtterance(' ')
     u.volume = 0
