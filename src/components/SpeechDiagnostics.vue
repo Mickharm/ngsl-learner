@@ -25,7 +25,11 @@ const plain = ref(plainMode())
 const session = ref(sessionType())
 const noSession = ref(diagFlag('noSession'))
 const noUnlock = ref(diagFlag('noUnlock'))
-function toggle (name, r) {
+// Called from the template with a name, never the ref: the template unwraps
+// refs, and v6.1.3 passed the unwrapped boolean here — the switches threw.
+const FLAGS = { noSession, noUnlock }
+function toggle (name) {
+  const r = FLAGS[name]
   r.value = !r.value
   setDiagFlag(name, r.value)
   add(`${name === 'noSession' ? '不設定音訊模式' : '不送靜音解鎖'}：${r.value ? '開' : '關'}（完全關掉 App 再打開才生效）`)
@@ -165,13 +169,15 @@ async function copy () {
         </p>
         <div class="row between">
           <span class="label zh">不設定音訊模式（audioSession）</span>
-          <button class="toggle" :data-on="String(noSession)" :aria-pressed="noSession" @click="toggle('noSession', noSession)" />
+          <button class="toggle" :data-on="String(noSession)" :aria-pressed="noSession" @click="toggle('noSession')" />
         </div>
         <div class="row between">
           <span class="label zh">不送靜音解鎖語音</span>
-          <button class="toggle" :data-on="String(noUnlock)" :aria-pressed="noUnlock" @click="toggle('noUnlock', noUnlock)" />
+          <button class="toggle" :data-on="String(noUnlock)" :aria-pressed="noUnlock" @click="toggle('noUnlock')" />
         </div>
       </div>
+
+      <a class="btn btn--ghost btn--sm btn--block zh" href="./tts-test.html" target="_blank" rel="noopener">開啟最乾淨的語音測試頁</a>
 
       <pre class="diag__log">{{ log.join('\n') || '（尚無紀錄）' }}</pre>
       <button class="btn btn--ghost btn--sm btn--block zh" @click="copy">複製診斷結果</button>

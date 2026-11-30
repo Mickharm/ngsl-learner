@@ -7,6 +7,16 @@
 
 ---
 
+## v6.1.4：iOS 27 無聲——診斷第三輪
+
+第二輪結果：`audioSession` 在執行中切到 `auto` 或 `playback` 都一樣沒聲音。v6.1.3 的兩個乾淨啟動開關按了沒反應——
+template 會自動解開 ref，傳進 `toggle()` 的是布林值，`r.value = …` 直接拋錯；改成傳名稱。
+
+新增 `public/tts-test.html`：不載入 App 任何程式的最小測試頁（只唸字／先播無聲音訊檔／playback／ambient／Web Audio 對照），
+用來分辨是 App 的程式讓語音沒聲音，還是這支 iPhone 的系統語音本身就沒聲音。
+
+---
+
 ## v6.1.3：iOS 27 無聲——診斷第二輪
 
 v6.1.2 的診斷結果（iPhone、Safari 27.2）：A～D 四種播放**全部都有 `start`、在 2–3 秒後 `end`，但全都沒有聲音**。

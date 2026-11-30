@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>語音測試</title>
+<!--
+  v6.1.4: the bare minimum, with none of the app loaded — no Vue, no tts.js,
+  no AudioContext, no audioSession, no unlock utterance — unless a button
+  below adds exactly one of them. If button 1 is silent here, the app's code
+  is not what silences speech on this device.
+-->
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 -apple-system, system-ui, sans-serif; margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; opacity: .8; font-size: 14px; }
+  button { display: block; width: 100%; margin: 0 0 10px; padding: 14px; font-size: 16px; border-radius: 12px; border: 1px solid #8886; background: #8881; color: inherit; text-align: left; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: #8882; padding: 12px; border-radius: 10px; min-height: 80px; }
+</style>
+</head>
+<body>
+<h1>語音測試</h1>
+<p>每個按鈕按一次，記下<b>哪幾個有聲音</b>。最後按「複製結果」貼回來。</p>
+<button id="b1">1. 只唸字（什麼都不加）</button>
+<button id="b2">2. 先播一段無聲音訊檔，再唸字</button>
+<button id="b3">3. audioSession = playback，再唸字</button>
+<button id="b4">4. audioSession = ambient，再唸字</button>
+<button id="b5">5. 對照：Web Audio 嗶一聲</button>
+<button id="b6">6. 只唸字（再一次）</button>
+<button id="copy">複製結果</button>
+<pre id="log"></pre>
+<script>
+(function () {
+  var logEl = document.getElementById('log')
+  var lines = []
+  function add (s) { lines.push(s); logEl.textContent = lines.join('\n') }
+  var synth = window.speechSynthesis
+  var standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
+  add('UA: ' + navigator.userAgent)
+  add('主畫面 App 模式: ' + (standalone ? '是' : '否（Safari 分頁）'))
+  add('speechSynthesis: ' + (synth ? '有' : '沒有'))
+  try { add('audioSession: ' + (navigator.audioSession ? navigator.audioSession.type : '不支援')) } catch (e) { add('audioSession 讀取失敗') }
+  function voicesLine () {
+    var v = synth ? synth.getVoices() : []
+    add('voices: ' + v.length + '，en-US: ' + v.filter(function (x) { return /^en-US/i.test(x.lang) }).map(function (x) { return x.name }).slice(0, 6).join(', '))
+  }
+  voicesLine()
+
+  var n = 0
+  function say (label) {
+    var tag = (++n) + '. ' + label
+    var t0 = performance.now(), started = false
+    function ms () { return Math.round(performance.now() - t0) }
+    var u = new SpeechSynthesisUtterance('apple. Ted took the train.')
+    u.lang = 'en-US'
+    u.onstart = function () { started = true; add(tag + '：開始 ' + ms() + 'ms') }
+    u.onend = function () { add(tag + '：結束 ' + ms() + 'ms') }
+    u.onerror = function (e) { add(tag + '：錯誤 ' + (e && e.error) + ' ' + ms() + 'ms') }
+    if (synth.speaking || synth.pending) synth.cancel()
+    synth.speak(u)
+    add(tag + '：已送出（speaking=' + synth.speaking + ' paused=' + synth.paused + '）')
+    setTimeout(function () { if (!started) add(tag + '：3 秒內沒開始') }, 3000)
+  }
+
+  // 0.2 s of 8 kHz mono silence as a WAV data URI
+  function silentWav () {
+    var len = 1600, buf = new ArrayBuffer(44 + len * 2), d = new DataView(buf)
+    function str (o, s) { for (var i = 0; i < s.length; i++) d.setUint8(o + i, s.charCodeAt(i)) }
+    str(0, 'RIFF'); d.setUint32(4, 36 + len * 2, true); str(8, 'WAVE'); str(12, 'fmt ')
+    d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true)
+    d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true)
+    str(36, 'data'); d.setUint32(40, len * 2, true)
+    var b = '', bytes = new Uint8Array(buf)
+    for (var i = 0; i < bytes.length; i++) b += String.fromCharCode(bytes[i])
+    return 'data:audio/wav;base64,' + btoa(b)
+  }
+
+  function setSession (t) {
+    try { navigator.audioSession.type = t; add('audioSession → ' + navigator.audioSession.type) } catch (e) { add('audioSession 設定失敗 ' + e) }
+  }
+
+  document.getElementById('b1').onclick = function () { say('只唸字') }
+  document.getElementById('b2').onclick = function () {
+    var a = new Audio(silentWav())
+    a.play().then(function () { add('無聲音訊：播放成功') }, function (e) { add('無聲音訊：失敗 ' + e) })
+    say('無聲音訊後唸字')
+  }
+  document.getElementById('b3').onclick = function () { setSession('playback'); say('playback 後唸字') }
+  document.getElementById('b4').onclick = function () { setSession('ambient'); say('ambient 後唸字') }
+  document.getElementById('b5').onclick = function () {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext, c = new C()
+      var o = c.createOscillator(), g = c.createGain()
+      g.gain.value = 0.15; o.frequency.value = 880; o.connect(g).connect(c.destination)
+      o.start(); o.stop(c.currentTime + 0.25)
+      add('Web Audio：已播放（state=' + c.state + '）')
+    } catch (e) { add('Web Audio 失敗 ' + e) }
+  }
+  document.getElementById('b6').onclick = function () { voicesLine(); say('只唸字（再一次）') }
+  document.getElementById('copy').onclick = function () {
+    navigator.clipboard.writeText(lines.join('\n')).then(function () { add('（已複製）') }, function () { add('無法複製，請截圖') })
+  }
+})()
+</script>
+</body>
+</html>
