@@ -12,6 +12,7 @@ import { testConnection, listModels, resolveModel } from '@/lib/gemini'
 import { whenVoicesReady, englishVoices, speak, ttsSupported } from '@/lib/tts'
 import { TOTAL_WORDS } from '@/config'
 import { soundEnabled, setSoundEnabled, sfx } from '@/lib/sfx'
+import SpeechDiagnostics from '@/components/SpeechDiagnostics.vue'
 
 const settings = useSettings()
 const auth = useAuth()
@@ -444,6 +445,7 @@ async function checkUpdate () {
         </div>
 
         <button class="btn btn--ghost btn--sm zh" @click="previewVoice">試聽（Ted took the ten o'clock train…）</button>
+        <SpeechDiagnostics />
       </template>
 
       <div class="row between">

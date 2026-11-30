@@ -211,6 +211,10 @@ await ctx.addInitScript(() => {
         voiceURI: u.voice?.voiceURI || '', cancelsAtSpeak: log.cancels
       })
       synth.speaking = true
+      // v6.1.2: a voice the OS lists but cannot render (iOS 27) is accepted
+      // and then never starts — no start, no end, no error.
+      if (log.brokenVoice && u.voice) return
+      setTimeout(() => u.onstart?.({}), 5)
       setTimeout(() => { synth.speaking = false; u.onend?.({}) }, 60)
     },
     cancel () { log.cancels++; synth.speaking = false; synth.pending = false },
@@ -1522,6 +1526,30 @@ await page.waitForTimeout(700)
     bare.length === 1 && bare[0].text === TEST_PHRASE,
     `${bare.length} utterance(s): ${JSON.stringify(bare.map(u => u.text.slice(0, 10)))}`
   ])
+
+  // v6.1.2: iOS 27 — the automatically chosen voice is accepted but never
+  // starts, so nothing at all is heard. The phrase has to be replayed with no
+  // explicit voice, and the device has to stay that way.
+  await tts.evaluate(() => { window.__tts.spoken = []; window.__tts.brokenVoice = true; localStorage.removeItem('ngsl.ttsPlain') })
+  await tts.locator('button:has-text("試聽")').first().click().catch(() => {})
+  await tts.waitForTimeout(3200)
+  const rescued = await tts.evaluate(() => ({ spoken: window.__tts.spoken, plain: localStorage.getItem('ngsl.ttsPlain') }))
+  const last = rescued.spoken[rescued.spoken.length - 1]
+  checks.push([
+    'a voice that never starts is replayed with the system default voice',
+    !!last && last.text === TEST_PHRASE && last.voiceURI === '' && last.volume > 0 && rescued.plain === '1',
+    JSON.stringify({ plain: rescued.plain, spoken: rescued.spoken.map(u => [u.text.slice(0, 8), u.voiceURI, u.volume]) })
+  ])
+  await tts.evaluate(() => { window.__tts.spoken = [] })
+  await tts.locator('button:has-text("試聽")').first().click().catch(() => {})
+  await tts.waitForTimeout(800)
+  const after = await tts.evaluate(() => window.__tts.spoken)
+  checks.push([
+    'once rescued, the next tap goes straight to the default voice',
+    after.length === 1 && after[0].voiceURI === '' && after[0].text === TEST_PHRASE,
+    JSON.stringify(after.map(u => [u.text.slice(0, 8), u.voiceURI]))
+  ])
+  await tts.evaluate(() => { window.__tts.brokenVoice = false; localStorage.removeItem('ngsl.ttsPlain') })
 
   await shot('21b-tts-settings')
   await tts.close()
