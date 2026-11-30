@@ -107,6 +107,15 @@ const wordOf = id => W[id]
   ok(sides.size === 2, 'the answer is not always on the same side')
 
   ok(contrastItems(W[3], W[4], 1).length === 5, 'a word without a sentence just has no gap item')
+  // v6.2.6: with only one sentence between them the round used to end on the
+  // same word twice whenever the word with the sentence came second
+  const alt = xs => xs.every((it, i) => i === 0 || it.targetId !== xs[i - 1].targetId)
+  for (const [a, b] of [[3, 4], [4, 3]]) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const xs = contrastItems(W[a], W[b], seed)
+      ok(xs.length === 5 && alt(xs), `only one word has a sentence (${a} then ${b}): the answer still changes side every time`, xs.map(i => i.targetId).join(''))
+    }
+  }
   ok(contrastItems(W[5], W[6], 1).length === 0, 'a pair whose short meanings coincide is not drilled: no question would have one answer')
   ok(contrastItems(W[1], W[7], 1).length === 0 && contrastItems(W[1], undefined, 1).length === 0, 'nor a pair with a meaning missing')
   ok(contrastItems(W[1], { ...W[1], id: 99 }, 1).length === 0, 'nor a word against itself')

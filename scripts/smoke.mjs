@@ -1746,7 +1746,7 @@ for (const [route, name] of [['#/errors', '17-errors'], ['#/stats', '18-stats'],
   await page.locator('button:has-text("開始分辨練習")').click().catch(() => {})
   await page.waitForTimeout(400)
   await shot('17d-contrast-drill')
-  let twoWay = true, answered = 0, alternates = true, lastSide = null
+  let twoWay = true, answered = 0, alternates = true, lastSide = null, lastPair = null, why = ''
   for (let i = 0; i < 40; i++) {
     if (await page.locator('.vsend').isVisible({ timeout: 200 }).catch(() => false)) break
     const n = await page.locator('.vs__opt').count().catch(() => 0)
@@ -1767,11 +1767,15 @@ for (const [route, name] of [['#/errors', '17-errors'], ['#/stats', '18-stats'],
       else target = ws.find(w => (w.examples || []).some(e => { const [a, b] = prompt.split('＿＿＿'); return e.en.startsWith(a) && e.en.endsWith(b) }))
       if (!target) return -1
       const want = kind.includes('哪一個意思') ? short(target) : target.headword
-      return { i: opts.indexOf(want), side: heads.indexOf(target.headword) }
+      return { i: opts.indexOf(want), side: heads.indexOf(target.headword), pair: heads.join('|') }
     })
     if (idx === -1 || idx.i < 0) { twoWay = false; break }
-    if (lastSide !== null && idx.side === lastSide) alternates = false
+    // only within one pair: the next pair is two other words, and which of
+    // them comes first says nothing about the last pair's answer
+    if (idx.pair !== lastPair) lastSide = null
+    if (lastSide !== null && idx.side === lastSide) { alternates = false; why = `${idx.pair}: item ${answered + 1} has the same answer as the one before` }
     lastSide = idx.side
+    lastPair = idx.pair
     await page.locator('.vs__opt').nth(idx.i).click().catch(() => {})
     await page.waitForTimeout(250)
     await page.locator('.err > button.btn--primary').click().catch(() => {})
@@ -1779,7 +1783,7 @@ for (const [route, name] of [['#/errors', '17-errors'], ['#/stats', '18-stats'],
     answered++
   }
   checks.push(['the contrast drill asks only two-way questions between the pair', twoWay && answered >= 4, `${answered} items, two-way=${twoWay}`])
-  checks.push(['and the answer changes side every time', alternates, 'two items in a row had the same word as the answer'])
+  checks.push(['and the answer changes side every time', alternates, why || `${answered} items`])
   await shot('17e-contrast-done')
   const clean1 = await store('progress', (s, p) => s.confusions[`${p.a}|${p.b}`]?.clean, pair)
   checks.push(['a clean round is remembered but does not retire the pair yet', clean1 === 1, `clean=${clean1}`])

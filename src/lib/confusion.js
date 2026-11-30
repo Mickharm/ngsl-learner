@@ -192,10 +192,14 @@ export function contrastItems (wa, wb, seed = 1) {
     return out
   }
   const A = make(wa, wb), B = make(wb, wa)
-  // interleave A, B, A, B … so the answer changes side every time
-  for (let i = 0; i < Math.max(A.length, B.length); i++) {
-    if (A[i]) items.push(A[i])
-    if (B[i]) items.push(B[i])
+  // interleave so the answer changes side every time. The side with more
+  // items goes first: when only the second word had a sentence to blank, the
+  // round used to end B, B — and "it was that one last time, so it's the
+  // other one now" stopped being a safe guess only on the last item (v6.2.6).
+  const [first, second] = B.length > A.length ? [B, A] : [A, B]
+  for (let i = 0; i < first.length; i++) {
+    items.push(first[i])
+    if (second[i]) items.push(second[i])
   }
   return items
 }
