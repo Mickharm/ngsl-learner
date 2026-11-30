@@ -211,10 +211,6 @@ await ctx.addInitScript(() => {
         voiceURI: u.voice?.voiceURI || '', cancelsAtSpeak: log.cancels
       })
       synth.speaking = true
-      // v6.1.2: a voice the OS lists but cannot render (iOS 27) is accepted
-      // and then never starts — no start, no end, no error.
-      if (log.brokenVoice && u.voice) return
-      setTimeout(() => u.onstart?.({}), 5)
       setTimeout(() => { synth.speaking = false; u.onend?.({}) }, 60)
     },
     cancel () { log.cancels++; synth.speaking = false; synth.pending = false },
@@ -1527,30 +1523,6 @@ await page.waitForTimeout(700)
     `${bare.length} utterance(s): ${JSON.stringify(bare.map(u => u.text.slice(0, 10)))}`
   ])
 
-  // v6.1.2: iOS 27 — the automatically chosen voice is accepted but never
-  // starts, so nothing at all is heard. The phrase has to be replayed with no
-  // explicit voice, and the device has to stay that way.
-  await tts.evaluate(() => { window.__tts.spoken = []; window.__tts.brokenVoice = true; localStorage.removeItem('ngsl.ttsPlain') })
-  await tts.locator('button:has-text("試聽")').first().click().catch(() => {})
-  await tts.waitForTimeout(3200)
-  const rescued = await tts.evaluate(() => ({ spoken: window.__tts.spoken, plain: localStorage.getItem('ngsl.ttsPlain') }))
-  const last = rescued.spoken[rescued.spoken.length - 1]
-  checks.push([
-    'a voice that never starts is replayed with the system default voice',
-    !!last && last.text === TEST_PHRASE && last.voiceURI === '' && last.volume > 0 && rescued.plain === '1',
-    JSON.stringify({ plain: rescued.plain, spoken: rescued.spoken.map(u => [u.text.slice(0, 8), u.voiceURI, u.volume]) })
-  ])
-  await tts.evaluate(() => { window.__tts.spoken = [] })
-  await tts.locator('button:has-text("試聽")').first().click().catch(() => {})
-  await tts.waitForTimeout(800)
-  const after = await tts.evaluate(() => window.__tts.spoken)
-  checks.push([
-    'once rescued, the next tap goes straight to the default voice',
-    after.length === 1 && after[0].voiceURI === '' && after[0].text === TEST_PHRASE,
-    JSON.stringify(after.map(u => [u.text.slice(0, 8), u.voiceURI]))
-  ])
-  await tts.evaluate(() => { window.__tts.brokenVoice = false; localStorage.removeItem('ngsl.ttsPlain') })
-
   await shot('21b-tts-settings')
   await tts.close()
 }
@@ -1561,6 +1533,7 @@ await page.waitForTimeout(700)
 {
   const au = await ctx.newPage()
   const calls = { list: 0, tts: 0 }
+  const sent = []
   await au.route('**/generativelanguage.googleapis.com/**', async route => {
     const req = route.request()
     if (req.method() === 'GET') {
@@ -1572,9 +1545,18 @@ await page.waitForTimeout(700)
     }
     if ((req.postData() || '').includes('"AUDIO"')) {
       calls.tts++
+      sent.push(JSON.parse(req.postData()).contents?.[0]?.parts?.map(p => p.text).join('|'))
+      // what Gemini 3.8 TTS sends: a WAV file — header, samples, C2PA trailer
       const pcm = Buffer.alloc(24000 * 2 * 0.2)   // 0.2 s of silence
+      const head = Buffer.alloc(44)
+      head.write('RIFF', 0); head.writeUInt32LE(0xFFFFFFFF, 4); head.write('WAVEfmt ', 8)
+      head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22)
+      head.writeUInt32LE(24000, 24); head.writeUInt32LE(48000, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34)
+      head.write('data', 36); head.writeUInt32LE(0xFFFFFFFF, 40)
+      const junk = Buffer.alloc(6000, 0x7f)
+      const tail = Buffer.alloc(8); tail.write('C2PA', 0); tail.writeUInt32LE(junk.length, 4)
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({
-        candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm.toString('base64') } }] } }]
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: Buffer.concat([head, pcm, tail, junk]).toString('base64') } }] } }]
       }) })
     }
     return route.fallback()
@@ -1597,6 +1579,26 @@ await page.waitForTimeout(700)
     'in audio mode a sentence is voiced by Gemini TTS, not handed to system speech',
     calls.tts === 1 && sys1 === 0,
     `tts calls=${calls.tts} list calls=${calls.list} system utterances=${sys1}`
+  ])
+  // v6.2.4: Gemini 3.8 reads every word it is given — an instruction in the
+  // request was spoken before each sentence on the phone
+  checks.push([
+    'the request to Gemini is the sentence and nothing else',
+    sent.length === 1 && sent[0] === TEST_PHRASE,
+    JSON.stringify(sent)
+  ])
+  // … and its answer is a WAV file with a credentials trailer; only the
+  // samples may be kept (the trailer played as a burst of static)
+  const kept = await au.evaluate(async () => {
+    const c = await caches.open('ngsl-tts-v2')
+    const keys = await c.keys()
+    const r = keys.length ? await c.match(keys[0]) : null
+    return r ? { n: keys.length, bytes: (await r.arrayBuffer()).byteLength, rate: r.headers.get('x-rate') } : { n: 0 }
+  })
+  checks.push([
+    'only the samples of Gemini\'s WAV are kept — no header, no C2PA trailer',
+    kept.n === 1 && kept.bytes === 24000 * 2 * 0.2 && kept.rate === '24000',
+    JSON.stringify(kept)
   ])
   const model = await au.evaluate(() => localStorage.getItem('ngsl.ttsModel'))
   checks.push(['the TTS model is found from the key\'s model list and remembered', model === 'gemini-9-flash-tts', `model=${model}`])

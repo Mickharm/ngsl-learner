@@ -58,7 +58,7 @@
  * matters for the "read the whole article" button.
  */
 
-import { claimPlaybackSession, diagFlag } from './audioSession.js'
+import { claimPlaybackSession } from './audioSession.js'
 import { speakAudio, stopAudio, unlockAudio } from './audioTts.js'
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
@@ -73,27 +73,6 @@ let queued = 0
 let unlocking = false
 /** Last moment the engine was handed audio; the stream stays open a while. */
 let lastAudioAt = 0
-
-/**
- * Plain mode: no explicit voice, no silent lead-in — just text and en-US.
- *
- * v6.1.2: after the iOS 27 update a learner heard no speech at all (Settings'
- * preview included) while the Web Audio game sounds still played, silent
- * switch off, voice left on automatic. The ranking picks a voice by name and
- * hands it to the engine explicitly; a voice the OS lists but cannot render
- * is silence with no exception. When a phrase does not *start* within
- * START_MS, it is replayed in plain mode, and the device stays in plain mode
- * (remembered, resettable from the speech diagnostics in Settings).
- */
-const PLAIN_KEY = 'ngsl.ttsPlain'
-let plain = (() => { try { return localStorage.getItem(PLAIN_KEY) === '1' } catch { return false } })()
-const START_MS = 2000
-
-export function plainMode () { return plain }
-export function setPlainMode (on) {
-  plain = !!on
-  try { on ? localStorage.setItem(PLAIN_KEY, '1') : localStorage.removeItem(PLAIN_KEY) } catch { /* ignore */ }
-}
 
 /** Engine settle margin after a cancel, in ms. Below ~60 ms Chromium still clips. */
 const SETTLE_MS = 150
@@ -126,7 +105,7 @@ const ENGINE_KEY = 'ngsl.ttsEngine'
  * The silence cannot be detected from script, so it is keyed on the version
  * Safari reports. Every browser on iOS is WebKit; Chrome/Firefox on iOS do
  * not report `Version/`, so they keep system speech unless set by hand.
- * Exported for scripts/test-tts.mjs.
+ * Exported for scripts/test-audio-tts.mjs.
  */
 export function speechIsSilent (ua = '', touchPoints = 0) {
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)
@@ -253,7 +232,7 @@ export function primeAudio () {
   if (!synth) return
   primed = true
   claimPlaybackSession()
-  if (!isSafari || diagFlag('noUnlock')) return
+  if (!isSafari) return
   try {
     const u = new SpeechSynthesisUtterance(' ')
     u.volume = 0
@@ -319,62 +298,34 @@ export function warmUpText (leadIn = 2) {
   return n ? WARM_UNIT.repeat(n).trim() : ''
 }
 
-/** The voice automatic selection would use, for the diagnostics panel. */
-export function chosenVoice (voiceURI = '') { return pickVoice(voiceURI) }
-
 /** Queue one utterance and resolve when it finishes. Never awaits first. */
-function utter (text, opts) {
-  const { rate, voiceURI, pitch, volume, leadIn } = opts
-  const usePlain = plain
+function utter (text, { rate, voiceURI, pitch, volume, leadIn }) {
   return new Promise(resolve => {
     let keepalive = null
-    let watchdog = null
     let settled = false
-    let started = false
     const finish = ok => {
       if (settled) return
       settled = true
       lastAudioAt = Date.now()
       if (keepalive) clearInterval(keepalive)
-      clearTimeout(watchdog)
       resolve(ok)
-    }
-    // The phrase never started (or ended/failed without starting): switch
-    // this device to plain mode and replay once. Already plain → give up.
-    const fallBack = () => {
-      if (settled) return
-      if (usePlain) return finish(false)
-      settled = true
-      clearTimeout(watchdog)
-      if (keepalive) clearInterval(keepalive)
-      setPlainMode(true)
-      try { synth.cancel() } catch { /* ignore */ }
-      unlocking = false
-      setTimeout(() => utter(text, opts).then(resolve), SETTLE_MS)
     }
 
     try {
       const u = new SpeechSynthesisUtterance(String(text))
-      const v = usePlain ? null : pickVoice(voiceURI)
+      const v = pickVoice(voiceURI)
       if (v) { u.voice = v; u.lang = v.lang }
       else u.lang = 'en-US'
       u.rate = Math.min(2, Math.max(0.5, rate))
       u.pitch = pitch
       u.volume = volume
 
-      u.onstart = () => { started = true; clearTimeout(watchdog) }
-      u.onend = () => started ? finish(true) : fallBack()
-      u.onerror = e => {
-        // A cancel from a newer tap is not a broken voice.
-        if (started || e?.error === 'interrupted' || e?.error === 'canceled') finish(false)
-        else fallBack()
-      }
+      u.onend = () => finish(true)
+      u.onerror = () => finish(false)
 
       // Safari occasionally drops onend; bound the wait by a length estimate.
       const budget = 1600 + (String(text).length / Math.max(0.5, rate)) * 90
-      // Not started yet is the watchdog's call, not a dropped onend.
-      const endGuard = () => { if (settled) return; started ? finish(true) : setTimeout(endGuard, 500) }
-      setTimeout(endGuard, budget)
+      setTimeout(() => finish(true), budget)
 
       // Chromium halts synthesis at ~15 s. Pumping pause/resume keeps a long
       // passage (the "朗讀全文" button) running to the end.
@@ -388,7 +339,7 @@ function utter (text, opts) {
       // Cause 2: pay the audio-stream ramp with silence, but only when the
       // stream is actually cold. Same voice and same tick as the phrase, so
       // the engine runs straight from one into the other without going idle.
-      const warm = usePlain ? '' : warmUpText(leadIn)
+      const warm = warmUpText(leadIn)
       if (warm && Date.now() - lastAudioAt > COLD_MS) {
         const w = new SpeechSynthesisUtterance(warm)
         if (v) { w.voice = v; w.lang = v.lang }
@@ -401,8 +352,6 @@ function utter (text, opts) {
 
       lastAudioAt = Date.now()
       synth.speak(u)
-      // Measured from the queueing, so the lead-in's own length counts too.
-      watchdog = setTimeout(() => { if (!started) fallBack() }, START_MS + (warm ? 1500 : 0))
     } catch {
       finish(false)
     }

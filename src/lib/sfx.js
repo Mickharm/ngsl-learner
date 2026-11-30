@@ -11,8 +11,6 @@
  * so the context is created lazily on the first sound (always inside a tap).
  */
 import { claimPlaybackSession } from './audioSession.js'
-import { activeEngine } from './tts.js'
-import { unlockAudio, keepAlive } from './audioTts.js'
 
 const LS = 'ngsl.sound'
 /** Suspend the context this long after the last sound, in ms. */
@@ -64,14 +62,6 @@ const SOUNDS = {
 
 export function sfx (name) {
   if (!enabled) return
-  // v6.2.3: in audio mode the chimes share speech's context, which is never
-  // suspended between sounds (see keepAlive in audioTts.js)
-  if (activeEngine() === 'audio') {
-    const c = unlockAudio()
-    if (!c || !SOUNDS[name]) return
-    try { SOUNDS[name](c); keepAlive() } catch { /* garnish */ }
-    return
-  }
   const c = ac()
   if (!c || !SOUNDS[name]) return
   try {

@@ -12,7 +12,6 @@ import { testConnection, listModels, resolveModel } from '@/lib/gemini'
 import { whenVoicesReady, englishVoices, speak, ttsSupported, ttsEngineSetting, setTtsEngine, activeEngine } from '@/lib/tts'
 import { TOTAL_WORDS } from '@/config'
 import { soundEnabled, setSoundEnabled, sfx } from '@/lib/sfx'
-import SpeechDiagnostics from '@/components/SpeechDiagnostics.vue'
 
 const settings = useSettings()
 const auth = useAuth()
@@ -418,7 +417,7 @@ async function checkUpdate () {
             目前使用：<strong>{{ engineNow === 'audio' ? '音檔' : '系統語音' }}</strong>。
             iOS 27 的 Safari 網頁語音會「有在唸但沒有聲音」，所以改播音檔：單字是預錄的，
             句子用 Gemini 產生（需要 API Key，每句只產生一次、存在這台裝置）。
-            音檔模式下語速只分「一般／慢」，下面的語音選單不適用。
+            音檔模式下語速只分「一般／慢」（語速調到 0.85 以下才會放慢），下面的語音選單與前置留白不適用。
           </p>
         </div>
 
@@ -469,7 +468,6 @@ async function checkUpdate () {
         </div>
 
         <button class="btn btn--ghost btn--sm zh" @click="previewVoice">試聽（Ted took the ten o'clock train…）</button>
-        <SpeechDiagnostics />
       </template>
 
       <div class="row between">
