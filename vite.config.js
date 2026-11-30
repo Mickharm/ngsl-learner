@@ -70,6 +70,12 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
+            // v6.2.0: headword audio, fetched on first play, then offline
+            urlPattern: /\/audio\/words\/[a-z]+\.m4a$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'word-audio', expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 365 } }
+          },
+          {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
             options: { cacheName: 'google-fonts', expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 365 } }

@@ -5,10 +5,27 @@ import { ensureLatest } from './lib/updater'
 import App from './App.vue'
 import router from './router'
 import './styles/main.css'
+import base from './data/words.base.json'
+import { setHeadwords, setKeyProvider } from './lib/audioTts'
+import { setFallbackNotifier } from './lib/tts'
+import { useSettings } from './stores/settings'
+import { useToast } from './stores/toast'
 
 const app = createApp(App)
 app.use(createPinia())
 app.use(router)
+
+// v6.2.0: audio-file speech for devices whose Web Speech is silent (iOS 27)
+setHeadwords(base.map(w => w.h))
+setKeyProvider(() => useSettings().state.geminiKey)
+const FALLBACK = {
+  nokey: '句子發音需要 Gemini API Key（設定頁），先改用系統語音',
+  quota: 'Gemini 語音今天的額度用完了，句子先改用系統語音',
+  nomodel: '這把 Gemini Key 沒有可用的語音模型，句子先改用系統語音',
+  nofile: '單字音檔下載失敗（網路？），先改用系統語音'
+}
+setFallbackNotifier(code => useToast().push(FALLBACK[code] || '語音產生失敗，先改用系統語音', { kind: 'warn', ms: 4200 }))
+
 app.mount('#app')
 
 /**

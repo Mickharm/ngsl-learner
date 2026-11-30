@@ -1555,6 +1555,74 @@ await page.waitForTimeout(700)
   await tts.close()
 }
 
+/* ------------------------------------------------------------------ *
+ * v6.2.0 — audio-file speech (what iOS 27 gets)
+ * ------------------------------------------------------------------ */
+{
+  const au = await ctx.newPage()
+  const calls = { list: 0, tts: 0 }
+  await au.route('**/generativelanguage.googleapis.com/**', async route => {
+    const req = route.request()
+    if (req.method() === 'GET') {
+      calls.list++
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ models: [
+        { name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent'] },
+        { name: 'models/gemini-9-flash-tts', supportedGenerationMethods: ['generateContent'] }
+      ] }) })
+    }
+    if ((req.postData() || '').includes('"AUDIO"')) {
+      calls.tts++
+      const pcm = Buffer.alloc(24000 * 2 * 0.2)   // 0.2 s of silence
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm.toString('base64') } }] } }]
+      }) })
+    }
+    return route.fallback()
+  })
+  const wordFiles = []
+  au.on('response', r => { if (/\/audio\/words\/[a-z]+\.m4a$/.test(r.url())) wordFiles.push([r.url().split('/').pop(), r.status()]) })
+
+  await au.goto(URL_BASE + '#/settings', { waitUntil: 'networkidle' })
+  await au.evaluate(() => { localStorage.setItem('ngsl.ttsEngine', 'audio'); localStorage.removeItem('ngsl.ttsModel') })
+  await au.reload({ waitUntil: 'networkidle' })
+  await au.waitForTimeout(800)
+  const shown = await au.locator('#engine').inputValue().catch(() => '')
+  checks.push(['the speech source setting reads back what was chosen', shown === 'audio', `select=${shown}`])
+
+  await au.evaluate(() => { window.__tts.spoken = [] })
+  await au.locator('button:has-text("試聽")').first().click().catch(() => {})
+  await au.waitForTimeout(1500)
+  const sys1 = await au.evaluate(() => window.__tts.spoken.filter(u => u.volume > 0).length)
+  checks.push([
+    'in audio mode a sentence is voiced by Gemini TTS, not handed to system speech',
+    calls.tts === 1 && sys1 === 0,
+    `tts calls=${calls.tts} list calls=${calls.list} system utterances=${sys1}`
+  ])
+  const model = await au.evaluate(() => localStorage.getItem('ngsl.ttsModel'))
+  checks.push(['the TTS model is found from the key\'s model list and remembered', model === 'gemini-9-flash-tts', `model=${model}`])
+
+  await au.locator('button:has-text("試聽")').first().click().catch(() => {})
+  await au.waitForTimeout(1200)
+  checks.push(['the same sentence a second time costs no request', calls.tts === 1, `tts calls=${calls.tts}`])
+
+  await au.goto(URL_BASE + '#/browse', { waitUntil: 'networkidle' })
+  await au.waitForTimeout(800)
+  await au.evaluate(() => { window.__tts.spoken = [] })
+  const ttsBefore = calls.tts
+  await au.locator('.audio').first().click().catch(() => {})
+  await au.waitForTimeout(1500)
+  const sys2 = await au.evaluate(() => window.__tts.spoken.filter(u => u.volume > 0).map(u => u.text))
+  checks.push([
+    'in audio mode a headword plays its pre-recorded file',
+    wordFiles.length >= 1 && wordFiles.every(([, st]) => st === 200) && calls.tts === ttsBefore,
+    `files=${JSON.stringify(wordFiles)} tts calls=${calls.tts - ttsBefore}`
+  ])
+  checks.push(['… and is not also handed to system speech', sys2.length === 0, JSON.stringify(sys2)])
+
+  await au.evaluate(() => { localStorage.removeItem('ngsl.ttsEngine'); localStorage.removeItem('ngsl.ttsModel') })
+  await au.close()
+}
+
 // remaining screens
 for (const [route, name] of [['#/errors', '17-errors'], ['#/stats', '18-stats'], ['#/browse', '19-browse'], ['#/travel', '20-travel'], ['#/courses', '20b-courses'], ['#/me', '20c-me'], ['#/settings', '21-settings'], ['#/summary', '22-summary']]) {
   await page.goto(URL_BASE + route, { waitUntil: 'networkidle' })

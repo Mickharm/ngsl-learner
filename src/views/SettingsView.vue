@@ -9,7 +9,7 @@ import { useWords } from '@/stores/words'
 import { useSession } from '@/stores/session'
 import { useToast } from '@/stores/toast'
 import { testConnection, listModels, resolveModel } from '@/lib/gemini'
-import { whenVoicesReady, englishVoices, speak, ttsSupported } from '@/lib/tts'
+import { whenVoicesReady, englishVoices, speak, ttsSupported, ttsEngineSetting, setTtsEngine, activeEngine } from '@/lib/tts'
 import { TOTAL_WORDS } from '@/config'
 import { soundEnabled, setSoundEnabled, sfx } from '@/lib/sfx'
 import SpeechDiagnostics from '@/components/SpeechDiagnostics.vue'
@@ -106,6 +106,15 @@ async function pregenerate () {
 function stopBulk () {
   bulkAbort?.abort()
   bulk.value = { ...bulk.value, running: false }
+}
+
+/* ---- engine (v6.2.0) ---- */
+const engine = ref(ttsEngineSetting())
+const engineNow = ref(activeEngine())
+function setEngine (v) {
+  setTtsEngine(v)
+  engine.value = v
+  engineNow.value = activeEngine()
 }
 
 /* ---- voices ---- */
@@ -398,6 +407,21 @@ async function checkUpdate () {
       <div v-if="!ttsSupported" class="note zh">這個瀏覽器不支援語音合成。</div>
 
       <template v-else>
+        <div class="field">
+          <label class="label zh" for="engine">發音來源</label>
+          <select id="engine" class="input" :value="engine" @change="setEngine($event.target.value)">
+            <option value="auto">自動（iOS 27 改用音檔）</option>
+            <option value="system">系統語音</option>
+            <option value="audio">音檔</option>
+          </select>
+          <p class="note zh">
+            目前使用：<strong>{{ engineNow === 'audio' ? '音檔' : '系統語音' }}</strong>。
+            iOS 27 的 Safari 網頁語音會「有在唸但沒有聲音」，所以改播音檔：單字是預錄的，
+            句子用 Gemini 產生（需要 API Key，每句只產生一次、存在這台裝置）。
+            音檔模式下語速只分「一般／慢」，下面的語音選單不適用。
+          </p>
+        </div>
+
         <div class="field">
           <div class="row between">
             <label class="label" for="rate">語速</label>

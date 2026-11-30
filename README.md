@@ -7,6 +7,29 @@
 
 ---
 
+## v6.2.0：iOS 27 改播音檔
+
+**結論**：iOS 27 Safari 的 Web Speech 合成本身沒有聲音——不載入 App 任何程式的 `tts-test.html` 在 Safari 分頁一樣
+「有 start、有 end、沒聲音」；同一支手機的系統「朗讀所選範圍」有聲、Web Audio 嗶聲有聲。不是 App 的程式能修的，
+所以在這些裝置上改成**自己產生音檔、用 Web Audio 播**（`src/lib/audioTts.js`，所有發音都經過 `speak()`，呼叫端不用改）。
+
+| 內容 | 來源 | 存放 |
+|---|---|---|
+| 2801 個單字 | 預錄音檔 `public/audio/words/<字>.m4a`（macOS `say` 的 Samantha，AAC 32 kbps，約 7 KB／字，共 24 MB）；`npm run build:audio` 重建 | GitHub Pages；手機第一次播放某字才下載，Service Worker 快取 `word-audio`，之後離線可播 |
+| 例句、故事、短文、對話 | Gemini TTS（學習者自己的 Key；從 ListModels 挑含 `tts` 的 flash 模型、記在 `ngsl.ttsModel`） | 手機的 Cache Storage `ngsl-tts-v1`，同一句只產生一次（PCM 約 48 KB／秒） |
+
+- **何時用音檔**：設定 › 發音 › 發音來源（每台裝置各自設定，`ngsl.ttsEngine`）。「自動」＝iPhone／iPad 的 Safari 回報 `Version/27` 以上才用音檔；iOS 26 等其他裝置照舊用系統語音。iOS 上的 Chrome 不回報版本，要手動切
+- **語速與音高**：不拉伸音訊（會變調）。慢速 → 要求 Gemini 慢慢唸；應答聽力的第二個說話者（pitch > 1）→ 換一個 Gemini 語音
+- **失敗時**：沒有 Key、額度用完、找不到語音模型、單字檔下載失敗 → 退回系統語音，每種原因提示一次
+- **授權**：單字音檔由 macOS 系統語音產生，用於這個三人使用的非商業 App
+
+**驗證**：`test-audio-tts`（iOS 27／26／iPad／Mac／Chrome iOS／Android 的判斷、單字比對、2801 個檔案齊全、模型挑選、PCM 轉換）；
+smoke 新增 6 項（設定讀回、句子走 Gemini TTS 不走系統語音、模型記住、同一句第二次不再請求、單字播預錄檔、不重複交給系統語音），smoke 全過。
+
+**沒驗證的**：iPhone 上實際聽得到（Web Audio 嗶聲在同一支手機確認有聲，播放路徑相同）；Gemini TTS 的免費額度（官方未公布，有回報每日約 10 次）。
+
+---
+
 ## v6.1.4：iOS 27 無聲——診斷第三輪
 
 第二輪結果：`audioSession` 在執行中切到 `auto` 或 `playback` 都一樣沒聲音。v6.1.3 的兩個乾淨啟動開關按了沒反應——

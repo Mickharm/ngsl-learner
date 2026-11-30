@@ -59,6 +59,7 @@
  */
 
 import { claimPlaybackSession, diagFlag } from './audioSession.js'
+import { speakAudio, stopAudio, unlockAudio } from './audioTts.js'
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
 
@@ -113,7 +114,44 @@ const UNLOCK_MS = 2000
  */
 const WARM_UNIT = 'a '
 
-export const ttsSupported = !!synth
+export const ttsSupported = !!synth ||
+  (typeof window !== 'undefined' && !!(window.AudioContext || window.webkitAudioContext))
+
+/* ---------- engine: system speech or audio files (v6.2.0) ---------- */
+
+const ENGINE_KEY = 'ngsl.ttsEngine'
+
+/**
+ * iOS 27 WebKit: Web Speech fires start/end with no sound (see audioTts.js).
+ * The silence cannot be detected from script, so it is keyed on the version
+ * Safari reports. Every browser on iOS is WebKit; Chrome/Firefox on iOS do
+ * not report `Version/`, so they keep system speech unless set by hand.
+ * Exported for scripts/test-tts.mjs.
+ */
+export function speechIsSilent (ua = '', touchPoints = 0) {
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)
+  const v = Number((ua.match(/Version\/(\d+)/) || [])[1] || 0)
+  return ios && v >= 27
+}
+
+/** 'auto' | 'system' | 'audio' — per device, not synced. */
+export function ttsEngineSetting () {
+  try { return localStorage.getItem(ENGINE_KEY) || 'auto' } catch { return 'auto' }
+}
+export function setTtsEngine (v) {
+  try { v === 'auto' ? localStorage.removeItem(ENGINE_KEY) : localStorage.setItem(ENGINE_KEY, v) } catch { /* ignore */ }
+}
+export function activeEngine () {
+  const set = ttsEngineSetting()
+  if (set === 'audio' || set === 'system') return set
+  if (typeof navigator === 'undefined') return 'system'
+  return speechIsSilent(navigator.userAgent, navigator.maxTouchPoints || 0) ? 'audio' : 'system'
+}
+
+let onFallback = () => {}
+/** main.js hands in a toast; called once per reason per page life. */
+export function setFallbackNotifier (fn) { onFallback = fn }
+const told = new Set()
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
@@ -210,7 +248,9 @@ function pickVoice (voiceURI) {
  * at the top of the file.
  */
 export function primeAudio () {
-  if (!synth || primed) return
+  if (primed) return
+  if (activeEngine() === 'audio') unlockAudio()
+  if (!synth) return
   primed = true
   claimPlaybackSession()
   if (!isSafari || diagFlag('noUnlock')) return
@@ -376,7 +416,21 @@ function utter (text, opts) {
  * @param {{rate?:number, voiceURI?:string, pitch?:number, volume?:number, leadIn?:number}} opts
  */
 export function speak (text, opts = {}) {
-  if (!synth || !text) return Promise.resolve(false)
+  if (!text) return Promise.resolve(false)
+  if (activeEngine() === 'audio') {
+    // inside the tap: the context has to be resumed before any await
+    unlockAudio()
+    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1 }).catch(err => {
+      const code = err?.code || 'api'
+      if (!told.has(code)) { told.add(code); onFallback(code) }
+      return speakSystem(text, opts)
+    })
+  }
+  return speakSystem(text, opts)
+}
+
+function speakSystem (text, opts) {
+  if (!synth) return Promise.resolve(false)
 
   const settings = {
     rate: opts.rate ?? 0.9,
@@ -408,6 +462,7 @@ export function speak (text, opts = {}) {
 }
 
 export function stopSpeaking () {
+  stopAudio()
   unlocking = false
   try { synth?.cancel() } catch { /* ignore */ }
 }
