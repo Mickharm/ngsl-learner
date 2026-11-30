@@ -126,9 +126,25 @@ export function pcmToChannel (bytes) {
   return out
 }
 
+/**
+ * Ramp the first 10 ms in and the last 30 ms out, in place.
+ *
+ * v6.2.2: Gemini's PCM can stop mid-waveform; the jump from a non-zero last
+ * sample to silence is an audible pop at the end of every sentence (heard on
+ * the iPhone). A short linear ramp removes the step and is inaudible itself.
+ * Exported for tests (pure).
+ */
+export function fadeEdges (data, rate, inMs = 10, outMs = 30) {
+  const fi = Math.min(data.length, Math.round(rate * inMs / 1000))
+  const fo = Math.min(data.length, Math.round(rate * outMs / 1000))
+  for (let i = 0; i < fi; i++) data[i] *= i / fi
+  for (let i = 0; i < fo; i++) data[data.length - 1 - i] *= i / fo
+  return data
+}
+
 function pcmBuffer (bytes, rate) {
   const c = unlockAudio()
-  const data = pcmToChannel(bytes)
+  const data = fadeEdges(pcmToChannel(bytes), rate)
   const buf = c.createBuffer(1, data.length || 1, rate)
   buf.getChannelData(0).set(data)
   return buf

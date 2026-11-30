@@ -7,7 +7,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { speechIsSilent } from '../src/lib/tts.js'
-import { setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsPrompt } from '../src/lib/audioTts.js'
+import { setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsPrompt, fadeEdges } from '../src/lib/audioTts.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 let n = 0
@@ -63,5 +63,13 @@ v.setInt16(0, 0, true); v.setInt16(2, 16384, true); v.setInt16(4, -32768, true)
 const ch = pcmToChannel(pcm)
 ok(ch.length === 3 && ch[0] === 0 && ch[1] === 0.5 && ch[2] === -1, 'PCM16 LE → float')
 ok(pcmToChannel(new ArrayBuffer(5)).length === 2, 'odd trailing byte dropped')
+
+/* no pop at the edges */
+const flat = fadeEdges(new Float32Array(24000).fill(0.8), 24000)
+ok(flat[0] === 0 && flat[flat.length - 1] === 0, 'first and last samples are silent (no step → no pop)')
+ok(Math.abs(flat[12000] - 0.8) < 1e-6, 'the middle is untouched')
+ok(flat[100] > 0 && flat[100] < 0.8 && flat[23900] > 0 && flat[23900] < 0.8, 'edges ramp rather than cut')
+ok(flat.slice(23280).every((v, i, a) => i === 0 || v <= a[i - 1] + 1e-7), 'the fade-out only goes down')
+ok(fadeEdges(new Float32Array(3).fill(1), 24000).length === 3, 'a buffer shorter than the fades is handled')
 
 console.log(`audio-tts: ${n} checks passed`)
