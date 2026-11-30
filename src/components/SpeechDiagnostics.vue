@@ -28,12 +28,14 @@ const noSession = ref(diagFlag('noSession'))
 const noUnlock = ref(diagFlag('noUnlock'))
 // Called from the template with a name, never the ref: the template unwraps
 // refs, and v6.1.3 passed the unwrapped boolean here — the switches threw.
-const FLAGS = { noSession, noUnlock }
+const noKeepAlive = ref(diagFlag('noKeepAlive'))
+const FLAGS = { noSession, noUnlock, noKeepAlive }
+const FLAG_NAMES = { noSession: '不設定音訊模式', noUnlock: '不送靜音解鎖', noKeepAlive: '播完不保持音訊開啟' }
 function toggle (name) {
   const r = FLAGS[name]
   r.value = !r.value
   setDiagFlag(name, r.value)
-  add(`${name === 'noSession' ? '不設定音訊模式' : '不送靜音解鎖'}：${r.value ? '開' : '關'}（完全關掉 App 再打開才生效）`)
+  add(`${FLAG_NAMES[name]}：${r.value ? '開' : '關'}（完全關掉 App 再打開才生效）`)
 }
 let n = 0
 const version = __APP_VERSION__
@@ -124,7 +126,7 @@ const report = computed(() => [
   `自動選擇: ${auto.value}`,
   `audioSession: ${session.value}`,
   `預設語音模式: ${plain.value ? '是' : '否'}`,
-  `開關: 不設定音訊模式=${noSession.value ? '開' : '關'} 不送靜音解鎖=${noUnlock.value ? '開' : '關'}`,
+  `開關: 不設定音訊模式=${noSession.value ? '開' : '關'} 不送靜音解鎖=${noUnlock.value ? '開' : '關'} 不保持開啟=${noKeepAlive.value ? '開' : '關'}`,
   `英文語音: ${voices.value.slice(0, 12).map(v => `${v.name}/${v.lang}${v.localService ? '' : '/net'}${v.default ? '/default' : ''}`).join(', ')}`,
   '--',
   ...log.value
@@ -201,6 +203,10 @@ async function copy () {
         <div class="row between">
           <span class="label zh">不送靜音解鎖語音</span>
           <button class="toggle" :data-on="String(noUnlock)" :aria-pressed="noUnlock" @click="toggle('noUnlock')" />
+        </div>
+        <div class="row between">
+          <span class="label zh">播完不保持音訊開啟（比較「嘶」聲用）</span>
+          <button class="toggle" :data-on="String(noKeepAlive)" :aria-pressed="noKeepAlive" @click="toggle('noKeepAlive')" />
         </div>
       </div>
 

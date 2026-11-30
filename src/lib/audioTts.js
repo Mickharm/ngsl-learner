@@ -51,6 +51,67 @@ export function unlockAudio () {
   return ctx
 }
 
+/* ---------- keeping the output open (v6.2.3) ---------- */
+
+/**
+ * Reported on iOS 27: a short hiss ("嘶") right after a Gemini sentence ends,
+ * and the same in games after the answer chimes. Both are the output being
+ * shut down: the game sounds suspended their context 1.2 s after the last
+ * chime (v5.2.1, for Web Speech's sake), and WebKit stops a context that has
+ * gone silent. Each shutdown is an audible step on this phone.
+ *
+ * So in audio mode one context serves speech and game sounds, nobody
+ * suspends it, and after each sound a loop of noise at about -90 dBFS — far
+ * below hearing, above exact zero so it does not count as silence — keeps the
+ * output open for KEEP_MS. The stream closes for real only after a minute of
+ * quiet or when the app goes to the background: once, not after every word.
+ * Diagnostics can turn it off (ngsl.diag.noKeepAlive) for an A/B listen.
+ */
+const KEEP_MS = 60_000
+const KEEP_LEVEL = 3e-5
+let keepSrc = null
+let keepTimer = null
+const noKeepAlive = (() => { try { return localStorage.getItem('ngsl.diag.noKeepAlive') === '1' } catch { return false } })()
+
+/** Pure, exported for tests: one second of very quiet noise. */
+export function keepAliveSamples (n, level = KEEP_LEVEL, rand = Math.random) {
+  const d = new Float32Array(n)
+  for (let i = 0; i < n; i++) d[i] = (rand() * 2 - 1) * level
+  return d
+}
+
+export function keepAlive () {
+  if (noKeepAlive || !ctx) return
+  clearTimeout(keepTimer)
+  keepTimer = setTimeout(stopKeepAlive, KEEP_MS)
+  if (keepSrc) return
+  try {
+    const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    buf.getChannelData(0).set(keepAliveSamples(ctx.sampleRate))
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.loop = true
+    src.connect(ctx.destination)
+    src.start()
+    keepSrc = src
+  } catch { keepSrc = null }
+}
+
+function stopKeepAlive () {
+  clearTimeout(keepTimer)
+  if (!keepSrc) return
+  try { keepSrc.stop() } catch { /* ignore */ }
+  keepSrc = null
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return
+    stopKeepAlive()
+    try { if (ctx && ctx.state === 'running') ctx.suspend() } catch { /* ignore */ }
+  })
+}
+
 /** The headword a text is, if it is exactly one (case and end punctuation aside). */
 export function headwordOf (text) {
   const w = String(text || '').trim().toLowerCase().replace(/[.!?,;:]+$/, '')
@@ -221,6 +282,7 @@ function play (buf) {
     current = me
     src.onended = () => { if (current === me) current = null; resolve(true) }
     src.start()
+    keepAlive()
   })
 }
 

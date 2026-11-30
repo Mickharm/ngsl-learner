@@ -7,7 +7,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { speechIsSilent } from '../src/lib/tts.js'
-import { setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsPrompt, fadeEdges } from '../src/lib/audioTts.js'
+import { setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsPrompt, fadeEdges, keepAliveSamples } from '../src/lib/audioTts.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 let n = 0
@@ -71,5 +71,12 @@ ok(Math.abs(flat[12000] - 0.8) < 1e-6, 'the middle is untouched')
 ok(flat[100] > 0 && flat[100] < 0.8 && flat[23900] > 0 && flat[23900] < 0.8, 'edges ramp rather than cut')
 ok(flat.slice(23280).every((v, i, a) => i === 0 || v <= a[i - 1] + 1e-7), 'the fade-out only goes down')
 ok(fadeEdges(new Float32Array(3).fill(1), 24000).length === 3, 'a buffer shorter than the fades is handled')
+
+/* keep-alive: inaudible, but not silence */
+const ka = keepAliveSamples(48000)
+const peak = ka.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+ok(peak > 0, 'keep-alive is not exact zero (zero counts as silence and the output would still close)')
+ok(peak <= 3e-5 && 20 * Math.log10(peak) < -88, `keep-alive peaks at ${(20 * Math.log10(peak)).toFixed(1)} dBFS — far below hearing`)
+ok(ka.filter(v => v !== 0).length > 47000, 'nearly every sample is non-zero')
 
 console.log(`audio-tts: ${n} checks passed`)
