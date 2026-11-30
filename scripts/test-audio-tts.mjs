@@ -7,7 +7,10 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { speechIsSilent } from '../src/lib/tts.js'
-import { setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsRequest, fadeEdges, readWav, stretch, tempoFor } from '../src/lib/audioTts.js'
+import {
+  setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsRequest, fadeEdges, readWav, stretch, tempoFor,
+  setKeyProvider, speakAudio, prefetchAudio, cancelPrefetch, prefetchConfig
+} from '../src/lib/audioTts.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 let n = 0
@@ -149,6 +152,133 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   const quiet = stretch(new Float32Array(sr), sr, 0.7)
   ok(quiet.every(v => v === 0), 'silence stays silence')
   ok(stretch(new Float32Array(100), sr, 0.7).length === 100, 'a clip too short to stretch is left alone')
+}
+
+/* v6.2.5 — clips are fetched before they are asked for */
+{
+  const sleep = ms => new Promise(r => setTimeout(r, ms))
+  // a stand-in for Gemini and the word files: what was asked, in what order, how many at once
+  const asked = []
+  const wordHits = []
+  const fail429 = new Map()   // text → how many more times to refuse
+  let live = 0
+  let peak = 0
+  const answer = Buffer.from(wav({ samples: speech, trailer: jumbf })).toString('base64')
+  globalThis.fetch = async (url, init) => {
+    url = String(url)
+    if (url.includes('/audio/words/')) { wordHits.push(url.split('/').pop()); return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(64) } }
+    if (url.includes('?pageSize')) return { ok: true, status: 200, json: async () => ({ models: [{ name: 'models/gemini-3.8-flash-tts' }] }) }
+    const body = JSON.parse(init.body)
+    const text = body.contents[0].parts[0].text
+    asked.push({ text, voice: body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName })
+    live++; peak = Math.max(peak, live)
+    await sleep(15)
+    live--
+    if (fail429.get(text) > 0) { fail429.set(text, fail429.get(text) - 1); return { ok: false, status: 429 } }
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: answer } }] } }] }) }
+  }
+  // just enough of an AudioContext for a clip to "play" for 5 ms
+  class Ctx {
+    state = 'running'; destination = {}; sampleRate = 48000
+    resume () { return Promise.resolve() }
+    createBuffer (ch, len, rate) { const d = new Float32Array(len); return { length: len, sampleRate: rate, getChannelData: () => d } }
+    decodeAudioData (bytes, done) { done(this.createBuffer(1, 480, 48000)) }
+    createBufferSource () { return { connect () {}, stop () {}, start () { setTimeout(() => this.onended?.(), 5) } } }
+  }
+  globalThis.window = { AudioContext: Ctx }
+  setKeyProvider(() => 'test-key')
+  const count = t => asked.filter(a => a.text === t).length
+  const settle = async (ms = 400) => { const end = Date.now() + ms; let n = -1; while (Date.now() < end) { await sleep(40); if (live === 0 && n === asked.length) return; n = asked.length } }
+
+  // a known round, in order, never more than two at once
+  const round = ['S one.', 'S two.', 'S three.', 'S four.', 'S five.']
+  prefetchAudio(round, { urgent: true })
+  await settle()
+  ok(round.every(t => count(t) === 1), 'every line of a round is made once, ahead of time')
+  ok(asked.map(a => a.text).join() === round.join(), `… in the order it will be played (${asked.map(a => a.text[2]).join('')})`)
+  ok(peak === 2, `… two at a time, not all at once (peak ${peak})`)
+
+  // the point: the tap has nothing left to wait for
+  let before = asked.length
+  ok(await speakAudio('S three.') === true && asked.length === before, 'playing a prefetched line asks Gemini for nothing')
+  prefetchAudio(round, { urgent: true })
+  await settle(120)
+  ok(asked.length === before, 'asking again for what is already there costs nothing')
+
+  // a tap while its clip is still being made waits for that one request
+  prefetchAudio(['T while in flight.'], { urgent: true })
+  ok(await speakAudio('T while in flight.') === true && count('T while in flight.') === 1, 'a tap during a prefetch shares its request')
+
+  // a tap for something else never queues behind the prefetching
+  before = asked.length
+  prefetchAudio(['Q1.', 'Q2.', 'Q3.', 'Q4.', 'Q5.', 'Q6.'], { urgent: true })
+  const tap = speakAudio('Tapped now.')
+  await sleep(5)
+  const at = asked.findIndex(a => a.text === 'Tapped now.') - before
+  ok(at >= 0 && at <= 2, `a tapped line is asked for at once, not after the queue (position ${at} of 7)`)
+  ok(await tap === true, '… and plays')
+  await settle()
+
+  // the voice is part of what is prefetched (Part 2's responses use the second voice)
+  prefetchAudio([{ text: 'R response.', pitch: 1.12 }], { urgent: true })
+  await settle(200)
+  ok(asked.at(-1).text === 'R response.' && asked.at(-1).voice === 'Puck', 'a response line is prefetched in the response voice')
+  before = asked.length
+  await speakAudio('R response.', { pitch: 1.12 })
+  ok(asked.length === before, '… so playing it needs no request')
+  await speakAudio('R response.', { pitch: 1 })
+  ok(asked.length === before + 1 && asked.at(-1).voice === 'Kore', 'the same words in the other voice are a different clip')
+
+  // headwords are files, not Gemini
+  before = asked.length
+  prefetchAudio(['be', 'Have.'])
+  await settle(120)
+  ok(wordHits.join() === 'be.m4a,have.m4a' && asked.length === before, 'a headword is prefetched as its file, with no Gemini request')
+  await speakAudio('be')
+  ok(wordHits.filter(w => w === 'be.m4a').length === 1, '… and playing it does not fetch the file again')
+
+  // on-screen buttons: newest screenful first, in order within it
+  prefetchConfig.parallel = 1
+  prefetchAudio(['N holds the runner.'], { urgent: true })
+  prefetchAudio(['A1.', 'A2.'])
+  await Promise.resolve()
+  prefetchAudio(['B1.', 'B2.'])
+  before = asked.length
+  await settle()
+  ok(asked.slice(before).map(a => a.text).join(' ') === 'B1. B2. A1. A2.', `what is on screen now goes before what scrolled past (${asked.slice(before).map(a => a.text).join(' ')})`)
+
+  // leaving the screen forgets what has not been started
+  prefetchAudio(['C1.', 'C2.', 'C3.'], { urgent: true })
+  cancelPrefetch()
+  await settle(200)
+  ok(count('C1.') === 1 && count('C2.') === 0 && count('C3.') === 0, 'cancelling drops what has not started, and only that')
+  prefetchConfig.parallel = 2
+
+  // over the per-minute limit: back off, then finish the job — never a storm of retries
+  prefetchConfig.backoffMs = 80
+  fail429.set('F1.', 1)
+  prefetchAudio(['F1.', 'F2.', 'F3.'], { urgent: true })
+  await sleep(50)
+  ok(count('F1.') === 1 && count('F3.') === 0, 'a 429 stops the prefetching instead of pushing on')
+  await settle(600)
+  ok(count('F1.') === 2 && count('F2.') === 1 && count('F3.') === 1, 'after the pause the refused line is asked for again and the rest follow')
+
+  // … and a tap that hits the limit is retried rather than given up on
+  prefetchConfig.retryMs = 20
+  fail429.set('G tapped.', 1)
+  ok(await speakAudio('G tapped.') === true && count('G tapped.') === 2, 'a tapped line refused once is asked for again and plays')
+  fail429.set('H tapped.', 9)
+  const gaveUp = await speakAudio('H tapped.').then(() => null, e => e.code)
+  ok(gaveUp === 'quota' && count('H tapped.') === 3, 'three refusals and the caller is told (falls back to system speech)')
+
+  // no key: nothing to prefetch with, and a tap says why
+  await sleep(120)
+  setKeyProvider(() => '')
+  before = asked.length
+  prefetchAudio(['K no key.'], { urgent: true })
+  await settle(120)
+  ok(asked.length === before, 'without a key nothing is requested')
+  ok(await speakAudio('K no key.').then(() => null, e => e.code) === 'nokey', '… and a tap reports the missing key')
 }
 
 console.log(`audio-tts: ${n} checks passed`)

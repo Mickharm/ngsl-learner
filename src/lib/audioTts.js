@@ -31,6 +31,15 @@
  * Since no instruction can be sent, a slow rate is no longer asked of the
  * model: `stretch()` slows the audio here without lowering its pitch. A
  * raised pitch — Part 2's "second speaker" — still picks a different voice.
+ *
+ * ── Waiting (v6.2.5) ───────────────────────────────────────────────────────
+ * A sentence's first play waited for Gemini to make it — a second or more of
+ * silence after every tap, and in the listening period that is every item.
+ * Clips are now fetched before they are asked for (`prefetchAudio`): a whole
+ * listening round from its intro screen, anything else once its play button
+ * is on screen. The learner's key has quota to spare, so a clip that is never
+ * played is an accepted cost. A tap and a prefetch of the same clip share one
+ * request; a tap never queues behind prefetching.
  */
 const BASE = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models'
@@ -81,6 +90,34 @@ function remember (k, buf) {
   return buf
 }
 
+/** One request per clip, however many callers ask while it is in flight. */
+const pending = new Map()
+function once (key, fn) {
+  if (pending.has(key)) return pending.get(key)
+  const p = fn().finally(() => pending.delete(key))
+  pending.set(key, p)
+  return p
+}
+
+/** Fetched but not yet played: bytes waiting to become an AudioBuffer. */
+const READY_MAX = 12 * 1024 * 1024
+const ready = new Map()
+let readyBytes = 0
+const sizeOf = v => (v.bytes || v.pcm || v.wav).byteLength
+function drop (k) {
+  const v = ready.get(k)
+  if (!v) return
+  readyBytes -= sizeOf(v)
+  ready.delete(k)
+}
+function keep (k, v) {
+  drop(k)
+  ready.set(k, v)
+  readyBytes += sizeOf(v)
+  while (readyBytes > READY_MAX && ready.size > 1) drop(ready.keys().next().value)
+  return v
+}
+
 async function decode (bytes) {
   const c = unlockAudio()
   if (!c) throw new AudioTtsError('noaudio')
@@ -91,12 +128,23 @@ async function decode (bytes) {
   })
 }
 
+function wordData (w) {
+  const url = wordUrl(w)
+  if (ready.has(url)) return Promise.resolve(ready.get(url))
+  return once(url, async () => {
+    const res = await fetch(url).catch(() => { throw new AudioTtsError('nofile', 'network') })
+    if (!res.ok) throw new AudioTtsError('nofile', `${res.status}`)
+    return keep(url, { bytes: await res.arrayBuffer() })
+  })
+}
+
 async function wordBuffer (w) {
   const url = wordUrl(w)
   if (decoded.has(url)) return decoded.get(url)
-  const res = await fetch(url)
-  if (!res.ok) throw new AudioTtsError('nofile', `${res.status}`)
-  return remember(url, await decode(await res.arrayBuffer()))
+  const d = await wordData(w)
+  const buf = await decode(d.bytes.slice(0))   // decoding detaches what it is given
+  drop(url)
+  return remember(url, buf)
 }
 
 /* ---------- what Gemini sends back ---------- */
@@ -288,16 +336,25 @@ function slowed (buf, tempo) {
 /* ---------- Gemini TTS ---------- */
 
 /** Pick a TTS model this key can call; remembered per device. */
-async function ttsModel (key) {
-  try { const m = localStorage.getItem(MODEL_KEY); if (m) return m } catch { /* ignore */ }
-  const res = await fetch(`${ENDPOINT}?pageSize=200`, { headers: { 'x-goog-api-key': key } })
-  if (!res.ok) throw new AudioTtsError(res.status === 429 ? 'quota' : 'api', `${res.status}`)
-  const names = ((await res.json()).models || []).map(m => m.name.replace(/^models\//, ''))
-  const tts = names.filter(n => /tts/i.test(n))
-  const pick = pickTtsModel(tts)
-  if (!pick) throw new AudioTtsError('nomodel')
-  try { localStorage.setItem(MODEL_KEY, pick) } catch { /* ignore */ }
-  return pick
+let modelMemo = null   // also covers a browser whose localStorage refuses writes
+function ttsModel (key) {
+  if (modelMemo) return Promise.resolve(modelMemo)
+  try { const m = localStorage.getItem(MODEL_KEY); if (m) return Promise.resolve(modelMemo = m) } catch { /* ignore */ }
+  // `once`: a burst of prefetches on a new device asks for the list one time
+  return once('models', async () => {
+    const res = await fetch(`${ENDPOINT}?pageSize=200`, { headers: { 'x-goog-api-key': key } })
+      .catch(() => { throw new AudioTtsError('network') })
+    if (!res.ok) throw new AudioTtsError(res.status === 429 ? 'quota' : 'api', `${res.status}`)
+    const names = ((await res.json()).models || []).map(m => m.name.replace(/^models\//, ''))
+    const pick = pickTtsModel(names.filter(n => /tts/i.test(n)))
+    if (!pick) throw new AudioTtsError('nomodel')
+    try { localStorage.setItem(MODEL_KEY, pick) } catch { /* ignore */ }
+    return (modelMemo = pick)
+  })
+}
+function forgetModel () {
+  modelMemo = null
+  try { localStorage.removeItem(MODEL_KEY) } catch { /* ignore */ }
 }
 
 /** Flash over pro (cheaper, faster), newest version first. Exported for tests. */
@@ -326,49 +383,162 @@ function cacheKey (voice, text) {
   return `https://tts.invalid/${voice}/${encodeURIComponent(text)}`
 }
 
+const voiceFor = (pitch = 1) => (pitch > 1.05 ? VOICES.second : VOICES.normal)
+
+/** A sentence's samples: from this device's cache, or made by Gemini once. */
+function sentenceData (text, voice) {
+  const k = cacheKey(voice, text)
+  if (ready.has(k)) return Promise.resolve(ready.get(k))
+  return once(k, async () => {
+    const key = (keyProvider() || '').trim()
+    if (!key) throw new AudioTtsError('nokey')
+
+    let cache = null
+    try { cache = await caches.open(CACHE) } catch { /* private mode */ }
+    const hit = cache && await cache.match(k).catch(() => null)
+    if (hit) return keep(k, { pcm: await hit.arrayBuffer(), rate: Number(hit.headers.get('x-rate')) || 24000 })
+
+    const model = await ttsModel(key)
+    const res = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(ttsRequest(text, voice))
+    }).catch(() => { throw new AudioTtsError('network') })
+
+    if (!res.ok) {
+      if (res.status === 404) forgetModel()
+      throw new AudioTtsError(res.status === 429 ? 'quota' : 'api', `${res.status}`)
+    }
+    const json = await res.json()
+    const part = json?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)
+    if (!part) throw new AudioTtsError('empty')
+    const bin = atob(part.inlineData.data)
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+
+    let pcm = bytes.buffer
+    let rate = Number(((part.inlineData.mimeType || '').match(/rate=(\d+)/) || [])[1]) || 24000
+    const wav = readWav(bytes.buffer)
+    if (wav?.unsupported) return keep(k, { wav: bytes.buffer })   // not 16-bit: the browser reads it at play time
+    if (wav) { pcm = wav.pcm; rate = wav.rate }
+
+    if (cache) {
+      cache.put(k, new Response(pcm.slice(0), { headers: { 'content-type': 'audio/L16', 'x-rate': String(rate) } })).catch(() => {})
+    }
+    return keep(k, { pcm, rate })
+  })
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+
 async function geminiBuffer (text, { pitch = 1 } = {}) {
-  const key = (keyProvider() || '').trim()
-  if (!key) throw new AudioTtsError('nokey')
-  const voice = pitch > 1.05 ? VOICES.second : VOICES.normal
+  const voice = voiceFor(pitch)
   const k = cacheKey(voice, text)
   if (decoded.has(k)) return decoded.get(k)
-
-  let cache = null
-  try { cache = await caches.open(CACHE) } catch { /* private mode */ }
-  const hit = cache && await cache.match(k).catch(() => null)
-  if (hit) {
-    const sr = Number(hit.headers.get('x-rate')) || 24000
-    return remember(k, pcmBuffer(await hit.arrayBuffer(), sr))
+  let d
+  for (let attempt = 0; ; attempt++) {
+    try { d = await sentenceData(text, voice); break } catch (err) {
+      // over the per-minute limit: the tap comes first — hold the prefetching
+      // back and ask again, twice, before giving up on this sentence
+      if (err?.code !== 'quota' || attempt >= 2) throw err
+      holdPrefetch()
+      await sleep(attempt ? prefetchConfig.retryMs * 2.5 : prefetchConfig.retryMs)
+    }
   }
+  const buf = d.wav ? await decode(d.wav.slice(0)) : pcmBuffer(d.pcm, d.rate)
+  drop(k)
+  return remember(k, buf)
+}
 
-  const model = await ttsModel(key)
-  const res = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify(ttsRequest(text, voice))
-  }).catch(() => { throw new AudioTtsError('network') })
+/* ---------- prefetching ---------- */
 
-  if (!res.ok) {
-    if (res.status === 404) { try { localStorage.removeItem(MODEL_KEY) } catch { /* ignore */ } }
-    throw new AudioTtsError(res.status === 429 ? 'quota' : 'api', `${res.status}`)
+/** Tunable so the tests do not have to wait out real back-offs. */
+export const prefetchConfig = { parallel: 2, backoffMs: 15000, maxBackoffMs: 120000, retryMs: 1500, maxUrgent: 80, maxNormal: 40 }
+
+const lanes = { urgent: [], normal: [] }   // jobs: { key, run }
+const queued = new Set()
+let running = 0
+let pausedUntil = 0
+let backoff = 0
+let wake = null
+let batch = null
+
+function holdPrefetch (ms = prefetchConfig.backoffMs) {
+  pausedUntil = Math.max(pausedUntil, Date.now() + ms)
+}
+
+function pump () {
+  const wait = pausedUntil - Date.now()
+  if (wait > 0) {
+    if (!wake) wake = setTimeout(() => { wake = null; pump() }, wait + 5)
+    return
   }
-  const json = await res.json()
-  const part = json?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)
-  if (!part) throw new AudioTtsError('empty')
-  const bin = atob(part.inlineData.data)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-
-  let pcm = bytes.buffer
-  let sr = Number(((part.inlineData.mimeType || '').match(/rate=(\d+)/) || [])[1]) || 24000
-  const wav = readWav(bytes.buffer)
-  if (wav?.unsupported) return remember(k, await decode(bytes.buffer))   // not 16-bit: let the browser read it
-  if (wav) { pcm = wav.pcm; sr = wav.rate }
-
-  if (cache) {
-    cache.put(k, new Response(pcm.slice(0), { headers: { 'content-type': 'audio/L16', 'x-rate': String(sr) } })).catch(() => {})
+  while (running < prefetchConfig.parallel) {
+    const lane = lanes.urgent.length ? lanes.urgent : lanes.normal
+    const job = lane.shift()
+    if (!job) return
+    queued.delete(job.key)
+    if (decoded.has(job.key) || ready.has(job.key)) continue
+    running++
+    job.run().then(() => { backoff = 0 }, err => {
+      if (err?.code !== 'quota') return   // dropped quietly: a tap asks again and reports
+      // over the limit: stop asking for a while, and keep the job for later
+      backoff = Math.min(prefetchConfig.maxBackoffMs, backoff ? backoff * 2 : prefetchConfig.backoffMs)
+      holdPrefetch(backoff)
+      if (!queued.has(job.key)) { queued.add(job.key); lane.unshift(job) }
+    }).finally(() => { running--; pump() })
   }
-  return remember(k, pcmBuffer(pcm, sr))
+}
+
+/**
+ * Get clips ready before they are asked for. `items` are texts or
+ * `{ text, pitch }` (pitch picks the voice, as it does when playing).
+ *
+ *  - urgent: in the order given, ahead of everything else — a listening
+ *    round, whose order of play is known.
+ *  - otherwise: the newest request first (what is on screen now matters more
+ *    than what scrolled past), in order within one screenful.
+ *
+ * Headword files are small static files and are simply fetched. Failures are
+ * silent here; the same clip asked for by a tap reports its own.
+ */
+export function prefetchAudio (items, { urgent = false } = {}) {
+  for (const it of items) {
+    const text = String((it && it.text) ?? it ?? '').trim()
+    if (!text) continue
+    const w = headwordOf(text)
+    if (w) {
+      if (!decoded.has(wordUrl(w))) wordData(w).catch(() => {})
+      continue
+    }
+    const voice = voiceFor(it && it.pitch)
+    const key = cacheKey(voice, text)
+    if (decoded.has(key) || ready.has(key) || pending.has(key) || queued.has(key)) continue
+    queued.add(key)
+    const job = { key, run: () => sentenceData(text, voice) }
+    if (urgent) {
+      lanes.urgent.push(job)
+    } else {
+      if (!batch) {
+        batch = []
+        Promise.resolve().then(() => {
+          lanes.normal.unshift(...batch)
+          batch = null
+          for (const j of lanes.normal.splice(prefetchConfig.maxNormal)) queued.delete(j.key)
+          pump()
+        })
+      }
+      batch.push(job)
+    }
+  }
+  for (const j of lanes.urgent.splice(prefetchConfig.maxUrgent)) queued.delete(j.key)
+  pump()
+}
+
+/** Forget what has not been started (leaving the screen it was for). */
+export function cancelPrefetch () {
+  for (const j of lanes.urgent.splice(0)) queued.delete(j.key)
+  for (const j of lanes.normal.splice(0)) queued.delete(j.key)
 }
 
 /* ---------- playback ---------- */

@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue'
-import { speak, ttsSupported } from '@/lib/tts'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { speak, ttsSupported, prefetch, activeEngine } from '@/lib/tts'
+import { whenVisible } from '@/lib/whenVisible'
 import { useSettings } from '@/stores/settings'
 
 const props = defineProps({
@@ -24,11 +25,30 @@ async function play () {
   playing.value = false
 }
 
+/**
+ * v6.2.5, audio engine only: have the clip ready before the tap. A sentence's
+ * first play used to wait for Gemini to make it; it is asked for as soon as
+ * this button is on screen instead.
+ */
+const el = ref(null)
+let off = null
+function arm () {
+  off?.()
+  off = null
+  if (!el.value || !props.text || activeEngine() !== 'audio') return
+  const text = props.text
+  off = whenVisible(el.value, () => prefetch(text))
+}
+onMounted(arm)
+watch(() => props.text, arm)
+onBeforeUnmount(() => off?.())
+
 defineExpose({ play })
 </script>
 
 <template>
   <button
+    ref="el"
     class="audio"
     :class="[`audio--${size}`, { 'audio--on': playing }]"
     :disabled="!ttsSupported"

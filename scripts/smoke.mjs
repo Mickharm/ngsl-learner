@@ -1609,6 +1609,9 @@ await page.waitForTimeout(700)
 
   await au.goto(URL_BASE + '#/browse', { waitUntil: 'networkidle' })
   await au.waitForTimeout(800)
+  // v6.2.5: a play button on screen has its clip fetched before any tap
+  const ahead = wordFiles.length
+  checks.push(['play buttons on screen have their clips fetched before any tap', ahead >= 3 && ahead <= 40, `${ahead} word files fetched with nothing tapped (60 words in the list)`])
   await au.evaluate(() => { window.__tts.spoken = [] })
   const ttsBefore = calls.tts
   await au.locator('.audio').first().click().catch(() => {})
@@ -1620,6 +1623,32 @@ await page.waitForTimeout(700)
     `files=${JSON.stringify(wordFiles)} tts calls=${calls.tts - ttsBefore}`
   ])
   checks.push(['… and is not also handed to system speech', sys2.length === 0, JSON.stringify(sys2)])
+  const names = wordFiles.map(([n]) => n)
+  checks.push(['… and the tap does not fetch its file a second time', names.length === new Set(names).size, `${names.length} fetches, ${new Set(names).size} distinct`])
+
+  // v6.2.5: the listening round is voiced from its intro screen — every line's
+  // first play used to wait for Gemini, and in this period that is every item
+  const b4 = calls.tts
+  await au.goto(URL_BASE + '#/listen?part2=1', { waitUntil: 'networkidle' })
+  for (let i = 0, last = -1; i < 40 && (calls.tts !== last || calls.tts === b4); i++) { last = calls.tts; await au.waitForTimeout(250) }
+  const made = calls.tts - b4
+  checks.push([
+    'the listening round is voiced from its intro screen, before 開始 is tapped',
+    // 8 items × (question + 3 responses); a response shared by two items is one clip
+    made >= 24 && made <= 32,
+    `${made} lines made while the intro was up (8 items × 4 lines, shared lines made once)`
+  ])
+  await au.evaluate(() => { window.__tts.spoken = [] })
+  await au.locator('button:has-text("開始")').click()
+  await au.waitForTimeout(500)
+  for (const k of [' ', '1', '2', '3']) { await au.keyboard.press(k); await au.waitForTimeout(350) }
+  const sys3 = await au.evaluate(() => window.__tts.spoken.filter(u => u.volume > 0).length)
+  checks.push([
+    '… so the question and all three responses play with no further request',
+    calls.tts === b4 + made && sys3 === 0,
+    `requests after 開始: ${calls.tts - b4 - made}, system utterances: ${sys3}`
+  ])
+  checks.push(['no line is ever requested twice', sent.length === new Set(sent).size, `${sent.length} requests, ${new Set(sent).size} distinct`])
 
   await au.evaluate(() => { localStorage.removeItem('ngsl.ttsEngine'); localStorage.removeItem('ngsl.ttsModel') })
   await au.close()

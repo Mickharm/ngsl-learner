@@ -2,14 +2,14 @@
 import AnswerSheet from '@/components/ui/AnswerSheet.vue'
 import Stamp from '@/components/ui/Stamp.vue'
 import AudioButton from '@/components/AudioButton.vue'
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useProgress, todayKey } from '@/stores/progress'
 import { useSession } from '@/stores/session'
 import { useSettings } from '@/stores/settings'
 import SessionHeader from '@/components/SessionHeader.vue'
-import { speak, stopSpeaking, ttsSupported } from '@/lib/tts'
+import { speak, stopSpeaking, ttsSupported, prefetch, cancelPrefetch } from '@/lib/tts'
 import { buildListenRound, LISTEN_LABEL } from '@/lib/listening'
 import { matchesAnswer } from '@/lib/answer'
 import PART2, { KIND_LABEL } from '@/data/part2'
@@ -74,10 +74,25 @@ const daySeed = () => Number(todayKey().replace(/-/g, '')) % 100000
 const wordCount = computed(() => (free.value || dayWords.value.length < 2 ? 0 : session.listenCount))
 const p2Count = computed(() => (free.value ? 8 : session.part2Count))
 
-function build () {
-  items.value = wordCount.value
+function pickRound () {
+  return wordCount.value
     ? buildListenRound(dayWords.value, pool.value, { count: wordCount.value, seed: daySeed() })
     : []
+}
+function build () { items.value = pickRound() }
+
+/**
+ * v6.2.5: where speech is made by Gemini (the audio engine), every line's
+ * first play waited for it to be made — here that was every item. The round
+ * is known before it starts, so its audio is asked for in the order it will
+ * be played: from the intro screen, while the learner reads what is coming,
+ * and again at the start in case the round changed meanwhile.
+ */
+function warm (round, part2) {
+  prefetch([
+    ...round.map(it => it.audio),
+    ...part2.flatMap(it => ['q', ...it.options.map((_, i) => i)].map(which => lineOf(it, which)))
+  ].filter(Boolean), { urgent: true })
 }
 
 /** Play the item's audio. Slow mode drops the rate rather than the pitch. */
@@ -102,6 +117,7 @@ function reset () {
 function start () {
   build()
   buildP2()
+  warm(items.value, p2Items.value)
   results.value = []
   p2Results.value = []
   index.value = 0
@@ -177,7 +193,7 @@ const p2 = computed(() => p2Items.value[p2Index.value] || null)
 const p2Correct = computed(() => p2Results.value.filter(r => r.correct).length)
 let p2Run = 0                     // cancels a script that is still playing
 
-function buildP2 () {
+function pickP2 () {
   const picked = selectPart2(PART2, {
     log: progress.part2Log,
     known: new Set(progress.cards.keys()),
@@ -185,8 +201,9 @@ function buildP2 () {
     n: p2Count.value,
     seed: daySeed() + (free.value ? Object.keys(progress.part2Log).length * 7 + 1 : 0)
   })
-  p2Items.value = picked.map((it, i) => layoutPart2(it, daySeed() + i * 13 + (progress.part2Log[it.id]?.right || 0) + (progress.part2Log[it.id]?.wrong || 0)))
+  return picked.map((it, i) => layoutPart2(it, daySeed() + i * 13 + (progress.part2Log[it.id]?.right || 0) + (progress.part2Log[it.id]?.wrong || 0)))
 }
+function buildP2 () { p2Items.value = pickP2() }
 
 /**
  * Speak one line: the question ('q') or response 0–2. The learner plays each
@@ -301,7 +318,14 @@ function onP2Key (e) {
 }
 
 onMounted(() => { session.startClock(); window.addEventListener('keydown', onP2Key) })
-onUnmounted(() => { p2Run++; session.stopClock(); stopSpeaking(); window.removeEventListener('keydown', onP2Key) })
+onUnmounted(() => { p2Run++; session.stopClock(); stopSpeaking(); cancelPrefetch(); window.removeEventListener('keydown', onP2Key) })
+
+// the intro is on screen and the day's data is in: start on the round's audio
+watch(
+  () => stage.value === 'intro' && !booting.value,
+  ready => { if (ready) warm(pickRound(), pickP2()) },
+  { immediate: true }
+)
 </script>
 
 <template>

@@ -59,7 +59,7 @@
  */
 
 import { claimPlaybackSession } from './audioSession.js'
-import { speakAudio, stopAudio, unlockAudio } from './audioTts.js'
+import { speakAudio, stopAudio, unlockAudio, prefetchAudio, cancelPrefetch as cancelAudioPrefetch } from './audioTts.js'
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
 
@@ -126,6 +126,17 @@ export function activeEngine () {
   if (typeof navigator === 'undefined') return 'system'
   return speechIsSilent(navigator.userAgent, navigator.maxTouchPoints || 0) ? 'audio' : 'system'
 }
+
+/**
+ * Get speech ready before it is asked for (v6.2.5). Only the audio engine has
+ * anything to fetch; with system speech this does nothing at all.
+ * `items`: a text, `{ text, pitch }`, or a list of either.
+ */
+export function prefetch (items, opts) {
+  if (activeEngine() !== 'audio') return
+  prefetchAudio(Array.isArray(items) ? items : [items], opts)
+}
+export function cancelPrefetch () { cancelAudioPrefetch() }
 
 let onFallback = () => {}
 /** main.js hands in a toast; called once per reason per page life. */

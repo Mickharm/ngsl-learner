@@ -20,7 +20,7 @@ setHeadwords(base.map(w => w.h))
 setKeyProvider(() => useSettings().state.geminiKey)
 const FALLBACK = {
   nokey: '句子發音需要 Gemini API Key（設定頁），先改用系統語音',
-  quota: 'Gemini 語音今天的額度用完了，句子先改用系統語音',
+  quota: 'Gemini 語音暫時超過用量上限，這句先改用系統語音',
   nomodel: '這把 Gemini Key 沒有可用的語音模型，句子先改用系統語音',
   nofile: '單字音檔下載失敗（網路？），先改用系統語音'
 }
