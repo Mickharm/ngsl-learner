@@ -109,7 +109,7 @@ async function submit () {
         <p class="pick__label zh">點你的名字</p>
         <div class="pick__grid">
           <button v-for="p in PROFILES" :key="p.email" class="book" :class="`book--${p.accent}`" @click="choose(p)">
-            <PixelFace :who="p.avatar" :size="72" />
+            <PixelFace :who="p.avatar" :size="64" />
             <span class="book__name">{{ p.name }}</span>
           </button>
         </div>
@@ -126,11 +126,13 @@ async function submit () {
           <button type="button" class="btn btn--quiet btn--sm zh" @click="back">換人</button>
         </header>
 
+        <p v-if="mode === 'signup'" class="first zh">第一次使用：自己設定一組密碼（至少 6 個字），之後就用它登入。建立後會先做一個 5 分鐘的程度測驗。</p>
+
         <div class="field">
           <label class="label" for="pw">密碼</label>
           <input
             id="pw" ref="pwField" v-model="password" class="input" type="password"
-            autocomplete="current-password" placeholder="至少 6 個字元" required minlength="6"
+            :autocomplete="mode === 'signup' ? 'new-password' : 'current-password'" placeholder="至少 6 個字元" required minlength="6"
           >
         </div>
 
@@ -153,11 +155,19 @@ async function submit () {
         <p v-if="err" class="err zh">{{ err }}</p>
 
         <button class="btn btn--primary btn--block zh" type="submit" :disabled="!canSubmit">
-          {{ auth.busy ? '處理中…' : '進入' }}
+          {{ auth.busy ? '處理中…' : (mode === 'signup' ? '建立帳號' : '進入') }}
+        </button>
+
+        <button
+          v-if="picked?.firstUse"
+          type="button" class="btn btn--quiet btn--sm btn--block zh"
+          @click="mode = mode === 'signup' ? 'signin' : 'signup'; err = ''"
+        >
+          {{ mode === 'signup' ? '我已經有帳號，回到登入' : '第一次使用？設定密碼、建立帳號' }}
         </button>
       </form>
 
-      <p class="hint zh">進度存在雲端，換手機、換瀏覽器都接得上。兩個人的進度完全獨立。</p>
+      <p class="hint zh">進度存在雲端，換手機、換瀏覽器都接得上。每個人的進度完全獨立。</p>
     </div>
   </main>
 </template>
@@ -180,12 +190,13 @@ async function submit () {
 
 .pick { display: flex; flex-direction: column; gap: var(--sp-3); }
 .pick__label { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); }
-.pick__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
-.book { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: var(--sp-5) var(--sp-3) var(--sp-4); border-radius: var(--radius-xl); transition: transform 0.45s var(--spring); }
+.pick__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.book { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: var(--sp-4) var(--sp-2) var(--sp-4); border-radius: var(--radius-xl); transition: transform 0.45s var(--spring); }
 .book:active { transform: scale(0.96); }
 .book__name { font-family: var(--font-word); font-size: var(--step-2); font-weight: 700; }
 .book--blue { --tint: rgba(91, 123, 168, 0.1); }
 .book--pink { --tint: rgba(213, 138, 144, 0.12); }
+.book--yellow { --tint: rgba(196, 154, 60, 0.12); }
 .book { background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(162deg, rgba(255, 253, 249, 0.94), rgba(255, 251, 244, 0.82)); }
 
 .form { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); }

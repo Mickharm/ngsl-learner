@@ -4,7 +4,7 @@ import { portrait } from '@/lib/pixelWorld'
 
 /** A learner's pixel portrait: the head of their character, cut from its standing sprite. */
 const props = defineProps({
-  who: { type: String, default: 'him' },   // him | her
+  who: { type: String, default: 'him' },   // him | her | cat
   size: { type: Number, default: 44 }
 })
 const c = ref(null)
@@ -14,7 +14,7 @@ function draw () {
   const x = el.getContext('2d')
   x.imageSmoothingEnabled = false
   x.clearRect(0, 0, el.width, el.height)
-  x.drawImage(portrait(props.who === 'her' ? 'her' : 'him', 22), 0, 0)
+  x.drawImage(portrait(['her', 'cat'].includes(props.who) ? props.who : 'him', 22), 0, 0)
 }
 onMounted(draw)
 watch(() => props.who, draw)

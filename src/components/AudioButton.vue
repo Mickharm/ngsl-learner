@@ -37,7 +37,8 @@ function arm () {
   off = null
   if (!el.value || !props.text || activeEngine() !== 'audio') return
   const text = props.text
-  off = whenVisible(el.value, () => prefetch(text))
+  // only on screen, not yet asked for: within the day's smaller budget (lib/audioTts.js)
+  off = whenVisible(el.value, () => prefetch(text, { lazy: true }))
 }
 onMounted(arm)
 watch(() => props.text, arm)

@@ -77,6 +77,7 @@ const fixed = ref(false)          // the retry was right
 const picked = ref(null)
 const guessing = ref(false)
 const hinted = ref(false)
+const heard = ref(false)          // the word's sound was asked for (a hint)
 const cueLen = ref(0)             // letters of the answer printed in the gap
 const nudge = ref('')             // "that is right too — not the word this asks for"
 const fb = ref(null)
@@ -99,7 +100,7 @@ function reset () {
   shownAt.value = Date.now()
   phase.value = 'ask'
   verdict.value = null; fixed.value = false; picked.value = null
-  guessing.value = false; hinted.value = false
+  guessing.value = false; hinted.value = false; heard.value = false
   fb.value = null; note.value = null; noteLoading.value = false
   typed.value = ''; retryHint.value = ''; nudge.value = ''
   const t = task.value
@@ -287,6 +288,18 @@ const shownCue = computed(() => {
   return String(answer).slice(0, cueLen.value)
 })
 const canCue = computed(() => cueLen.value < target.value.length - 1)
+/** Help is offered on every produced task outside the weekend paper, on the first try and the second. */
+const helps = computed(() => !props.exam && ['spell', 'type', 'form', 'colloc', 'dictation'].includes(task.value.kind) && phase.value !== 'done')
+/** A letter can still be given: some slot is not yet right. */
+const canSpellHint = computed(() => task.value.kind === 'spell' && slots.value.some((x, i) => !x || x.ch !== target.value[i]))
+/** The word's sound: a hint like a letter (the answer is then graded as helped). Headwords are recorded files, no AI. */
+function hearWord () {
+  if (settled.value) return
+  hinted.value = true
+  heard.value = true
+  say(task.value.headword)
+  if (task.value.kind !== 'spell') nextTick(() => input.value?.focus())
+}
 /** One more letter, at the price of a 提示 (the word is then graded as helped). */
 function moreLetter () {
   if (!canCue.value) return
@@ -480,8 +493,19 @@ onUnmounted(() => {})
       >
         <i aria-hidden="true" />{{ guessing ? '這題用猜的' : '不確定？先按這裡再選' }}
       </button>
-      <button v-else-if="task.kind === 'spell' && !exam && phase === 'ask'" class="wg__guess zh" @click="hint">提示一個字母</button>
-      <button v-else-if="['type', 'form', 'colloc', 'dictation'].includes(task.kind) && !exam && phase === 'ask' && canCue" class="wg__guess zh" @click="moreLetter">{{ cueLen ? '再給一個字母' : '提示第一個字母' }}</button>
+      <!-- v7.0.1: producing a word may ask for help — its sound, or one more letter — before or after a first try -->
+      <div v-else-if="helps" class="wg__helps">
+        <button v-if="task.kind !== 'dictation'" class="wg__help zh" :class="{ 'wg__help--used': heard }" @click="hearWord">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>
+          {{ heard ? '再聽一次' : '聽發音' }}
+        </button>
+        <button v-if="task.kind === 'spell'" class="wg__help zh" :disabled="!canSpellHint" @click="hint">
+          <b aria-hidden="true">A</b>提示一個字母
+        </button>
+        <button v-else-if="canCue" class="wg__help zh" @click="moreLetter">
+          <b aria-hidden="true">A</b>{{ cueLen ? '再給一個字母' : '提示第一個字母' }}
+        </button>
+      </div>
       <span v-else />
       <button class="wg__idk zh" @click="dontKnow">{{ exam ? '跳過' : phase === 'retry' ? '看答案' : '不知道' }}</button>
     </div>
@@ -594,6 +618,16 @@ onUnmounted(() => {})
 
 /* honesty row */
 .wg__honest { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; }
+.wg__helps { display: flex; flex-wrap: wrap; gap: 8px; }
+.wg__help {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 11px; border-radius: 999px;
+  font-size: var(--step--1); font-weight: 600; color: var(--pen, #5B7BA8);
+  background: var(--pen-wash); box-shadow: inset 0 0 0 1px rgba(91, 123, 168, 0.22);
+}
+.wg__help svg { width: 17px; height: 17px; }
+.wg__help b { font-family: var(--font-word); font-size: 15px; line-height: 1; }
+.wg__help--used { color: var(--ink-2); background: transparent; box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.wg__help:disabled { opacity: 0.45; }
 .wg__guess { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 999px; font-size: var(--step--1); font-weight: 600; color: var(--ink-2); background: var(--surface-2); transition: background 0.2s, color 0.2s; }
 .wg__guess i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--rule-strong); transition: background 0.2s, box-shadow 0.2s; }
 .wg__guess--on { background: var(--amber-wash); color: var(--amber); }

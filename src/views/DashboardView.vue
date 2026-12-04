@@ -371,8 +371,9 @@ onUnmounted(() => session.stopClock())
 .now .btn { min-height: 56px; font-size: var(--step-1); }
 .now__go { justify-content: space-between; padding: 0 var(--sp-5) 0 var(--sp-6); }
 .now__min { font-size: var(--step--1); font-weight: 500; opacity: 0.8; }
-.bowl__n { font-size: var(--step-1); }
-.bowl__s { font-size: 10px; font-weight: 600; color: var(--ink-2); }
+/* v7.0.1: the count and its unit on two clear lines (Safari set 節 into the foot of the 8) */
+.bowl__n { display: block; font-size: var(--step-1); line-height: 1; }
+.bowl__s { display: block; margin-top: 6px; font-size: 11px; line-height: 1; font-weight: 600; letter-spacing: 0.12em; color: var(--ink-2); }
 
 /* ---- the week ---- */
 .week { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 12px var(--sp-4) 10px; }

@@ -23,7 +23,7 @@ import { PX, makeWorld, makeStage } from '@/lib/pixelWorld'
  */
 const props = defineProps({
   stage: { type: Boolean, default: false },
-  who: { type: String, default: 'him' },       // whose character reacts: him | her
+  who: { type: String, default: 'him' },       // whose character reacts: him | her | cat
   cheer: { type: Number, default: 0 }
 })
 
@@ -118,7 +118,7 @@ onUnmounted(() => {
   window.removeEventListener('click', onClick)
 })
 watch(() => props.stage, start)
-watch(() => props.cheer, n => { if (n && props.stage && eStage) eStage.burst(props.who === 'her' ? eStage.her : eStage.him) })
+watch(() => props.cheer, n => { if (n && props.stage && eStage) eStage.burst(eStage[props.who] || eStage.him) })
 </script>
 
 <template>

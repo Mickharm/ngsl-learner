@@ -22,7 +22,9 @@ setKeyProvider(() => useSettings().state.geminiKey)
 setTutorKey(() => useSettings().state.geminiKey)
 const FALLBACK = {
   nokey: '句子發音需要 Gemini API Key（設定頁），先改用系統語音',
-  quota: 'Gemini 語音暫時超過用量上限，這句先改用系統語音',
+  quota: 'Gemini 語音每分鐘的上限到了，等幾秒再按一次',
+  daily: '今天的句子語音額度用完了（台灣時間 16:00 重新計算）；單字發音不受影響',
+  cap: 'Gemini 這個月的花費上限快到了，句子語音先暫停；單字發音不受影響',
   nomodel: '這把 Gemini Key 沒有可用的語音模型，句子先改用系統語音',
   nofile: '單字音檔下載失敗（網路？），先改用系統語音'
 }

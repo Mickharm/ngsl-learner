@@ -20,15 +20,18 @@ export const SUPABASE_KEY =
  * Supabase, so the login screen can present names instead of asking anyone to
  * remember an email address — the address is an implementation detail.
  *
- * v7: two learners. `avatar` is the pixel character drawn for them (the same
- * two people, and their cat, as in the household's finance app); `accent`
- * keeps the names v6 used, so nothing stored per accent has to move.
- * The third profile added in v4 was removed at the owner's request; her
- * account and data in Supabase are left as they are.
+ * v7: `avatar` is the pixel character drawn for each learner — the two people
+ * and the cat of the household's finance app.
+ * 玟廷 (added in v4) was left out of v7.0 and is back in v7.0.1 at the
+ * owner's request, with the cat as her character; her account and data in
+ * Supabase were never touched. `firstUse` shows the one-time "set a password"
+ * link on her password screen (v4): it only works while sign-up is enabled in
+ * Supabase, and is harmless once her account exists.
  */
 export const PROFILES = Object.freeze([
   { name: 'Dai', email: 'dai@ngsl.app', accent: 'blue', avatar: 'him' },
-  { name: 'Xin', email: 'xin@ngsl.app', accent: 'pink', avatar: 'her' }
+  { name: 'Xin', email: 'xin@ngsl.app', accent: 'pink', avatar: 'her' },
+  { name: '玟廷', email: 'wenting@ngsl.app', accent: 'yellow', avatar: 'cat', firstUse: true }
 ])
 
 export const APP_NAME = 'NGSL Learner'

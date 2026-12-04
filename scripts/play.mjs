@@ -28,10 +28,11 @@
  *     paper; a paper whose result is not kept; a streak the weekend broke
  *   · a vocabulary answer the app marks differently from the dictionary
  */
-import { chromium } from 'playwright'
+// PW_MODULE: a newer Playwright, when the installed Safari engine is newer than this repo's (see BROWSER)
+const { chromium, webkit } = process.env.PW_MODULE ? await import(process.env.PW_MODULE) : await import('playwright')
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
-import { readFileSync, existsSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join, dirname, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeLookup } from '../src/lib/lexicon.js'
@@ -72,7 +73,7 @@ for (const b of base) {
     const m = [...String(text).matchAll(/[A-Za-z']+/g)].find(t => forms.has(t[0].toLowerCase()))
     return m ? { key: squish(text.slice(0, m.index)) + '|' + squish(text.slice(m.index + m[0].length)), hit: { id: b.id, head: b.h.toLowerCase(), answer: m[0].toLowerCase() } } : null
   }
-  for (const ex of e.examples || []) { const c = cut(ex.en); if (c) cuts.set(c.key, c.hit) }
+  for (const ex of e.examples || []) { const c = cut(ex.en); if (c) { if (!cuts.has(c.key)) cuts.set(c.key, []); cuts.get(c.key).push(c.hit) } }
   for (const c of e.confusables || []) {
     if (c.kind !== 'colloc') continue
     const k = cut(c.word); if (!k) continue
@@ -90,7 +91,7 @@ const server = http.createServer(async (req, res) => {
   if (!p.startsWith(BASE)) { res.writeHead(302, { Location: BASE }); return res.end() }
   p = p.slice(BASE.length) || 'index.html'
   try {
-    const buf = await readFile(join(ROOT, 'dist', p))
+    const buf = await readFile(join(ROOT, process.env.DIST || 'dist', p))   // DIST=dist-dev: a development build, whose Vue warns
     res.writeHead(200, { 'Content-Type': MIME[extname(p)] || 'application/octet-stream' }); res.end(buf)
   } catch { res.writeHead(404); res.end() }
 })
@@ -101,13 +102,16 @@ const URL0 = `http://127.0.0.1:${PORT}${BASE}`
 
 /* ---------------- the learner the run starts with ---------------- */
 const USER_ID = '11111111-2222-3333-4444-555555555555'
+// WHO=2 plays as the third learner (玟廷, whose character is the cat); default Dai
+const LEARNERS = [{ name: 'Dai', email: 'dai@ngsl.app', avatar: 'him' }, { name: 'Xin', email: 'xin@ngsl.app', avatar: 'her' }, { name: '玟廷', email: 'wenting@ngsl.app', avatar: 'cat' }]
+const ME = LEARNERS[Number(process.env.WHO || 0)]
 const START = new Date(2026, 11, 4 + Number(process.env.FROM || 0), 9, 0, 0)        // Friday 4 December 2026, 09:00 (FROM=3 starts on the Monday)
 const DAY = 86400000
 const iso = t => new Date(t).toISOString()
 const SESSION = () => ({
   access_token: 'stub-access', refresh_token: 'stub-refresh', token_type: 'bearer', expires_in: 360000,
   expires_at: Math.floor(START.getTime() / 1000) + 40 * 86400,
-  user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: 'dai@ngsl.app', user_metadata: { display_name: 'Dai' }, app_metadata: {}, created_at: iso(START) }
+  user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: ME.email, user_metadata: { display_name: ME.name }, app_metadata: {}, created_at: iso(START) }
 })
 // 150 words already in the deck, on every rung, some due, some due at the weekend, a few leeches
 const ids = base.map(w => w.id).filter(id => seed[id]).slice(20, 170)
@@ -155,10 +159,15 @@ let errId = 1
 
 /* ---------------- browser ---------------- */
 const CHROME = [process.env.CHROME_PATH].find(p => p && existsSync(p))
-const browser = await chromium.launch({ executablePath: CHROME })
+// BROWSER=webkit: Safari's engine, the one every iPhone browser uses
+const WEBKIT = [process.env.WEBKIT_PATH, join(process.env.HOME || '', 'Library/Caches/ms-playwright/webkit-2388/pw_run.sh')].find(p => p && existsSync(p))
+const browser = process.env.BROWSER === 'webkit' ? await webkit.launch({ executablePath: WEBKIT }) : await chromium.launch({ executablePath: CHROME })
 const ctx = await browser.newContext({
-  viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light',
-  userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+  viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.SCALE || 2), isMobile: true, hasTouch: true, colorScheme: 'light',
+  // AUDIO=1 plays as iOS 27, where Web Speech is silent and every sentence is a Gemini TTS request
+  userAgent: process.env.AUDIO
+    ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1'
+    : 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
 })
 await ctx.addInitScript(() => {
   // speech is recorded, not spoken
@@ -219,13 +228,20 @@ await ctx.route('**/*.supabase.co/**', async route => {
   }
   return json([])
 })
-const ai = { calls: 0, tutor: 0 }
+const ai = { calls: 0, tutor: 0, tts: {} }   // tts: day → [texts asked for]
+let dayLabel = 'setup'
+const SILENCE = Buffer.alloc(9600).toString('base64')   // 0.2 s of 24 kHz 16-bit PCM
 await ctx.route('**/generativelanguage.googleapis.com/**', async route => {
   const req = route.request(); ai.calls++
   const j = b => route.fulfill({ contentType: 'application/json', body: JSON.stringify(b) })
-  if (req.method() === 'GET') return j({ models: [{ name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-tts', supportedGenerationMethods: ['generateContent'] }] })
+  if (req.method() === 'GET') return j({ models: [...(process.env.AUDIO ? [{ name: 'models/gemini-9-flash-tts', supportedGenerationMethods: ['generateContent'] }] : []), { name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-tts', supportedGenerationMethods: ['generateContent'] }] })
   const body = req.postData() || ''
-  if (body.includes('"AUDIO"')) return route.fulfill({ status: 429, body: '{}' })
+  if (body.includes('"AUDIO"')) {
+    if (!process.env.AUDIO) return route.fulfill({ status: 429, body: '{}' })
+    let text = ''; try { text = JSON.parse(body).contents?.[0]?.parts?.map(p => p.text).join(' ') || '' } catch { /* keep '' */ }
+    ;(ai.tts[dayLabel] = ai.tts[dayLabel] || []).push(text)
+    return j({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: SILENCE } }] } }] })
+  }
   if (body.includes('寫三行')) { ai.tutor++; return j({ candidates: [{ content: { parts: [{ text: '這一格前面有冠詞，要放名詞。\n動詞用在主詞後面，名詞用在冠詞後面。\n看空格前一個字就能判斷詞性。' }] } }] }) }
   // everything else the day may ask for is declined: the app has to cope
   return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { message: 'stub: unavailable' } }) })
@@ -234,7 +250,11 @@ await ctx.route('**/generativelanguage.googleapis.com/**', async route => {
 const page = await ctx.newPage()
 const errors = []
 const NOISE = /bad HTTP response code \(404\)|Failed to load resource: the server responded with a status of (404|429|503)|stub: unavailable/
-page.on('console', m => { if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text().slice(0, 300)) })
+const vueWarns = new Map()   // a development build only: what the templates use and the scripts never define
+page.on('console', m => {
+  if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text().slice(0, 300))
+  if (m.type() === 'warning' && m.text().startsWith('[Vue warn]')) { const k = m.text().split('\n')[0].slice(0, 200); vueWarns.set(k, (vueWarns.get(k) || 0) + 1) }
+})
 page.on('pageerror', e => errors.push('PAGEERROR: ' + String(e.message).slice(0, 300)))
 
 /* ---------------- checks ---------------- */
@@ -254,7 +274,7 @@ const routeNow = () => page.evaluate(() => location.hash.replace(/^#/, '').split
 const pinia = fn => page.evaluate(fn)
 
 /* ---------------- the vocabulary player ---------------- */
-const stats = { word: 0, right: 0, wrong: 0, idk: 0, guess: 0, retry: 0, mismatch: 0, also: 0, twin: 0, cueless: 0, kinds: {}, causes: {} }
+const stats = { word: 0, right: 0, wrong: 0, idk: 0, guess: 0, retry: 0, mismatch: 0, also: 0, twin: 0, cueless: 0, helped: 0, kinds: {}, causes: {} }
 /** Read the word task on screen and say what the right answer is. */
 async function readTask () {
   return page.evaluate(() => {
@@ -291,7 +311,12 @@ function solve (t) {
     if (mine.length) return { ...mine[0], twins: mine.slice(1).map(c => c.answer), alts: same.filter(c => !c.answer.startsWith(t.cue)).map(c => c.answer) }
     return null
   }
-  let hit = cuts.get(key)
+  // more than one word can have this sentence: the screen tells which (its tiles, its letter, its options)
+  const letters = t.tiles.join('')
+  const fits = c => (!t.tiles.length || [...c.answer].every(ch => letters.split(ch).length - 1 >= c.answer.split(ch).length - 1)) &&
+    (!t.cue || c.answer.startsWith(t.cue)) && (!t.en.length || t.en.includes(c.head) || t.en.includes(c.answer))
+  const same = cuts.get(key) || []
+  let hit = same.find(fits) || same[0]
   if (!hit && t.marked) { const id = lookup(t.marked); if (id) hit = { id, head: headOf.get(id), answer: t.marked.toLowerCase() } }
   if (!hit && t.word) { const id = lookup(t.word); if (id) hit = { id, head: headOf.get(id), answer: t.word.toLowerCase() } }
   if (!hit && (t.kind === 'listen')) {
@@ -312,6 +337,7 @@ async function playWord () {
   // the two cards put in the deck for it are answered the way they were put there for, once
   const special = !!hit && !t.exam && ((hit.alts?.length && stats.also === 0) || (hit.twins?.length && stats.twin === 0))
   const miss = !hit || (!special && chance(WRONG))
+  let helped = false
   let expect = !miss
   const settle = async () => { await page.waitForTimeout(90) }
 
@@ -365,6 +391,13 @@ async function playWord () {
           if (!(await vis('.as'))) { await tap('.wg__idk') }
         }
       }
+    } else if (!t.exam && chance(0.2)) {
+      // asks for help first: the sound, then a letter — still right, but helped
+      stats.helped++; helped = true
+      await tap('.wg__help'); await page.waitForTimeout(80)
+      if (await tap('.wg__help:has(b)')) await page.waitForTimeout(80)
+      if (stats.helped === 1) await shot('word-help')
+      await spell(remaining(hit.head, await lockedLetters()))
     } else await spell(hit.head)
   } else {
     // typed: type / form / colloc / dictation
@@ -405,6 +438,10 @@ async function playWord () {
     }).catch(() => ({}))
     if (SHOTS) await page.screenshot({ path: join(SHOTS, `mismatch-${stats.mismatch}-${hit.head}.png`) }).catch(() => {})
     check('the app marks an answer the way the dictionary does', false, `${t.kind} ${hit.head}: expected ${expect ? 'right' : 'wrong'}, sheet says ${verdictRight ? 'right' : 'wrong'} — ${JSON.stringify(seen)} — read as ${JSON.stringify({ before: t.before, after: t.after, tiles: t.tiles, retry: t.retry })}`)
+  }
+  if (helped && verdictRight) {
+    const said = (await page.locator('.as__verdict').first().textContent().catch(() => '') || '').trim()
+    check('an answer given with help is right, and says it was helped', said.includes('提示'), `${hit?.head}: "${said}"`)
   }
   if (verdictRight) stats.right++; else {
     stats.wrong++
@@ -551,11 +588,17 @@ await page.clock.resume()
 await page.goto(URL0 + '#/login', { waitUntil: 'networkidle' })
 await page.waitForTimeout(500)
 await shot('login')
-check('the login screen offers exactly two learners', await page.locator('.book').count() === 2, `${await page.locator('.book').count()} profiles`)
-check('玟廷 is not on the login screen', !(await page.locator('main').innerText()).includes('玟廷'))
-await page.locator('.book').first().click()
+{
+  const names = await page.locator('.book .book__name').allTextContents()
+  check('the login screen offers the three learners (v7.0.1: 玟廷 is back)', names.join() === LEARNERS.map(l => l.name).join(), names.join(' | '))
+  // every name has a portrait drawn (a canvas with something on it)
+  const drawn = await page.evaluate(() => [...document.querySelectorAll('.book canvas')].map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n }))
+  check('each learner has a portrait', drawn.length === 3 && drawn.every(n => n > 60), drawn.join(','))
+}
+await page.locator('.book').nth(LEARNERS.indexOf(ME)).click()
 await page.waitForTimeout(200)
 await shot('login-password')
+check('only 玟廷 is offered the first-use sign-up link', (await vis('button:has-text("第一次使用")')) === (ME.name === '玟廷'))
 await page.locator('#pw').fill('correct-horse')
 await page.evaluate(id => localStorage.setItem(`ngsl.placed.${id}`, '1'), USER_ID)
 await page.locator('form .btn--primary').click()
@@ -569,6 +612,7 @@ let streakBefore = null
 for (let d = 0; d < DAYS; d++) {
   const date = new Date(START.getTime() + d * DAY)
   const tag = `${date.getMonth() + 1}/${date.getDate()}(${WEEKDAY[date.getDay()]})`
+  dayLabel = tag
   const weekend = date.getDay() === 6 || date.getDay() === 0
   if (d > 0) {
     await setClock(date)
@@ -661,6 +705,8 @@ check('every way of being wrong was exercised', stats.idk > 0 && stats.guess > 0
 check('the ladder asked in many shapes', Object.keys(stats.kinds).length >= 7, JSON.stringify(stats.kinds))
 check('misses were given several different causes', Object.keys(stats.causes).length >= 4, JSON.stringify(stats.causes))
 check('no vocabulary answer was marked against the dictionary', stats.mismatch === 0, `${stats.mismatch} mismatches`)
+if (process.env.DIST) check('Vue has nothing to warn about (development build)', vueWarns.size === 0, [...vueWarns].map(([k, n]) => `${n}× ${k}`).join(' | ').slice(0, 1500))
+check('the sound and letter hints were used on spelling', stats.helped > 0, `${stats.helped} helped spellings`)
 check('a collocation two words complete was met both ways (right too / simply right)', stats.also > 0 && stats.twin > 0, `也對 ${stats.also}, 同字母 ${stats.twin}`)
 check('errors carry their cause to the server', db.error_log.filter(e => e.kind === 'word' && e.payload?.cause).length > 3, `${db.error_log.filter(e => e.payload?.cause).length} of ${db.error_log.length} rows`)
 check('no console errors', errors.length === 0, errors.slice(0, 4).join(' ‖ '))
@@ -668,6 +714,11 @@ check('no console errors', errors.length === 0, errors.slice(0, 4).join(' ‖ ')
 await browser.close()
 server.close()
 const failed = checks.filter(c => !c[1])
+if (process.env.AUDIO) {
+  console.log('\nGemini TTS requests per day (limit: 100 a day, 10 a minute):')
+  for (const [d, list] of Object.entries(ai.tts)) console.log(`  ${d}: ${list.length} requests, ${new Set(list).size} different sentences`)
+  if (process.env.TTSLOG) writeFileSync(process.env.TTSLOG, JSON.stringify(ai.tts, null, 1))
+}
 console.log(`\nplayed ${DAYS} days: ${stats.word} word tasks (${stats.right} right, ${stats.wrong} wrong; 不知道 ${stats.idk}, 用猜的 ${stats.guess}, 再試 ${stats.retry}; 也對 ${stats.also}, 同字母 ${stats.twin}, 省略首字母 ${stats.cueless})`)
 console.log(`  kinds  ${JSON.stringify(stats.kinds)}\n  causes ${JSON.stringify(stats.causes)}`)
 console.log(`${checks.length - failed.length}/${checks.length} checks passed${failed.length ? '\n' + failed.map(c => `  ✗ ${c[0]} → ${c[2]}`).join('\n') : ''}`)

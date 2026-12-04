@@ -45,7 +45,40 @@ const BASE = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) |
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models'
 /** v2: v1 entries have the spoken instruction and the static baked in. */
 const CACHE = 'ngsl-tts-v2'
-const MODEL_KEY = 'ngsl.ttsModel'
+const MODEL_KEY = 'ngsl.ttsModel'          // v6: the one model picked (removed on sight)
+const MODELS_KEY = 'ngsl.ttsModels'        // v7.0.1: the key's TTS models, so the list is asked for once
+
+/* ---------- the key's speech allowance (v7.0.1) ----------
+ * Gemini TTS on the learner's key: 10 requests a minute and 100 a day, PER
+ * MODEL (Tier 1, AI Studio, 2026-12-04). A weekday of v7 on iOS 27 asked for
+ * 98 — every speaker button on screen was prefetched. So:
+ *   · requests are counted per quota day (Google's day: Pacific midnight,
+ *     16:00 in Taiwan);
+ *   · prefetching stops at a budget — buttons merely on screen (`lazy`) at
+ *     30 a day, the sentence a task is about to play at 70; a tap always asks;
+ *   · prefetching keeps under 8 a minute;
+ *   · a model that answers "no more today" is set aside until the day turns
+ *     and the next of the key's TTS models is used (the cache is shared, a
+ *     clip made by one is played whatever model is current).
+ */
+export const quotaDay = (now = new Date()) => now.toLocaleDateString('sv', { timeZone: 'America/Los_Angeles' })
+const COUNT_KEY = 'ngsl.ttsCount'          // { day, n }
+const SPENT_KEY = 'ngsl.ttsSpent'          // { day, models }
+const mem = {}                             // when localStorage is not there (Node) or refuses
+function load (k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null } catch { return mem[k] ?? null } }
+function save (k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* mem has it */ } }
+function todays (k, empty) { const v = load(k); return v && v.day === quotaDay() ? v : { day: quotaDay(), ...empty } }
+/** Gemini speech requests made from this device in the current quota day. */
+export function requestsToday () { return todays(COUNT_KEY, { n: 0 }).n }
+const recent = []                          // when each request went out (pacing)
+function countRequest () {
+  const c = todays(COUNT_KEY, { n: 0 }); c.n++; save(COUNT_KEY, c)
+  recent.push(Date.now()); if (recent.length > 64) recent.splice(0, recent.length - 64)
+}
+function spentToday () { return todays(SPENT_KEY, { models: [] }).models }
+function markSpent (model) { const s = todays(SPENT_KEY, { models: [] }); if (!s.models.includes(model)) s.models.push(model); save(SPENT_KEY, s) }
+/** Tests: start a day afresh, on a key whose models are not known yet. */
+export function resetAllowance () { save(COUNT_KEY, null); save(SPENT_KEY, null); save(MODELS_KEY, null); recent.length = 0; namesMemo = null }
 const VOICES = { normal: 'Kore', second: 'Puck' }
 
 if (typeof caches !== 'undefined') caches.delete('ngsl-tts-v1').catch(() => {})
@@ -335,25 +368,35 @@ function slowed (buf, tempo) {
 
 /* ---------- Gemini TTS ---------- */
 
-/** Pick a TTS model this key can call; remembered per device. */
-let modelMemo = null   // also covers a browser whose localStorage refuses writes
-function ttsModel (key) {
-  if (modelMemo) return Promise.resolve(modelMemo)
-  try { const m = localStorage.getItem(MODEL_KEY); if (m) return Promise.resolve(modelMemo = m) } catch { /* ignore */ }
+/** The key's TTS models (asked for once, remembered per device); the best one not spent today. */
+let namesMemo = null   // also covers a browser whose localStorage refuses writes
+function pickFrom (names) {
+  const pick = pickTtsModel(names.filter(n => !spentToday().includes(n)))
+  if (!pick) throw new AudioTtsError(names.length ? 'daily' : 'nomodel')
+  return pick
+}
+async function ttsModel (key) {
+  if (!namesMemo) {
+    const kept = load(MODELS_KEY)
+    if (Array.isArray(kept) && kept.length) namesMemo = kept
+  }
+  if (namesMemo) return pickFrom(namesMemo)
   // `once`: a burst of prefetches on a new device asks for the list one time
-  return once('models', async () => {
+  const names = await once('models', async () => {
     const res = await fetch(`${ENDPOINT}?pageSize=200`, { headers: { 'x-goog-api-key': key } })
       .catch(() => { throw new AudioTtsError('network') })
     if (!res.ok) throw new AudioTtsError(res.status === 429 ? 'quota' : 'api', `${res.status}`)
-    const names = ((await res.json()).models || []).map(m => m.name.replace(/^models\//, ''))
-    const pick = pickTtsModel(names.filter(n => /tts/i.test(n)))
-    if (!pick) throw new AudioTtsError('nomodel')
-    try { localStorage.setItem(MODEL_KEY, pick) } catch { /* ignore */ }
-    return (modelMemo = pick)
+    return ((await res.json()).models || []).map(m => m.name.replace(/^models\//, '')).filter(n => /tts/i.test(n))
   })
+  if (!names.length) throw new AudioTtsError('nomodel')
+  namesMemo = names
+  save(MODELS_KEY, names)
+  try { localStorage.removeItem(MODEL_KEY) } catch { /* ignore */ }
+  return pickFrom(names)
 }
 function forgetModel () {
-  modelMemo = null
+  namesMemo = null
+  save(MODELS_KEY, null)
   try { localStorage.removeItem(MODEL_KEY) } catch { /* ignore */ }
 }
 
@@ -361,7 +404,7 @@ function forgetModel () {
 export function pickTtsModel (names) {
   const ver = n => parseFloat((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1])
   return [...names].sort((a, b) =>
-    (/pro/i.test(a) - /pro/i.test(b)) || (ver(b) - ver(a))
+    (/pro/i.test(a) - /pro/i.test(b)) || (ver(b) - ver(a)) || (/lite/i.test(a) - /lite/i.test(b))
   )[0] || null
 }
 
@@ -398,16 +441,23 @@ function sentenceData (text, voice) {
     const hit = cache && await cache.match(k).catch(() => null)
     if (hit) return keep(k, { pcm: await hit.arrayBuffer(), rate: Number(hit.headers.get('x-rate')) || 24000 })
 
-    const model = await ttsModel(key)
-    const res = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(ttsRequest(text, voice))
-    }).catch(() => { throw new AudioTtsError('network') })
-
-    if (!res.ok) {
-      if (res.status === 404) forgetModel()
-      throw new AudioTtsError(res.status === 429 ? 'quota' : 'api', `${res.status}`)
+    let res = null
+    for (let tries = 0; ; tries++) {
+      const model = await ttsModel(key)   // throws 'daily' once every model is spent
+      countRequest()
+      res = await fetch(`${ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(ttsRequest(text, voice))
+      }).catch(() => { throw new AudioTtsError('network') })
+      if (res.ok) break
+      if (res.status === 404) { forgetModel(); throw new AudioTtsError('api', '404') }
+      if (res.status !== 429) throw new AudioTtsError('api', `${res.status}`)
+      // which limit: the minute passes, the day does not — another model has its own day
+      const why = typeof res.text === 'function' ? await res.text().catch(() => '') : ''
+      if (/spend/i.test(why)) throw new AudioTtsError('cap', '429')
+      if (!/per_?day|PerDay/i.test(why) || tries >= 6) throw new AudioTtsError('quota', '429')
+      markSpent(model)
     }
     const json = await res.json()
     const part = json?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)
@@ -453,7 +503,16 @@ async function geminiBuffer (text, { pitch = 1 } = {}) {
 /* ---------- prefetching ---------- */
 
 /** Tunable so the tests do not have to wait out real back-offs. */
-export const prefetchConfig = { parallel: 2, backoffMs: 15000, maxBackoffMs: 120000, retryMs: 1500, maxUrgent: 80, maxNormal: 40 }
+export const prefetchConfig = {
+  parallel: 2, backoffMs: 15000, maxBackoffMs: 120000, retryMs: 1500, maxUrgent: 80, maxNormal: 40,
+  // v7.0.1: the allowance (see the top of the file)
+  budget: 70, lazyBudget: 30, perMinute: 8, windowMs: 60000
+}
+/**
+ * May this prefetch still be made today? A tap does not ask. What is in
+ * flight counts as made (it may not have reached the counter yet).
+ */
+const withinBudget = lazy => requestsToday() + running < (lazy ? prefetchConfig.lazyBudget : prefetchConfig.budget)
 
 const lanes = { urgent: [], normal: [] }   // jobs: { key, run }
 const queued = new Set()
@@ -474,11 +533,19 @@ function pump () {
     return
   }
   while (running < prefetchConfig.parallel) {
+    // no more than `perMinute` requests in any window, taps included
+    const now = Date.now()
+    const inWindow = recent.filter(t => now - t < prefetchConfig.windowMs)
+    if (inWindow.length >= prefetchConfig.perMinute) {
+      if (!wake) wake = setTimeout(() => { wake = null; pump() }, inWindow[0] + prefetchConfig.windowMs - now + 5)
+      return
+    }
     const lane = lanes.urgent.length ? lanes.urgent : lanes.normal
     const job = lane.shift()
     if (!job) return
     queued.delete(job.key)
     if (decoded.has(job.key) || ready.has(job.key)) continue
+    if (!withinBudget(job.lazy)) continue   // spent while it waited: a tap will ask
     running++
     job.run().then(() => { backoff = 0 }, err => {
       if (err?.code !== 'quota') return   // dropped quietly: a tap asks again and reports
@@ -502,7 +569,7 @@ function pump () {
  * Headword files are small static files and are simply fetched. Failures are
  * silent here; the same clip asked for by a tap reports its own.
  */
-export function prefetchAudio (items, { urgent = false } = {}) {
+export function prefetchAudio (items, { urgent = false, lazy = false } = {}) {
   for (const it of items) {
     const text = String((it && it.text) ?? it ?? '').trim()
     if (!text) continue
@@ -514,8 +581,9 @@ export function prefetchAudio (items, { urgent = false } = {}) {
     const voice = voiceFor(it && it.pitch)
     const key = cacheKey(voice, text)
     if (decoded.has(key) || ready.has(key) || pending.has(key) || queued.has(key)) continue
+    if (!withinBudget(lazy)) continue
     queued.add(key)
-    const job = { key, run: () => sentenceData(text, voice) }
+    const job = { key, lazy, run: () => sentenceData(text, voice) }
     if (urgent) {
       lanes.urgent.push(job)
     } else {

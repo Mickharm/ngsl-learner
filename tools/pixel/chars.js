@@ -248,6 +248,11 @@ function getSprite(kind, st) {
 }
 // 頭像：從正面站姿的造型裁出頭的那一塊（size 格見方）
 function portrait(kind, size = 22) {
+  if (kind === 'cat') {                                                        // 貓：整顆頭放在正中間
+    const g = gmk(size, size);
+    gpaste(g, catHeadRows({}), Math.floor((size - CAT_HEAD[0].length) / 2), Math.floor((size - CAT_HEAD.length) / 2) + 1);
+    return gcanvas(g);
+  }
   const s = getSprite(kind, { pose: 'stand', frame: 0 }); const F = kind === 'her' ? F_HER : F_HIM;
   const cx = s.ox + Math.round(0.6 * F); const cy = s.oy + Math.round(-42.4 * F);
   const c = cvs(size, size); const x = c.getContext('2d'); x.imageSmoothingEnabled = false;

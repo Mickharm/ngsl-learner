@@ -10,6 +10,7 @@ import { useSession } from '@/stores/session'
 import { useToast } from '@/stores/toast'
 import { testConnection, listModels, resolveModel, aiPerf } from '@/lib/gemini'
 import { whenVoicesReady, englishVoices, speak, ttsSupported, ttsEngineSetting, setTtsEngine, activeEngine } from '@/lib/tts'
+import { requestsToday } from '@/lib/audioTts'
 import { TOTAL_WORDS } from '@/config'
 import { soundEnabled, setSoundEnabled, sfx } from '@/lib/sfx'
 
@@ -75,10 +76,20 @@ async function autoPickModel () {
   }
 }
 
-/* ---- pre-generate all words ---- */
 /* ---- v7: how long the AI actually takes, by kind of call ---- */
 const perf = ref(aiPerf())
 const secs = ms => (ms == null ? '—' : ms < 950 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} 秒`)
+
+/* ---- engine (v6.2.0; lost in the v7 rewrite, restored in v7.0.1) ---- */
+const engine = ref(ttsEngineSetting())
+const engineNow = ref(activeEngine())
+function setEngine (v) {
+  setTtsEngine(v)
+  engine.value = v
+  engineNow.value = activeEngine()
+}
+/** Gemini speech requests from this device today (v7.0.1; the day turns at 16:00 in Taiwan). */
+const ttsToday = ref(requestsToday())
 
 /* ---- voices ---- */
 const voices = ref([])
@@ -391,6 +402,11 @@ async function checkUpdate () {
             iOS 27 的 Safari 網頁語音會「有在唸但沒有聲音」，所以改播音檔：單字是預錄的，
             句子用 Gemini 產生（需要 API Key，每句只產生一次、存在這台裝置）。
             音檔模式下語速只分「一般／慢」（語速調到 0.85 以下才會放慢），下面的語音選單與前置留白不適用。
+          </p>
+          <p v-if="engineNow === 'audio'" class="note zh">
+            今天這台裝置產生了 <strong class="num">{{ ttsToday }}</strong> 句語音（台灣時間 16:00 重新計算）。
+            Gemini 語音每個模型一天 100 句、每分鐘 10 句；預先準備最多用到 70 句，其餘留給你按的時候，
+            一個模型用完會自動換下一個。
           </p>
         </div>
 

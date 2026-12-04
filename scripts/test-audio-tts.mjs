@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { speechIsSilent } from '../src/lib/tts.js'
 import {
   setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsRequest, fadeEdges, readWav, stretch, tempoFor,
-  setKeyProvider, speakAudio, prefetchAudio, cancelPrefetch, prefetchConfig
+  setKeyProvider, speakAudio, prefetchAudio, cancelPrefetch, prefetchConfig,
+  quotaDay, requestsToday, resetAllowance
 } from '../src/lib/audioTts.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -187,6 +188,9 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   }
   globalThis.window = { AudioContext: Ctx }
   setKeyProvider(() => 'test-key')
+  // these checks are about order and sharing, not the day's allowance (tested below)
+  Object.assign(prefetchConfig, { budget: 1e6, lazyBudget: 1e6, perMinute: 1e6 })
+  resetAllowance()
   const count = t => asked.filter(a => a.text === t).length
   const settle = async (ms = 400) => { const end = Date.now() + ms; let n = -1; while (Date.now() < end) { await sleep(40); if (live === 0 && n === asked.length) return; n = asked.length } }
 
@@ -279,6 +283,80 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   await settle(120)
   ok(asked.length === before, 'without a key nothing is requested')
   ok(await speakAudio('K no key.').then(() => null, e => e.code) === 'nokey', '… and a tap reports the missing key')
+}
+
+/* v7.0.1 — the key's allowance: 10 a minute and 100 a day per TTS model */
+{
+  const sleep = ms => new Promise(r => setTimeout(r, ms))
+  // Google's day turns at Pacific midnight: 16:00 in Taiwan
+  ok(quotaDay(new Date('2026-12-04T07:59:00Z')) === '2026-12-03' && quotaDay(new Date('2026-12-04T08:00:00Z')) === '2026-12-04', 'the quota day turns at 16:00 Taiwan time (Pacific midnight)')
+
+  // the key's five TTS models, best first
+  const five = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts', 'gemini-3.1-flash-tts-preview', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']
+  const order = []; let left = [...five]
+  while (left.length) { const p = pickTtsModel(left); order.push(p); left = left.filter(x => x !== p) }
+  ok(order.join() === 'gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts,gemini-2.5-pro-preview-tts', `models are tried newest first, lite after full, pro last (${order.join(' > ')})`)
+
+  const asked = []            // { model, text }
+  const refuse = new Map()    // model → body of its 429
+  let models = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']
+  let lists = 0
+  const answer = Buffer.from(wav({ samples: speech })).toString('base64')
+  globalThis.fetch = async (url, init) => {
+    url = String(url)
+    if (url.includes('?pageSize')) { lists++; return { ok: true, status: 200, json: async () => ({ models: models.map(m => ({ name: `models/${m}` })) }) } }
+    const model = decodeURIComponent(url.split('/models/')[1].split(':')[0])
+    const text = JSON.parse(init.body).contents[0].parts[0].text
+    asked.push({ model, text })
+    await sleep(5)
+    if (refuse.has(model)) { const body = refuse.get(model); return { ok: false, status: 429, text: async () => body } }
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: answer } }] } }] }) }
+  }
+  Object.assign(prefetchConfig, { budget: 70, lazyBudget: 30, perMinute: 1e6, windowMs: 60000, backoffMs: 80, retryMs: 20 })
+  resetAllowance()
+  setKeyProvider(() => 'test-key')   // the block above ends without one
+  const PER_DAY = '{"error":{"code":429,"message":"Quota exceeded for metric: generativelanguage.googleapis.com/generate_requests_per_model_per_day, limit: 100","status":"RESOURCE_EXHAUSTED","details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel"}]}]}}'
+  const CAP = '{"error":{"code":429,"message":"Your project is temporarily rate-limited to prevent exceeding its monthly spending cap."}}'
+
+  ok(await speakAudio('V one.') === true && asked.at(-1).model === 'gemini-3.8-flash-tts' && requestsToday() === 1, 'a sentence is made by the best model, and counted')
+  // the best model has had its 100 today: the next one carries on, in the same tap
+  refuse.set('gemini-3.8-flash-tts', PER_DAY)
+  ok(await speakAudio('V two.') === true && asked.slice(-2).map(a => a.model).join() === 'gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts', 'a model out for the day hands over to the next, and the tap still plays')
+  let before = asked.length
+  await speakAudio('V three.')
+  ok(asked.length === before + 1 && asked.at(-1).model === 'gemini-3.8-flash-lite-tts', '… and is not asked again today')
+  ok(lists === 1, `the model list is asked for once (${lists})`)
+  // every model out: the tap is told why, without a request
+  refuse.set('gemini-3.8-flash-lite-tts', PER_DAY)
+  ok(await speakAudio('V four.').then(() => null, e => e.code) === 'daily', 'with every model out for the day, a tap reports "daily"')
+  before = asked.length
+  ok(await speakAudio('V five.').then(() => null, e => e.code) === 'daily' && asked.length === before, '… and the next tap asks nothing at all')
+  ok(await speakAudio('V one.') === true, 'what was made earlier still plays')
+
+  // the monthly spending cap: no model helps, nothing is retried
+  resetAllowance(); refuse.clear(); refuse.set('gemini-3.8-flash-tts', CAP)
+  before = asked.length
+  ok(await speakAudio('W cap.').then(() => null, e => e.code) === 'cap' && asked.length === before + 1, 'the spending cap is reported as such, after one request')
+
+  // the budget: buttons merely on screen stop first, the task's sentences later, a tap never
+  resetAllowance(); refuse.clear()
+  Object.assign(prefetchConfig, { budget: 3, lazyBudget: 1 })
+  const count = t => asked.filter(a => a.text === t).length
+  const settle = async () => { for (let k = 0; k < 20; k++) await sleep(15) }
+  prefetchAudio(['L1.', 'L2.'], { lazy: true }); await settle()
+  ok(count('L1.') === 1 && count('L2.') === 0, 'on-screen buttons are prefetched only within their smaller budget')
+  prefetchAudio(['E1.', 'E2.', 'E3.'], { urgent: true }); await settle()
+  ok(count('E1.') === 1 && count('E2.') === 1 && count('E3.') === 0 && requestsToday() === 3, "a task's sentences are prefetched within the day's budget")
+  ok(await speakAudio('E3.') === true && count('E3.') === 1, '… and past it, a tap still asks')
+
+  // pacing: no more than `perMinute` in any window
+  resetAllowance()
+  Object.assign(prefetchConfig, { budget: 1e6, lazyBudget: 1e6, perMinute: 2, windowMs: 160 })
+  prefetchAudio(['P1.', 'P2.', 'P3.', 'P4.'], { urgent: true })
+  await sleep(60)
+  ok(['P1.', 'P2.', 'P3.', 'P4.'].map(count).join('') === '1100', `prefetching keeps under the per-minute limit (${['P1.', 'P2.', 'P3.', 'P4.'].map(count).join('')})`)
+  await sleep(500)
+  ok(['P1.', 'P2.', 'P3.', 'P4.'].map(count).join('') === '1111', '… and the rest follow when the window has passed')
 }
 
 console.log(`audio-tts: ${n} checks passed`)

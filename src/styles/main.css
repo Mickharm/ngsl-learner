@@ -192,9 +192,10 @@
   color-scheme: light;
 }
 
-/* each learner keeps a colour for small marks: 藍 (Dai), 紅梅 (Xin) */
+/* each learner keeps a colour for small marks: 藍 (Dai), 紅梅 (Xin), 山吹 (玟廷) */
 :root                       { --a1: #5B7BA8; --a2: #C7D1DD; --a3: #86A552; }
 :root[data-learner="pink"]  { --a1: #D58A90; --a2: #F1D6D5; --a3: #D2A03F; }
+:root[data-learner="yellow"] { --a1: #C49A3C; --a2: #F1E3C2; --a3: #5B7BA8; }
 
 /* ---------- reset ---------- */
 *, *::before, *::after { box-sizing: border-box; }

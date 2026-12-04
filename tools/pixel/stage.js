@@ -163,7 +163,7 @@ function makeStage(canvas, footGap = 82) {          // footGap：腳底離畫布
   }
   const hit = (x, y) => { let best = null; actors.forEach((a) => { const hgt = a.isCat ? 46 : 84; if (Math.abs(x - a.x) < half(a) && y > foot - hgt && y < foot + 10 && (!best || Math.abs(x - a.x) < Math.abs(x - best.x))) best = a; }); return best; };
   const setMood = (m, react) => { him.mood = m; her.mood = m; if (!react) return; const k = m === 'ok' ? 'note' : m === 'warn' ? 'sweat' : 'bang'; say(him, k, 2.1, 0.1); say(her, k, 2.1, 0.5); if (m === 'ok') jump(him, 'note'); };
-  const burst = (who = him) => { jump(who, 'star'); for (let i = 0; i < 8; i++) coins.push({ x: who.x, y: foot - 66, vx: rnd(-70, 70), vy: rnd(-230, -120), life: rnd(0.6, 1) }); };
+  const burst = (who = him) => { jump(who, 'star'); for (let i = 0; i < 8; i++) coins.push({ x: who.x, y: foot - (who.isCat ? 34 : 66), vx: rnd(-70, 70), vy: rnd(-230, -120), life: rnd(0.6, 1) }); };
   // 檢查畫面用：把角色擺成指定的樣子
   const pose = (list) => list.forEach(([a, x, dir, o = {}]) => { a.x = x; a.tx = x; a.dir = dir; a.state = o.state || 'idle'; a.pose = o.pose || 'stand'; a.walkT = o.walkT || 0; a.sideT = o.sideT || 0; a.timer = 99; a.emote = o.emote ? { kind: o.emote, t: 0.5, dur: 99 } : null; });
   return { resize, update, draw, hit, jump, setMood, burst, pose, him, her, cat, canvas, get foot() { return foot; }, get fog() { return fog; } };
