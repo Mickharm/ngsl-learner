@@ -1,36 +1,47 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, shallowRef, computed } from 'vue'
 import base from '@/data/words.base.json'
 import AFFIX from '@/data/affix.json'
-import { supabase } from '@/lib/supabase'
-import { idbGet, idbGetAll, idbPut, idbPutMany, STORE } from '@/lib/idb'
-import { enrichWords, lookupWord } from '@/lib/gemini'
+import WORDFORMS from '@/data/wordforms.js'
+import { idbGet, idbPut, STORE } from '@/lib/idb'
+import { lookupWord } from '@/lib/gemini'
 import { useSettings } from './settings'
 import { makeLookup } from '@/lib/lexicon'
 import CHUNKS from '@/data/chunks.json'
 import { makeAnatomy } from '@/lib/anatomy'
+import { makeForms } from '@/lib/forms'
+import { linksOf, makeFrames } from '@/lib/tasks'
 import { glossOf as shortGloss } from '@/lib/game'
 
 /**
- * Word data lives in three layers:
+ * Word data, v7: two bundled layers and nothing to wait for.
  *
- *   words.base.json  bundled, always present — rank / headword / band / family
- *   word_data table  shared across accounts; enriching a word once benefits
- *                    every user, which is why it is not per-user
- *   IndexedDB        offline mirror so a reload (or the MRT) still works
+ *   words.base.json  rank / headword / band / inflections        (in the main bundle)
+ *   words.seed.json  meanings, three sentences, collocations,
+ *                    relatives, a usage note, a hook — for all
+ *                    2,801 words                                  (its own chunk, loaded at start)
  *
- * Missing enrichment is filled on demand, in batches, right before the words
- * are needed for study — never all 2801 at once.
+ * Through v6 the second layer was made by Gemini on the learner's phone the
+ * first time a word was needed, cached in a shared Supabase table and
+ * mirrored in IndexedDB. That meant a wait before every new batch (measured
+ * at up to a minute with the model the app had picked), no new words offline,
+ * no words at all without an API key, and the same word taught from
+ * different sentences on two phones. The list is finite, so it is now
+ * generated once (scripts/build-word-seed.mjs), checked
+ * (scripts/test-seed.mjs) and shipped. The Supabase table is no longer read
+ * or written; nothing is removed from it.
+ *
+ * Only words OUTSIDE the list — a proper noun in an article — are still
+ * looked up live (`gloss`).
  */
-
-const BATCH = 20
 
 export const useWords = defineStore('words', () => {
   const settings = useSettings()
 
-  /** id -> enriched record */
-  const enriched = ref(new Map())
+  /** id -> seed record. A Map so the callers written for v6 keep working. */
+  const enriched = shallowRef(new Map())
   const hydrating = ref(false)
+  // kept for the screens that showed enrichment progress; always idle now
   const enriching = ref(false)
   const enrichProgress = ref({ done: 0, total: 0 })
 
@@ -45,9 +56,12 @@ export const useWords = defineStore('words', () => {
 
   const { anatomy: anatomyOf } = makeAnatomy({ base, affix: AFFIX, chunks: CHUNKS })
 
+  /** Word families with their parts of speech (lib/forms.js). */
+  const forms = makeForms({ raw: WORDFORMS, base, affix: AFFIX })
+
   /**
    * How a word is built, with a meaning for every base piece: the bundled
-   * table first, then the enriched gloss of that base if it is an NGSL word.
+   * table first, then the gloss of that base if it is an NGSL word.
    */
   function anatomy (headword) {
     return anatomyOf(headword, w => {
@@ -57,6 +71,12 @@ export const useWords = defineStore('words', () => {
     })
   }
 
+  /** Syllables of a headword, when the chunk table has them: ['re', 'quire']. */
+  function chunksOf (headword) {
+    const c = CHUNKS[String(headword || '').toLowerCase()]
+    return c?.c?.length > 1 ? c.c : null
+  }
+
   const total = base.length
   const enrichedCount = computed(() => enriched.value.size)
 
@@ -64,7 +84,7 @@ export const useWords = defineStore('words', () => {
     return baseById.get(id) || null
   }
 
-  /** Merged view of a word: base fields always present, enrichment when known. */
+  /** Merged view of a word: base fields always present, the rest once the seed is in. */
   function get (id) {
     const b = baseById.get(id)
     if (!b) return null
@@ -79,6 +99,7 @@ export const useWords = defineStore('words', () => {
       examples: e?.examples || [],
       confusables: e?.confusables || [],
       mnemonic: e?.mnemonic || '',
+      usage: e?.usage || '',
       enriched: !!e
     }
   }
@@ -86,6 +107,26 @@ export const useWords = defineStore('words', () => {
   function getMany (ids) {
     return ids.map(get).filter(Boolean)
   }
+
+  /** Short gloss of a headword (for a relative, a look-alike): '' when unknown. */
+  function zhOf (headword) {
+    const id = lookup(headword)
+    const w = id ? get(id) : null
+    return w && w.headword.toLowerCase() === String(headword).toLowerCase() ? shortGloss(w) : ''
+  }
+
+  /** A word's links: relatives with their part of speech, collocations, look-alikes. */
+  function links (id) {
+    const w = get(id)
+    return w ? linksOf(w, forms, zhOf) : { family: [], colloc: [], confusables: [] }
+  }
+
+  /**
+   * Every collocation of the dictionary by its frame and meaning: which other
+   * words make the same phrase (lib/tasks.js makeFrames). Built on first use,
+   * once the dictionary is in.
+   */
+  const frames = computed(() => (enriched.value.size ? makeFrames(base.map(b => get(b.id))) : null))
 
   function range (from, to) {
     return base.filter(w => w.id >= from && w.id <= to).map(w => get(w.id))
@@ -110,119 +151,32 @@ export const useWords = defineStore('words', () => {
     return out
   }
 
-  function absorb (rows) {
-    if (!rows?.length) return
-    const next = new Map(enriched.value)
-    for (const r of rows) {
-      next.set(r.id, {
-        id: r.id,
-        ipa: r.ipa || '',
-        meanings: r.meanings || [],
-        examples: r.examples || [],
-        confusables: r.confusables || [],
-        mnemonic: r.mnemonic || ''
-      })
-    }
-    enriched.value = next
-  }
-
-  /** Load the offline mirror first (instant), then refresh from Supabase. */
-  async function hydrate () {
-    if (hydrating.value) return
+  /** Load the dictionary chunk. Safe to call again; resolves when it is in. */
+  let loading = null
+  function hydrate () {
+    if (enriched.value.size) return Promise.resolve()
+    if (loading) return loading
     hydrating.value = true
-    try {
-      absorb(await idbGetAll(STORE.WORDS))
-
-      let from = 0
-      const page = 1000
-      const all = []
-      for (;;) {
-        const { data, error } = await supabase
-          .from('word_data')
-          .select('id, ipa, meanings, examples, confusables, mnemonic')
-          .order('id')
-          .range(from, from + page - 1)
-        if (error || !data?.length) break
-        all.push(...data)
-        if (data.length < page) break
-        from += page
-      }
-      if (all.length) {
-        absorb(all)
-        await idbPutMany(STORE.WORDS, all)
-      }
-    } catch { /* offline — the mirror is enough */ }
-    finally { hydrating.value = false }
+    loading = import('@/data/words.seed.json')
+      .then(m => {
+        const seed = m.default || m
+        const next = new Map()
+        for (const b of base) { const e = seed[b.id]; if (e) next.set(b.id, e) }
+        enriched.value = next
+      })
+      .catch(() => { loading = null })   // a chunk that failed to load is retried on the next call
+      .finally(() => { hydrating.value = false })
+    return loading
   }
 
   function missing (ids) {
     return ids.filter(id => !enriched.value.has(id) && baseById.has(id))
   }
 
-  /**
-   * Fill in enrichment for the given ids. Returns the number of words added.
-   * Safe to call with ids that are already enriched — they are skipped.
-   */
-  async function ensureEnriched (ids, { onProgress, signal } = {}) {
-    const todo = missing([...new Set(ids)])
-    if (!todo.length) return 0
-
-    const key = settings.state.geminiKey?.trim()
-    if (!key) {
-      const err = new Error('尚未設定 Gemini API Key，無法產生單字資料。請到「設定」頁面填入。')
-      err.code = 'NO_KEY'
-      throw err
-    }
-
-    enriching.value = true
-    enrichProgress.value = { done: 0, total: todo.length }
-    let added = 0
-
-    try {
-      for (let i = 0; i < todo.length; i += BATCH) {
-        if (signal?.aborted) break
-        const chunk = todo.slice(i, i + BATCH)
-        const heads = chunk.map(id => baseById.get(id).h)
-
-        const results = await enrichWords(heads, {
-          key,
-          model: settings.state.geminiModel,
-          signal
-        })
-
-        const rows = []
-        results.forEach((r, n) => {
-          if (!r) return
-          const b = baseById.get(chunk[n])
-          rows.push({
-            id: b.id,
-            headword: b.h,
-            band: b.b,
-            ipa: r.ipa || '',
-            meanings: Array.isArray(r.meanings) ? r.meanings.slice(0, 3) : [],
-            examples: Array.isArray(r.examples) ? r.examples.slice(0, 2) : [],
-            confusables: Array.isArray(r.confusables) ? r.confusables.slice(0, 2) : [],
-            mnemonic: r.mnemonic || '',
-            family: b.f || [],
-            source: 'gemini'
-          })
-        })
-
-        if (rows.length) {
-          absorb(rows)
-          await idbPutMany(STORE.WORDS, rows)
-          // Shared cache — best effort; a failure here costs a repeat call later.
-          supabase.from('word_data').upsert(rows, { onConflict: 'id' }).then(() => {}, () => {})
-          added += rows.length
-        }
-
-        enrichProgress.value = { done: Math.min(i + BATCH, todo.length), total: todo.length }
-        onProgress?.(enrichProgress.value)
-      }
-    } finally {
-      enriching.value = false
-    }
-    return added
+  /** v6 name, v7 meaning: make sure the dictionary is loaded. Nothing is generated. */
+  async function ensureEnriched () {
+    await hydrate()
+    return 0
   }
 
   /* ---------------- word formation ---------------- *
@@ -325,6 +279,7 @@ export const useWords = defineStore('words', () => {
   return {
     total, enriched, enrichedCount, hydrating, enriching, enrichProgress, bandCounts,
     get, getMany, range, search, baseOf, lookup, hydrate, ensureEnriched, missing, allBase: base,
-    glosses, gloss, glossOf, derivation, derivedFrom, wordFamily, anatomy
+    glosses, gloss, glossOf, derivation, derivedFrom, wordFamily, anatomy,
+    forms, frames, links, zhOf, chunksOf
   }
 })

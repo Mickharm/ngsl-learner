@@ -8,7 +8,7 @@ import { useProgress } from '@/stores/progress'
 import { useWords } from '@/stores/words'
 import { useSession } from '@/stores/session'
 import { useToast } from '@/stores/toast'
-import { testConnection, listModels, resolveModel } from '@/lib/gemini'
+import { testConnection, listModels, resolveModel, aiPerf } from '@/lib/gemini'
 import { whenVoicesReady, englishVoices, speak, ttsSupported, ttsEngineSetting, setTtsEngine, activeEngine } from '@/lib/tts'
 import { TOTAL_WORDS } from '@/config'
 import { soundEnabled, setSoundEnabled, sfx } from '@/lib/sfx'
@@ -45,10 +45,9 @@ async function runTest () {
     if (r.switched) settings.set({ geminiModel: r.model })
     testResult.value = {
       ok: true,
-      text: r.switched
-        ? `連線成功 · ${r.ms} ms — 原本設定的模型不存在，已自動改用 ${r.model}`
-        : `連線成功 · ${r.ms} ms · 模型 ${r.model}`
+      text: `連線成功。即時呼叫用 ${r.fast}（這次 ${r.fastMs} ms）；批改用 ${r.model}${r.switched ? '（原本設定的模型不存在，已自動改用）' : ''}。`
     }
+    perf.value = aiPerf()
   } catch (e) {
     testResult.value = { ok: false, text: e.message }
   } finally {
@@ -77,44 +76,9 @@ async function autoPickModel () {
 }
 
 /* ---- pre-generate all words ---- */
-const bulk = ref({ running: false, done: 0, total: 0 })
-let bulkAbort = null
-
-async function pregenerate () {
-  const ids = words.allBase.map(w => w.id)
-  const missing = words.missing(ids)
-  if (!missing.length) { toast.info('所有單字資料都已備妥'); return }
-  if (!confirm(`還有 ${missing.length} 個單字沒有資料。\n預估需要 ${Math.ceil(missing.length / 20)} 次 API 呼叫、約 ${Math.ceil(missing.length / 20 * 4 / 60)} 分鐘。\n過程中請保持這個頁面開著。要繼續嗎？`)) return
-
-  bulkAbort = new AbortController()
-  bulk.value = { running: true, done: 0, total: missing.length }
-  try {
-    await words.ensureEnriched(missing, {
-      signal: bulkAbort.signal,
-      onProgress: p => { bulk.value = { running: true, done: p.done, total: p.total } }
-    })
-    toast.info('單字資料產生完成')
-  } catch (e) {
-    toast.error(e.message)
-  } finally {
-    bulk.value = { ...bulk.value, running: false }
-    bulkAbort = null
-  }
-}
-
-function stopBulk () {
-  bulkAbort?.abort()
-  bulk.value = { ...bulk.value, running: false }
-}
-
-/* ---- engine (v6.2.0) ---- */
-const engine = ref(ttsEngineSetting())
-const engineNow = ref(activeEngine())
-function setEngine (v) {
-  setTtsEngine(v)
-  engine.value = v
-  engineNow.value = activeEngine()
-}
+/* ---- v7: how long the AI actually takes, by kind of call ---- */
+const perf = ref(aiPerf())
+const secs = ms => (ms == null ? '—' : ms < 950 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} 秒`)
 
 /* ---- voices ---- */
 const voices = ref([])
@@ -205,7 +169,6 @@ function toggleTopic (k) {
   settings.set({ articleTopics: [...cur] })
 }
 
-const enrichedPct = computed(() => (words.enrichedCount / TOTAL_WORDS) * 100)
 
 /**
  * Baked in at build time (vite.config.js `define`). Shown so it's possible
@@ -319,7 +282,21 @@ async function checkUpdate () {
       <!-- v2: the review task is chosen by each word's ladder rung, so the old
            "cloze share" slider no longer controls anything and was removed
            rather than left as a decoration. -->
-      <p class="note zh">複習題型由每個字的程度決定：認得 → 聽得懂 → 想得起 → 拼得出 → 用得出，答對升一階、答錯退一階。</p>
+      <p class="note zh">複習題型由每個字的程度決定：認得 → 聽得懂 → 選得出 → 拼得出 → 用得出。有把握答對升一階、有把握卻答錯退一階；按「不知道」或標成「用猜的」不退階。</p>
+
+      <div class="field">
+        <div class="row between">
+          <label class="label zh" for="wk">週末改成一張考卷</label>
+          <button
+            id="wk" class="toggle" :data-on="String(s.weekendExam !== false)" :aria-pressed="s.weekendExam !== false"
+            @click="settings.set({ weekendExam: s.weekendExam === false })"
+          />
+        </div>
+        <p class="note zh">
+          打開時，星期六、日沒有課表也不用複習，只有一份週末測驗（六、日擇一天寫，每月第一個週末是月考）。
+          星期五會把週末到期、還沒記牢的字先拉進來複習；週末沒上課不會中斷連續天數。關掉就是七天都照常上課。
+        </p>
+      </div>
     </section>
 
     <!-- ---------- gemini ---------- -->
@@ -378,24 +355,20 @@ async function checkUpdate () {
       <div class="hr" />
 
       <div class="field">
-        <div class="row between">
-          <span class="label">單字資料完成度</span>
-          <span class="num val">{{ words.enrichedCount }} / {{ TOTAL_WORDS }}</span>
-        </div>
-        <div class="bar"><div class="bar__fill" :style="{ width: enrichedPct + '%' }" /></div>
+        <span class="label zh">AI 實際回應時間</span>
         <p class="note zh">
-          平常會在需要時自動產生。也可以一次把 2801 個字全部備妥，之後就完全離線可用。
+          單字的意思、例句、搭配詞已經全部內建，不需要等 AI。會用到 AI 的是：答錯時的老師講解、句子發音（iOS 27）、對話、短文、額外出題與造句批改。
+          下面是這台裝置最近每一種呼叫實際花的時間（中位數／最慢）。
         </p>
-        <div v-if="bulk.running" class="stack stack-2">
-          <div class="bar"><div class="bar__fill bar__fill--amber" :style="{ width: (bulk.done / bulk.total * 100) + '%' }" /></div>
-          <div class="row between">
-            <span class="num note">{{ bulk.done }} / {{ bulk.total }}</span>
-            <button class="btn btn--danger btn--sm zh" @click="stopBulk">停止</button>
-          </div>
-        </div>
-        <button v-else class="btn btn--ghost btn--sm zh" :disabled="!settings.hasGeminiKey" @click="pregenerate">
-          一次產生全部單字資料
-        </button>
+        <table v-if="perf.length" class="perf">
+          <tr v-for="r in perf" :key="r.kind">
+            <td class="zh">{{ r.kind }}</td>
+            <td class="num">{{ secs(r.median) }}</td>
+            <td class="num dim">{{ secs(r.worst) }}</td>
+            <td class="zh dim">{{ r.n }} 次<span v-if="r.failed">・失敗 {{ r.failed }}</span></td>
+          </tr>
+        </table>
+        <p v-else class="note zh dim">還沒有紀錄。按上面的「測試連線」，或用過一次之後這裡就會有數字。</p>
       </div>
     </section>
 
@@ -504,13 +477,7 @@ async function checkUpdate () {
     <!-- ---------- appearance ---------- -->
     <section class="card card--pad grp">
       <h2 class="grp__title zh">外觀</h2>
-      <div class="seg">
-        <button
-          v-for="opt in [{ k: 'system', l: '跟隨系統' }, { k: 'light', l: '淺色' }, { k: 'dark', l: '深色' }]"
-          :key="opt.k" class="seg__btn zh" :class="{ 'seg__btn--on': s.theme === opt.k }"
-          @click="settings.set({ theme: opt.k })"
-        >{{ opt.l }}</button>
-      </div>
+      <p class="note zh">v7 只有淺色：紙的底色配很淡的像素京都。背後的風景會自己跟著時間變成黃昏與夜晚。</p>
 
       <h3 class="grp__sub zh">玻璃效果</h3>
       <div class="seg">
@@ -658,4 +625,8 @@ async function checkUpdate () {
   opacity: 0.6;
 }
 .grp__sub { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); margin-top: var(--sp-4); margin-bottom: var(--sp-2); }
+.perf { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+.perf td { padding: 6px 0; box-shadow: inset 0 -0.5px 0 var(--rule); }
+.perf td:nth-child(2), .perf td:nth-child(3) { text-align: right; padding-right: 12px; white-space: nowrap; }
+.perf td:last-child { text-align: right; font-size: var(--step--2); }
 </style>

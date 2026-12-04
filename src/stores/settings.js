@@ -51,9 +51,10 @@ export const useSettings = defineStore('settings', () => {
   /** Theme is applied to <html> so CSS tokens resolve before first paint. */
   function applyTheme (theme = state.value.theme) {
     const root = document.documentElement
-    if (theme === 'light') root.setAttribute('data-theme', 'light')
-    else if (theme === 'dark') root.setAttribute('data-theme', 'dark')
-    else root.removeAttribute('data-theme')
+    // v7 is light only (paper is not a night colour; the scene behind it goes
+    // to night by itself). The stored `theme` is kept, unused.
+    void theme
+    root.setAttribute('data-theme', 'light')
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-transparency: reduce)').matches
     if (glass.value === 'lite' || (glass.value === 'auto' && reduce)) root.setAttribute('data-glass', 'lite')
     else root.removeAttribute('data-glass')

@@ -1,0 +1,2816 @@
+{
+ "fixes": [
+  {
+   "headword": "necessarily",
+   "field": "example",
+   "text": "High price does not necessarily mean success.",
+   "en": "A high salary does not necessarily mean success.",
+   "zh": "高薪並不必然意味著成功。"
+  },
+  {
+   "headword": "hole",
+   "field": "example",
+   "text": "Watch out for the big hole on the road.",
+   "en": "Watch out for the big hole in the road.",
+   "zh": "小心路上那個大坑洞。"
+  },
+  {
+   "headword": "internal",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "多放在名詞前（如 internal use）；反義字是 external（外部的）。"
+  },
+  {
+   "headword": "device",
+   "field": "example",
+   "text": "This electronic device can save much power.",
+   "en": "This electronic device can save a lot of power.",
+   "zh": "這個電子設備可以省很多電。"
+  },
+  {
+   "headword": "birth",
+   "field": "example",
+   "text": "The event saw the birth of internet.",
+   "en": "The event saw the birth of the internet.",
+   "zh": "該事件見證了網際網路的誕生。"
+  },
+  {
+   "headword": "birth",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「生小孩」通常說 give birth to；birth 直接當動詞用很少見。"
+  },
+  {
+   "headword": "label",
+   "field": "collocation",
+   "text": "label a as b",
+   "en": "label something as",
+   "zh": "把……歸類為、標示為"
+  },
+  {
+   "headword": "root",
+   "field": "example",
+   "text": "The plant will root well in soil.",
+   "en": "The plant will root well in soil.",
+   "zh": "這種植物在土壤中能順利生根。"
+  },
+  {
+   "headword": "factory",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "可數名詞，複數要把 y 改成 ies：factories。"
+  },
+  {
+   "headword": "expense",
+   "field": "example",
+   "text": "He succeeded at the expense of health.",
+   "en": "He succeeded at the expense of his health.",
+   "zh": "他以犧牲健康為代價換取了成功。"
+  },
+  {
+   "headword": "expense",
+   "field": "collocation",
+   "text": "living expense",
+   "en": "living expenses",
+   "zh": "生活費"
+  },
+  {
+   "headword": "export",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "ex-（向外）+ port（運送，如 transport），把貨物往外運就是「出口」。"
+  },
+  {
+   "headword": "west",
+   "field": "example",
+   "text": "They drove west toward the mountains all morning.",
+   "en": "They drove west toward the mountains all morning.",
+   "zh": "他們整個上午都開車朝西邊山區前進。"
+  },
+  {
+   "headword": "combination",
+   "field": "example",
+   "text": "Success requires a winning combination of hard work.",
+   "en": "Success requires a winning combination of talent and hard work.",
+   "zh": "成功需要才能與努力的絕佳組合。"
+  },
+  {
+   "headword": "abuse",
+   "field": "example",
+   "text": "They witnessed child abuse and called police.",
+   "en": "They witnessed child abuse and called the police.",
+   "zh": "他們目睹了虐童行為並報警處理。"
+  },
+  {
+   "headword": "master",
+   "field": "collocation",
+   "text": "master degree",
+   "en": "master a language",
+   "zh": "精通一種語言"
+  },
+  {
+   "headword": "appearance",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "名詞字尾是 -ance，不要拼成 appearence；動詞是 appear。"
+  },
+  {
+   "headword": "farmer",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「農夫市集」常寫成 farmers' market，撇號多半放在 s 後面。"
+  },
+  {
+   "headword": "consult",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "consultant（顧問）就是大家去 consult（請教）的人。"
+  },
+  {
+   "headword": "vice",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "表示「副」時放在職稱前，如 vice president，美式通常不加連字號。"
+  },
+  {
+   "headword": "statistic",
+   "field": "collocation",
+   "text": "vital statistic",
+   "en": "official statistics",
+   "zh": "官方統計數據"
+  },
+  {
+   "headword": "quantity",
+   "field": "example",
+   "text": "The factory produces products in high quantity.",
+   "en": "The factory produces these products in large quantities.",
+   "zh": "這間工廠大量生產這些產品。"
+  },
+  {
+   "headword": "alarm",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「鬧鐘響了」最常說 The alarm went off，這裡 go off 是「響起」。"
+  },
+  {
+   "headword": "gender",
+   "field": "example",
+   "text": "The company promotes equal gender opportunities.",
+   "en": "The company promotes gender equality at work.",
+   "zh": "這間公司提倡職場上的性別平等。"
+  },
+  {
+   "headword": "boot",
+   "field": "example",
+   "text": "She wears a warm boot in winter.",
+   "en": "She wears warm boots in winter.",
+   "zh": "她冬天穿保暖的靴子。"
+  },
+  {
+   "headword": "burden",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "和 bear（承擔）同源，bear a burden 就是「承受負擔」。"
+  },
+  {
+   "headword": "desert",
+   "field": "example",
+   "text": "He decided to desert his old car.",
+   "en": "He decided not to desert his old friends.",
+   "zh": "他決定不拋棄他的老朋友。"
+  },
+  {
+   "headword": "mate",
+   "field": "collocation",
+   "text": "room mate",
+   "en": "best mate",
+   "zh": "最要好的朋友（英式口語）"
+  },
+  {
+   "headword": "mate",
+   "field": "collocation",
+   "text": "class mate",
+   "en": "a mate of mine",
+   "zh": "我的一個朋友（英式口語）"
+  },
+  {
+   "headword": "mate",
+   "field": "collocation",
+   "text": "team mate",
+   "en": "find a mate",
+   "zh": "找到伴侶"
+  },
+  {
+   "headword": "occasionally",
+   "field": "example",
+   "text": "She will occasionally travel for business trips.",
+   "en": "She will occasionally travel abroad for business.",
+   "zh": "她偶爾會出國出差。"
+  },
+  {
+   "headword": "overseas",
+   "field": "example",
+   "text": "The company decided to travel overseas for training.",
+   "en": "The company decided to send staff overseas for training.",
+   "zh": "公司決定派員工去海外受訓。"
+  },
+  {
+   "headword": "pen",
+   "field": "example",
+   "text": "I need a blue pen to sign here.",
+   "en": "I need a blue pen to sign here.",
+   "zh": "我需要一支藍色原子筆在這裡簽名。"
+  },
+  {
+   "headword": "pen",
+   "field": "collocation",
+   "text": "pen down",
+   "en": "pen and paper",
+   "zh": "紙和筆"
+  },
+  {
+   "headword": "recovery",
+   "field": "example",
+   "text": "We wish you a very speedy recovery soon.",
+   "en": "We wish you a very speedy recovery.",
+   "zh": "我們祝你早日康復。"
+  },
+  {
+   "headword": "operator",
+   "field": "collocation",
+   "text": "call operator",
+   "en": "telephone operator",
+   "zh": "電話接線生"
+  },
+  {
+   "headword": "drag",
+   "field": "example",
+   "text": "Do not drag that heavy suitcase on stairs.",
+   "en": "Do not drag that heavy suitcase on the stairs.",
+   "zh": "別在樓梯上拖那個笨重的行李箱。"
+  },
+  {
+   "headword": "specialize",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "表示專攻某領域時通常接 in（specialize in law），不直接接受詞。"
+  },
+  {
+   "headword": "teenager",
+   "field": "collocation",
+   "text": "teenager behavior",
+   "en": "as a teenager",
+   "zh": "在青少年時期"
+  },
+  {
+   "headword": "historian",
+   "field": "example",
+   "text": "The historian wrote a book about world war.",
+   "en": "The historian wrote a book about the Second World War.",
+   "zh": "那位歷史學家寫了一本關於第二次世界大戰的書。"
+  },
+  {
+   "headword": "twin",
+   "field": "example",
+   "text": "She gave birth to a healthy twin.",
+   "en": "She gave birth to healthy twins last night.",
+   "zh": "她昨晚生下了一對健康的雙胞胎。"
+  },
+  {
+   "headword": "clinical",
+   "field": "example",
+   "text": "Doctors need rich clinical experience.",
+   "en": "Doctors need a lot of clinical experience.",
+   "zh": "醫生需要豐富的臨床經驗。"
+  },
+  {
+   "headword": "lecture",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "發表演講通常說 give a lecture，而不是 make a lecture。"
+  },
+  {
+   "headword": "mess",
+   "field": "example",
+   "text": "He made a huge mess in kitchen.",
+   "en": "He made a huge mess in the kitchen.",
+   "zh": "他把廚房弄得一團糟。"
+  },
+  {
+   "headword": "comprehensive",
+   "field": "example",
+   "text": "You need comprehensive travel insurance before you go abroad.",
+   "en": "You need comprehensive travel insurance before you go abroad.",
+   "zh": "你出國前需要一份保障全面的旅遊保險。"
+  },
+  {
+   "headword": "margin",
+   "field": "example",
+   "text": "Please write your feedback in the left margin.",
+   "en": "Please write your feedback in the left margin.",
+   "zh": "請把你的意見寫在左側頁邊空白處。"
+  },
+  {
+   "headword": "resist",
+   "field": "example",
+   "text": "I cannot resist sweet chocolate cake after dinner.",
+   "en": "I cannot resist sweet chocolate cake after dinner.",
+   "zh": "晚餐後我無法抗拒甜甜的巧克力蛋糕。"
+  },
+  {
+   "headword": "absolute",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "ab-（脫離）+ solute（鬆開，同 solve），不受任何束縛，就是「絕對的」。"
+  },
+  {
+   "headword": "counsel",
+   "field": "collocation",
+   "text": "career counsel",
+   "en": "career counseling",
+   "zh": "職涯諮詢"
+  },
+  {
+   "headword": "tendency",
+   "field": "collocation",
+   "text": "growing tendency",
+   "en": "growing tendency",
+   "zh": "日益明顯的傾向"
+  },
+  {
+   "headword": "frequent",
+   "field": "collocation",
+   "text": "frequent flyer",
+   "en": "frequent flyer",
+   "zh": "飛行常客"
+  },
+  {
+   "headword": "possess",
+   "field": "example",
+   "text": "He does not possess a valid driver license.",
+   "en": "He does not possess a valid driver's license.",
+   "zh": "他並未持有有效的駕照。"
+  },
+  {
+   "headword": "permission",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "表示「許可」時通常不可數，一般不說 a permission。"
+  },
+  {
+   "headword": "mutual",
+   "field": "example",
+   "text": "We met through a common mutual friend.",
+   "en": "We met through a mutual friend last year.",
+   "zh": "我們去年是透過一位共同朋友認識的。"
+  },
+  {
+   "headword": "province",
+   "field": "collocation",
+   "text": "province capital",
+   "en": "capital of the province",
+   "zh": "省會、首府"
+  },
+  {
+   "headword": "contest",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": ""
+  },
+  {
+   "headword": "embarrass",
+   "field": "collocation",
+   "text": "easily embarrass",
+   "en": "easily embarrassed",
+   "zh": "容易感到尷尬"
+  },
+  {
+   "headword": "silent",
+   "field": "example",
+   "text": "The letter 'b' is silent in doubt.",
+   "en": "The letter 'b' is silent in the word 'doubt'.",
+   "zh": "單字 doubt 裡的字母 b 不發音。"
+  },
+  {
+   "headword": "versus",
+   "field": "example",
+   "text": "The case was state versus private business.",
+   "en": "The case was the state versus a private business.",
+   "zh": "這起案件是政府對一家民營企業的訴訟。"
+  },
+  {
+   "headword": "flash",
+   "field": "collocation",
+   "text": "flash light",
+   "en": "a flash of light",
+   "zh": "一道閃光"
+  },
+  {
+   "headword": "therapy",
+   "field": "example",
+   "text": "He started therapy to solve his anxiety.",
+   "en": "He started therapy to deal with his anxiety.",
+   "zh": "他開始接受心理諮商來處理焦慮問題。"
+  },
+  {
+   "headword": "throat",
+   "field": "example",
+   "text": "He drank water to clear his throat.",
+   "en": "He drank water to clear his throat.",
+   "zh": "他喝了水清清喉嚨。"
+  },
+  {
+   "headword": "psychological",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "psycho（心理、心智）+ -logy（…學）+ -ical（形容詞字尾），即 psychology 的形容詞。"
+  },
+  {
+   "headword": "partnership",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「與…合作」常說 in partnership with，前面用 in、後面用 with。"
+  },
+  {
+   "headword": "chamber",
+   "field": "example",
+   "text": "The doctor examined her heart chamber carefully.",
+   "en": "The doctor checked each chamber of her heart carefully.",
+   "zh": "醫生仔細檢查了她心臟的每個腔室。"
+  },
+  {
+   "headword": "pot",
+   "field": "example",
+   "text": "He put the green plant in a pot.",
+   "en": "He put the green plant in a pot.",
+   "zh": "他把那株綠色植物放進花盆裡。"
+  },
+  {
+   "headword": "constraint",
+   "field": "example",
+   "text": "Time constraint is a major issue here.",
+   "en": "The time constraint is a major issue here.",
+   "zh": "時間限制是這裡的一大問題。"
+  },
+  {
+   "headword": "shelter",
+   "field": "example",
+   "text": "We sheltered under a big tree during rain.",
+   "en": "We sheltered under a big tree during the rain.",
+   "zh": "下雨時我們在一棵大樹下躲雨。"
+  },
+  {
+   "headword": "moon",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "指地球的月亮通常說 the moon；有形容詞時可用 a，如 a full moon。"
+  },
+  {
+   "headword": "airline",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "airline 是航空公司，不是飛機；飛機是 airplane，班機是 flight。"
+  },
+  {
+   "headword": "consequently",
+   "field": "collocation",
+   "text": "suffer consequently",
+   "en": "was consequently delayed",
+   "zh": "因此被延誤"
+  },
+  {
+   "headword": "maker",
+   "field": "example",
+   "text": "This local coffee maker produces great beans.",
+   "en": "This local furniture maker produces great wooden chairs.",
+   "zh": "這家在地家具製造商生產很棒的木椅。"
+  },
+  {
+   "headword": "invent",
+   "field": "example",
+   "text": "Who did invent this useful office tool?",
+   "en": "Who invented this useful office tool?",
+   "zh": "是誰發明了這個實用的辦公工具？"
+  },
+  {
+   "headword": "firmly",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "firmly 是副詞，多半修飾動詞，如 firmly believe；形容詞是 firm。"
+  },
+  {
+   "headword": "nowhere",
+   "field": "example",
+   "text": "I could find my car keys nowhere.",
+   "en": "My car keys were nowhere to be found.",
+   "zh": "我的車鑰匙到處都找不到。"
+  },
+  {
+   "headword": "biological",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "biology（生物學）+ -ical（形容詞字尾）＝生物學的、生物的。"
+  },
+  {
+   "headword": "wherever",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "表未來時，wherever 子句通常用現在式，如 wherever he goes。"
+  },
+  {
+   "headword": "firstly",
+   "field": "collocation",
+   "text": "state firstly",
+   "en": "firstly and most importantly",
+   "zh": "首先也是最重要的"
+  },
+  {
+   "headword": "hurry",
+   "field": "example",
+   "text": "We must hurry or miss the flight.",
+   "en": "We must hurry or we will miss the flight.",
+   "zh": "我們必須快點，否則會錯過班機。"
+  },
+  {
+   "headword": "hurry",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "片語 in a hurry 的 a 不能省略，不說 in hurry。"
+  },
+  {
+   "headword": "logic",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "logic 是名詞且通常不可數；「合邏輯的」要用形容詞 logical。"
+  },
+  {
+   "headword": "universe",
+   "field": "collocation",
+   "text": "expand the universe",
+   "en": "a parallel universe",
+   "zh": "平行宇宙"
+  },
+  {
+   "headword": "supplement",
+   "field": "example",
+   "text": "This booklet is a useful supplement today.",
+   "en": "This booklet is a useful supplement to the textbook.",
+   "zh": "這本小冊子是課本很有用的補充資料。"
+  },
+  {
+   "headword": "adjustment",
+   "field": "example",
+   "text": "He made a quick adjustment to plans.",
+   "en": "He made a quick adjustment to his plans.",
+   "zh": "他迅速對自己的計畫做了調整。"
+  },
+  {
+   "headword": "situate",
+   "field": "collocation",
+   "text": "situate near",
+   "en": "be situated near",
+   "zh": "位於……附近"
+  },
+  {
+   "headword": "pregnancy",
+   "field": "example",
+   "text": "She quit drinking during her first pregnancy completely.",
+   "en": "She quit drinking completely during her first pregnancy.",
+   "zh": "她在第一次懷孕期間徹底戒了酒。"
+  },
+  {
+   "headword": "pregnancy",
+   "field": "example",
+   "text": "Healthy food is essential in late pregnancy stages.",
+   "en": "Healthy food is essential in the late stages of pregnancy.",
+   "zh": "健康的食物在懷孕後期是不可或缺的。"
+  },
+  {
+   "headword": "experimental",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "experimental 是形容詞，重音在 -men-；名詞是 experiment。"
+  },
+  {
+   "headword": "pale",
+   "field": "example",
+   "text": "His face turned pale when he heard news.",
+   "en": "His face turned pale when he heard the news.",
+   "zh": "他聽到這個消息時臉色變得蒼白。"
+  },
+  {
+   "headword": "pale",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "形容臉色蒼白最常用 pale，如 You look pale；淡色說 pale blue。"
+  },
+  {
+   "headword": "tournament",
+   "field": "example",
+   "text": "She entered a local golf tournament.",
+   "en": "She entered a local golf tournament.",
+   "zh": "她參加了一場當地的高爾夫錦標賽。"
+  },
+  {
+   "headword": "tender",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "源自拉丁文 tener（柔軟、嬌嫩），所以有「溫柔」和「軟嫩」的意思。"
+  },
+  {
+   "headword": "attachment",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "attachment 是名詞「附件」；「附上檔案」的動詞要用 attach。"
+  },
+  {
+   "headword": "grin",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": ""
+  },
+  {
+   "headword": "found",
+   "field": "collocation",
+   "text": "found on facts",
+   "en": "be founded on facts",
+   "zh": "建立在事實之上"
+  },
+  {
+   "headword": "people",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "people 當「人們」時本身就是複數，不加 s；peoples 只指「多個民族」。",
+   "keep": false
+  },
+  {
+   "headword": "back",
+   "field": "example",
+   "text": "When will you come back to office?",
+   "en": "When will you come back to the office?",
+   "zh": "你什麼時候會回到辦公室？",
+   "keep": false
+  },
+  {
+   "headword": "may",
+   "field": "example",
+   "text": "It may rain this afternoon, take umbrellas.",
+   "en": "It may rain this afternoon, so take an umbrella.",
+   "zh": "今天下午可能會下雨，所以帶把傘吧。",
+   "keep": false
+  },
+  {
+   "headword": "last",
+   "field": "example",
+   "text": "This is the last bus to airport.",
+   "en": "This is the last bus to the airport.",
+   "zh": "這是去機場的末班公車。",
+   "keep": false
+  },
+  {
+   "headword": "just",
+   "field": "example",
+   "text": "The train has just arrived at station.",
+   "en": "The train has just arrived at the station.",
+   "zh": "火車剛剛抵達車站。",
+   "keep": false
+  },
+  {
+   "headword": "come",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "往說話者或聽話者那邊去都用 come，所以「我馬上過去」是 I'm coming。",
+   "keep": false
+  },
+  {
+   "headword": "work",
+   "field": "example",
+   "text": "She will work late tonight at office.",
+   "en": "She will work late tonight at the office.",
+   "zh": "她今晚會在辦公室加班。",
+   "keep": false
+  },
+  {
+   "headword": "than",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "than 前面通常要有比較級（如 bigger、more），不要說 big than。",
+   "keep": false
+  },
+  {
+   "headword": "only",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "only 作「唯一的」時前面多半有 the 或所有格，如 the only way。",
+   "keep": false
+  },
+  {
+   "headword": "look",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「看」某人或某物要加 at（look at me），通常不直接接受詞。",
+   "keep": false
+  },
+  {
+   "headword": "be",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「我很累」要加 be 動詞，說 I am very tired，別漏掉 am。",
+   "keep": false
+  },
+  {
+   "headword": "it",
+   "field": "example",
+   "text": "Take this seat, it is quite comfortable.",
+   "en": "Take this seat; it is quite comfortable.",
+   "zh": "坐這個位子吧，它相當舒服。",
+   "keep": false
+  },
+  {
+   "headword": "for",
+   "field": "example",
+   "text": "Is this seat free for me?",
+   "en": "Is this seat reserved for me?",
+   "zh": "這個位子是留給我的嗎？",
+   "keep": false
+  },
+  {
+   "headword": "at",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "時刻用 at（at nine o'clock），不用 in；把地點看成一個點時也用 at。",
+   "keep": false
+  },
+  {
+   "headword": "say",
+   "field": "example",
+   "text": "The sign says no parking here anymore.",
+   "en": "The sign says that parking is not allowed here.",
+   "zh": "標誌上寫著這裡禁止停車。",
+   "keep": false
+  },
+  {
+   "headword": "all",
+   "field": "example",
+   "text": "All passengers must show their boarding pass.",
+   "en": "All passengers must show their boarding passes.",
+   "zh": "所有乘客都必須出示登機證。",
+   "keep": false
+  },
+  {
+   "headword": "know",
+   "field": "example",
+   "text": "She knows my manager very well from college.",
+   "en": "She knows my manager very well from college.",
+   "zh": "她從大學時代就和我的主管很熟。",
+   "keep": false
+  },
+  {
+   "headword": "every",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "every 通常接單數名詞，動詞也用單數；表「每隔」時才接數字加複數名詞。",
+   "keep": false
+  },
+  {
+   "headword": "tell",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "tell 後面直接接人時不加 to：說 tell me，不說 tell to me。",
+   "keep": false
+  },
+  {
+   "headword": "company",
+   "field": "collocation",
+   "text": "joint company",
+   "en": "run a company",
+   "zh": "經營公司",
+   "keep": false
+  },
+  {
+   "headword": "place",
+   "field": "example",
+   "text": "This is a great place for business lunch.",
+   "en": "This is a great place for a business lunch.",
+   "zh": "這是個適合吃商業午餐的好地方。",
+   "keep": false
+  },
+  {
+   "headword": "great",
+   "field": "collocation",
+   "text": "great deal of",
+   "en": "a great deal of",
+   "zh": "大量的",
+   "keep": false
+  },
+  {
+   "headword": "another",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "another 通常接單數名詞（another day）；複數名詞前多半用 other。",
+   "keep": false
+  },
+  {
+   "headword": "old",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "形容長者時直接說 old 較不禮貌，建議改用 elderly 或 older。",
+   "keep": false
+  },
+  {
+   "headword": "might",
+   "field": "collocation",
+   "text": "with all might",
+   "en": "with all your might",
+   "zh": "竭盡全力",
+   "keep": false
+  },
+  {
+   "headword": "friend",
+   "field": "example",
+   "text": "She is travel planning with her best friend.",
+   "en": "She is planning a trip with her best friend.",
+   "zh": "她正和最好的朋友一起規劃旅行。",
+   "keep": false
+  },
+  {
+   "headword": "open",
+   "field": "collocation",
+   "text": "open hours",
+   "en": "opening hours",
+   "zh": "營業時間",
+   "keep": false
+  },
+  {
+   "headword": "big",
+   "field": "example",
+   "text": "She made a big decision about career.",
+   "en": "She made a big decision about her career.",
+   "zh": "她對自己的職涯做了一個重大決定。",
+   "keep": false
+  },
+  {
+   "headword": "small",
+   "field": "example",
+   "text": "This is a small hotel near station.",
+   "en": "This is a small hotel near the station.",
+   "zh": "這是一間靠近車站的小旅館。",
+   "keep": false
+  },
+  {
+   "headword": "important",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "和 import（進口）同源：im-（進入）+ port（運送），會帶來影響的事就「重要」。",
+   "keep": false
+  },
+  {
+   "headword": "hand",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "give sb a hand 是「幫某人忙」，hand 用單數並加 a，不加 s。",
+   "keep": false
+  },
+  {
+   "headword": "state",
+   "field": "example",
+   "text": "The machine is in poor state right now.",
+   "en": "The machine is in a poor state right now.",
+   "zh": "這台機器目前狀態很差。",
+   "keep": false
+  },
+  {
+   "headword": "against",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "拼字是 again + st；again 古義為「相對、迎面」，所以 against 是「對著、反對」。",
+   "keep": false
+  },
+  {
+   "headword": "increase",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "",
+   "keep": true
+  },
+  {
+   "headword": "experience",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "",
+   "keep": true
+  },
+  {
+   "headword": "night",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "泛指「在晚上」通常說 at night；in the night 指某一夜的夜裡。",
+   "keep": false
+  },
+  {
+   "headword": "although",
+   "field": "collocation",
+   "text": "even although",
+   "en": "although there is",
+   "zh": "雖然有…",
+   "keep": false
+  },
+  {
+   "headword": "understand",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "拆成 under + stand 記拼字；過去式 understood 也跟著 stand → stood 變化。",
+   "keep": false
+  },
+  {
+   "headword": "public",
+   "field": "example",
+   "text": "The museum is open to public.",
+   "en": "The museum is open to the public.",
+   "zh": "這間博物館對大眾開放。",
+   "keep": false
+  },
+  {
+   "headword": "train",
+   "field": "example",
+   "text": "The train leaves on platform two.",
+   "en": "The train leaves from platform two.",
+   "zh": "這班火車從第二月台發車。",
+   "keep": false
+  },
+  {
+   "headword": "nothing",
+   "field": "example",
+   "text": "Do not worry, it is a nothing.",
+   "en": "Do not worry; it is nothing.",
+   "zh": "別擔心，這只是微不足道的小事。",
+   "keep": false
+  },
+  {
+   "headword": "note",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「做筆記」是 take notes，要用複數；take note of 則是「注意到」。",
+   "keep": false
+  },
+  {
+   "headword": "receive",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "receive 直接接受詞；要表示「從誰那裡收到」，後面再加 from + 人。",
+   "keep": false
+  },
+  {
+   "headword": "policy",
+   "field": "example",
+   "text": "She bought an travel insurance policy yesterday.",
+   "en": "She bought a travel insurance policy yesterday.",
+   "zh": "她昨天買了一份旅遊保單。",
+   "keep": false
+  },
+  {
+   "headword": "whole",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "冠詞放 whole 前面：the whole day，不說 whole the day。",
+   "keep": false
+  },
+  {
+   "headword": "fall",
+   "field": "example",
+   "text": "Prices will fall next month significantly.",
+   "en": "Prices will fall significantly next month.",
+   "zh": "下個月價格將大幅下降。",
+   "keep": false
+  },
+  {
+   "headword": "remember",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "re-（再）+ member（源自拉丁文 memor「記得」，與 memory 同源）：再次想起。",
+   "keep": false
+  },
+  {
+   "headword": "class",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「上課時」是 in class，不加 the；「有課」說 have a class。",
+   "keep": false
+  },
+  {
+   "headword": "appear",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "ap-（朝向）+ pear（源自拉丁文 parere「顯現」），與 apparent（明顯的）同源。",
+   "keep": false
+  },
+  {
+   "headword": "perhaps",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "per（藉由）+ haps（古字 hap「運氣」的複數，happen 同源）：憑運氣就是「也許」。",
+   "keep": false
+  },
+  {
+   "headword": "near",
+   "field": "example",
+   "text": "The museum is in the near future.",
+   "en": "The museum will open in the near future.",
+   "zh": "這間博物館將在不久的將來開幕。",
+   "keep": false
+  },
+  {
+   "headword": "human",
+   "field": "example",
+   "text": "This error was caused by human mistake.",
+   "en": "This problem was caused by human error.",
+   "zh": "這個問題是人為疏失造成的。",
+   "keep": false
+  },
+  {
+   "headword": "computer",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "computer 是可數名詞，單數前通常要有 a、the 或 my 等字。",
+   "keep": false
+  },
+  {
+   "headword": "white",
+   "field": "example",
+   "text": "The artist painted the wall in white.",
+   "en": "The artist painted the wall a bright white.",
+   "zh": "畫家把牆壁漆成了亮白色。",
+   "keep": false
+  },
+  {
+   "headword": "front",
+   "field": "example",
+   "text": "I will wait at the hotel front.",
+   "en": "I will wait at the front of the hotel.",
+   "zh": "我會在飯店的正門口等候。",
+   "keep": false
+  },
+  {
+   "headword": "front",
+   "field": "example",
+   "text": "Please walk to the front of lines.",
+   "en": "Please walk to the front of the line.",
+   "zh": "請走到隊伍的最前面。",
+   "keep": false
+  },
+  {
+   "headword": "outside",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "outside 可直接接名詞，不必加 of；outside of 多見於美式英語。",
+   "keep": false
+  },
+  {
+   "headword": "finally",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "final（最後的）+ -ly（副詞字尾）；字根 fin 表「結束」，和 finish 同源。",
+   "keep": false
+  },
+  {
+   "headword": "else",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "else 通常放在 someone、anything、who 等字的後面，不放前面。",
+   "keep": false
+  },
+  {
+   "headword": "role",
+   "field": "example",
+   "text": "He got the leading role in the movie.",
+   "en": "He got the leading role in the movie.",
+   "zh": "他得到了這部電影的主角一角。",
+   "keep": false
+  },
+  {
+   "headword": "condition",
+   "field": "example",
+   "text": "The bad weather condition delayed our flight.",
+   "en": "The bad weather conditions delayed our flight.",
+   "zh": "惡劣的天氣狀況延誤了我們的班機。",
+   "keep": false
+  },
+  {
+   "headword": "especially",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "especial（特別的）+ -ly；比 specially 多一個開頭的 e，別漏拼。",
+   "keep": false
+  },
+  {
+   "headword": "regard",
+   "field": "example",
+   "text": "He did the work without any regard.",
+   "en": "He did the work without any regard for safety.",
+   "zh": "他完全不顧安全地完成了那項工作。",
+   "keep": false
+  },
+  {
+   "headword": "therefore",
+   "field": "example",
+   "text": "Prices dropped, therefore demand increased very quickly.",
+   "en": "Prices dropped; therefore, demand increased very quickly.",
+   "zh": "價格下跌，因此需求迅速增加。",
+   "keep": false
+  },
+  {
+   "headword": "material",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "指布料或教材時多不可數；指各種原料時常用複數，如 raw materials。",
+   "keep": false
+  },
+  {
+   "headword": "effort",
+   "field": "example",
+   "text": "Thank you for all your hard effort.",
+   "en": "Thank you for all your effort.",
+   "zh": "感謝你付出的所有努力。",
+   "keep": false
+  },
+  {
+   "headword": "news",
+   "field": "example",
+   "text": "I usually watch the evening news together.",
+   "en": "We usually watch the evening news together.",
+   "zh": "我們通常一起看晚間新聞。",
+   "keep": false
+  },
+  {
+   "headword": "instead",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "instead 單獨用時多放句尾或句首；後面要接名詞時必須加 of。",
+   "keep": false
+  },
+  {
+   "headword": "wife",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "複數是 wives：去掉字尾 fe 改成 ves，不寫 wifes。",
+   "keep": false
+  },
+  {
+   "headword": "suppose",
+   "field": "example",
+   "text": "Suppose it rains, what will we do?",
+   "en": "Suppose it rains, what will we do?",
+   "zh": "假設下雨了，我們該怎麼辦？",
+   "keep": false
+  },
+  {
+   "headword": "lie",
+   "field": "example",
+   "text": "He did not lie to his boss about the mistake.",
+   "en": "He did not lie to his boss about the mistake.",
+   "zh": "關於那個錯誤，他沒有對老闆說謊。",
+   "keep": false
+  },
+  {
+   "headword": "relate",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "",
+   "keep": true
+  },
+  {
+   "headword": "worry",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「擔心某事」多半用 worry about，後面接名詞或 V-ing。",
+   "keep": false
+  },
+  {
+   "headword": "park",
+   "field": "example",
+   "text": "We took a walk in the central park.",
+   "en": "We took a walk in the park after dinner.",
+   "zh": "我們晚餐後在公園散步。",
+   "keep": false
+  },
+  {
+   "headword": "manager",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "manager 是可數名詞，單數通常要加 a 或 the；表示升任某職位時可不加。",
+   "keep": false
+  },
+  {
+   "headword": "foreign",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "源自拉丁文 foris（在外面），指「國境之外的」。",
+   "keep": false
+  },
+  {
+   "headword": "feature",
+   "field": "example",
+   "text": "The main feature of this phone is camera.",
+   "en": "The main feature of this phone is the camera.",
+   "zh": "這款手機的主要特色是相機。",
+   "keep": false
+  },
+  {
+   "headword": "factor",
+   "field": "example",
+   "text": "Bad weather was a major factor in delay.",
+   "en": "Bad weather was a major factor in the delay.",
+   "zh": "惡劣天氣是造成延誤的主因。",
+   "keep": false
+  },
+  {
+   "headword": "thus",
+   "field": "example",
+   "text": "He did not study, thus he failed.",
+   "en": "He did not study; thus, he failed.",
+   "zh": "他沒有讀書，因此考不及格。",
+   "keep": false
+  },
+  {
+   "headword": "thus",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "thus 是副詞不是連接詞，連接兩個完整子句時前面要用分號或加 and。",
+   "keep": false
+  },
+  {
+   "headword": "indeed",
+   "field": "example",
+   "text": "Thank you very much indeed for help.",
+   "en": "Thank you very much indeed for your help.",
+   "zh": "真的非常感謝你的幫忙。",
+   "keep": false
+  },
+  {
+   "headword": "structure",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "職場常指組織或收費的「架構」，修飾語放在前面，如 fee structure。",
+   "keep": false
+  },
+  {
+   "headword": "press",
+   "field": "example",
+   "text": "Please press the button to call help.",
+   "en": "Please press the button to call for help.",
+   "zh": "請按下按鈕尋求協助。",
+   "keep": false
+  },
+  {
+   "headword": "alone",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "alone 當形容詞時不放名詞前，要放在 be、feel 等動詞後面。",
+   "keep": false
+  },
+  {
+   "headword": "depend",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "後面接受詞時要加 on（或 upon），不說 depend the weather。",
+   "keep": false
+  },
+  {
+   "headword": "sorry",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "和 sore（痛的）同源：心裡覺得「痛」，就是難過、抱歉。",
+   "keep": false
+  },
+  {
+   "headword": "advantage",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "和 advance（前進）同源，都來自法文 avant（在前）：走在別人前面就是「優勢」。",
+   "keep": false
+  },
+  {
+   "headword": "ability",
+   "field": "example",
+   "text": "I will do the job to my best ability.",
+   "en": "I will do the job to the best of my ability.",
+   "zh": "我會盡我最大的能力做好這份工作。",
+   "keep": false
+  },
+  {
+   "headword": "sleep",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "go to bed 是「上床睡覺」，go to sleep 則偏重「入睡、睡著」。",
+   "keep": false
+  },
+  {
+   "headword": "middle",
+   "field": "example",
+   "text": "She prefers to sit in the middle seat on flights.",
+   "en": "She prefers to sit in the middle seat on flights.",
+   "zh": "搭飛機時，她比較喜歡坐中間的座位。",
+   "keep": false
+  },
+  {
+   "headword": "village",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "是可數名詞，單數時前面通常要有 a、the、this 等限定詞。",
+   "keep": false
+  },
+  {
+   "headword": "express",
+   "field": "example",
+   "text": "He found it hard to express feelings.",
+   "en": "He found it hard to express his feelings.",
+   "zh": "他覺得很難表達自己的感受。",
+   "keep": false
+  },
+  {
+   "headword": "express",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "直接接要表達的內容，不說 express about；表達的對象才用 to。",
+   "keep": false
+  },
+  {
+   "headword": "indicate",
+   "field": "example",
+   "text": "The driver did not indicate the turn.",
+   "en": "The driver did not indicate before turning left.",
+   "zh": "那位司機左轉前沒有打方向燈。",
+   "keep": false
+  },
+  {
+   "headword": "solution",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "solve（解決）的名詞，字尾是 -ion：solve → solution（解決方法）。",
+   "keep": false
+  },
+  {
+   "headword": "husband",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "介紹伴侶時口語也常說 my partner；spouse（配偶）較正式，多用於文件。",
+   "keep": false
+  },
+  {
+   "headword": "advance",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "源自法文 avant（在前面）：往前走是「前進」，in advance 就是「事先」。",
+   "keep": false
+  },
+  {
+   "headword": "generally",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "generally speaking 常放句首並加逗號，用來概括說明，不表示轉折。",
+   "keep": false
+  },
+  {
+   "headword": "seat",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「坐」用 sit；seat 當動詞是「使就座」，自己坐下不說 I seat here。",
+   "keep": false
+  },
+  {
+   "headword": "anyway",
+   "field": "collocation",
+   "text": "anyway you want",
+   "en": "but anyway",
+   "zh": "不過總之（轉回正題）",
+   "keep": false
+  },
+  {
+   "headword": "fun",
+   "field": "example",
+   "text": "She is a really fun person today.",
+   "en": "She is a really fun person to be with.",
+   "zh": "她真的是個相處起來很有趣的人。",
+   "keep": false
+  },
+  {
+   "headword": "restaurant",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "拼字容易漏掉中間的 au，可拆成 rest-au-rant 來記。",
+   "keep": false
+  },
+  {
+   "headword": "maintain",
+   "field": "collocation",
+   "text": "maintain standard",
+   "en": "maintain standards",
+   "zh": "維持標準",
+   "keep": false
+  },
+  {
+   "headword": "maintain",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "名詞是 maintenance，中間拼 ten，不是 maintainance。",
+   "keep": false
+  },
+  {
+   "headword": "dead",
+   "field": "example",
+   "text": "My phone is dead because I forgot to charge.",
+   "en": "My phone is dead because I forgot to charge it.",
+   "zh": "我的手機沒電了，因為我忘了充電。",
+   "keep": false
+  },
+  {
+   "headword": "possibility",
+   "field": "collocation",
+   "text": "rule out possibility",
+   "en": "rule out the possibility",
+   "zh": "排除可能性",
+   "keep": false
+  },
+  {
+   "headword": "imagine",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "imagine 後面直接接動詞時要用 V-ing 形式，不用 to V。",
+   "keep": false
+  },
+  {
+   "headword": "daughter",
+   "field": "example",
+   "text": "She took her little daughter to park.",
+   "en": "She took her little daughter to the park.",
+   "zh": "她帶著小女兒去公園玩。",
+   "keep": false
+  },
+  {
+   "headword": "daughter",
+   "field": "collocation",
+   "text": "daughter company",
+   "en": "mother and daughter",
+   "zh": "母女",
+   "keep": false
+  },
+  {
+   "headword": "nor",
+   "field": "example",
+   "text": "I do not know him, nor care.",
+   "en": "I do not know him, nor do I care.",
+   "zh": "我不認識他，也不在乎。",
+   "keep": false
+  },
+  {
+   "headword": "university",
+   "field": "example",
+   "text": "They met during their first university year.",
+   "en": "They met during their first year of university.",
+   "zh": "他們是在大學一年級時認識的。",
+   "keep": false
+  },
+  {
+   "headword": "conversation",
+   "field": "example",
+   "text": "Please keep your telephone conversation quiet.",
+   "en": "",
+   "zh": "",
+   "keep": true
+  },
+  {
+   "headword": "suddenly",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "可放句首、動詞前或動詞後；修飾動詞要用副詞 suddenly，不用 sudden。",
+   "keep": false
+  },
+  {
+   "headword": "radio",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "和 radiation（輻射）同源，源自拉丁文 radius（光線）：把電波放射出去。",
+   "keep": false
+  },
+  {
+   "headword": "ride",
+   "field": "example",
+   "text": "She rides her bicycle to work everyday.",
+   "en": "She rides her bicycle to work every day.",
+   "zh": "她每天騎腳踏車去上班。",
+   "keep": false
+  },
+  {
+   "headword": "request",
+   "field": "example",
+   "text": "You may request a free refund within ten days.",
+   "en": "You may request a full refund within ten days.",
+   "zh": "你可以在十天之內要求全額退款。",
+   "keep": false
+  },
+  {
+   "headword": "none",
+   "field": "example",
+   "text": "I asked for help, but none came.",
+   "en": "I asked for help, but none came.",
+   "zh": "我請求協助，卻沒有等到任何幫助。",
+   "keep": false
+  },
+  {
+   "headword": "warm",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "運動前暖身或把食物重新加熱，都習慣加上 up，說成 warm up。",
+   "keep": false
+  },
+  {
+   "headword": "invite",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "",
+   "keep": false
+  },
+  {
+   "headword": "correct",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "口語確認事實常說 That is correct.，比 right 更正式。",
+   "keep": false
+  },
+  {
+   "headword": "beat",
+   "field": "collocation",
+   "text": "heart beat",
+   "en": "dance to the beat",
+   "zh": "跟著節拍跳舞",
+   "keep": false
+  },
+  {
+   "headword": "committee",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "拼字注意有三組雙寫字母：mm、tt、ee。",
+   "keep": false
+  },
+  {
+   "headword": "cheap",
+   "field": "collocation",
+   "text": "cheap price",
+   "en": "cheap hotel",
+   "zh": "便宜的飯店",
+   "keep": false
+  },
+  {
+   "headword": "observe",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "和 preserve（保存）、reserve（保留）同字根 serv（看守、保持）：看著是觀察，守著是遵守。",
+   "keep": false
+  },
+  {
+   "headword": "partner",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "字裡有 part（部分）：一起分擔一部分工作或生活的人，就是夥伴。",
+   "keep": false
+  },
+  {
+   "headword": "reader",
+   "field": "example",
+   "text": "The novel attracted a huge young reader.",
+   "en": "The novel attracted a huge number of young readers.",
+   "zh": "這本小說吸引了大批年輕讀者。",
+   "keep": false
+  },
+  {
+   "headword": "deliver",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "de-（離開）+ 拉丁文 liberare（釋放，同 liberty 自由）：把東西放出去、送到對方手上。",
+   "keep": false
+  },
+  {
+   "headword": "inform",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "in-（進入）+ form（形成）：讓事情在對方腦中成形，就是告知；名詞是 information。",
+   "keep": false
+  },
+  {
+   "headword": "highly",
+   "field": "example",
+   "text": "It is highly likely that flight will be delayed.",
+   "en": "It is highly likely that the flight will be delayed.",
+   "zh": "這班飛機極有可能會延誤。",
+   "keep": false
+  },
+  {
+   "headword": "fair",
+   "field": "example",
+   "text": "His English skills are in fair condition now.",
+   "en": "His English skills are fair, but he needs more practice.",
+   "zh": "他的英語能力尚可，但還需要多練習。",
+   "keep": false
+  },
+  {
+   "headword": "importance",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "形容詞 important 的字尾 -ant 改成 -ance，就是名詞「重要性」。",
+   "keep": false
+  },
+  {
+   "headword": "island",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "拼字可記成 is + land：海中央「是一塊陸地」，就是島（s 不發音）。",
+   "keep": false
+  },
+  {
+   "headword": "left",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "伸出左手、手背朝自己，食指和拇指會比出 L：L 就是 left（左）。",
+   "keep": false
+  },
+  {
+   "headword": "overall",
+   "field": "example",
+   "text": "The overall cost of the trip was cheap.",
+   "en": "The overall cost of the trip was low.",
+   "zh": "這趟旅行的整體花費很低。",
+   "keep": false
+  },
+  {
+   "headword": "intend",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "後面接動詞時通常用不定詞 intend to V，比 intend V-ing 常見得多。",
+   "keep": false
+  },
+  {
+   "headword": "select",
+   "field": "example",
+   "text": "This shop offers a select group wines.",
+   "en": "This shop offers a select group of wines.",
+   "zh": "這間店提供一系列精選的葡萄酒。",
+   "keep": false
+  },
+  {
+   "headword": "surround",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "字裡有 round（圓、環繞）：在四周繞成一圈，就是「圍繞」。",
+   "keep": false
+  },
+  {
+   "headword": "shift",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「值夜班」說 work the night shift，work 後面直接接班別。",
+   "keep": false
+  },
+  {
+   "headword": "introduction",
+   "field": "example",
+   "text": "He made a brief introduction of himself.",
+   "en": "He gave a brief introduction of himself.",
+   "zh": "他做了一個簡短的自我介紹。",
+   "keep": false
+  },
+  {
+   "headword": "introduction",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "make an introduction 多指替別人引見，不是自我介紹。",
+   "keep": false
+  },
+  {
+   "headword": "unfortunately",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "un-（不）+ fortunate（幸運的）+ -ly（副詞字尾）= 不幸地、遺憾地。",
+   "keep": false
+  },
+  {
+   "headword": "demonstrate",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "de-（完全）+ 拉丁文 monstrare（展示）：完整展示出來，就是示範、證明。",
+   "keep": false
+  },
+  {
+   "headword": "appreciate",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "後面接 if 子句時要先加 it：I'd appreciate it if...。",
+   "keep": false
+  },
+  {
+   "headword": "apparently",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "形容詞 apparent（明顯的、表面上的）+ -ly；apparent 和 appear（顯現）同源。",
+   "keep": false
+  },
+  {
+   "headword": "initial",
+   "field": "example",
+   "text": "Please write your initial on each contract page.",
+   "en": "Please write your initials on each page of the contract.",
+   "zh": "請在合約的每一頁簽上你的姓名首字母。",
+   "keep": false
+  },
+  {
+   "headword": "combine",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "com-（一起）+ 拉丁文 bini（兩兩成對）：把兩個東西湊在一起，就是「結合」。",
+   "keep": false
+  },
+  {
+   "headword": "hide",
+   "field": "example",
+   "text": "The thick clouds hide the sun this afternoon.",
+   "en": "Thick clouds often hide the sun in the afternoon.",
+   "zh": "到了下午，厚厚的雲層常會遮住太陽。",
+   "keep": false
+  },
+  {
+   "headword": "ticket",
+   "field": "example",
+   "text": "Please show your boarding ticket at the gate.",
+   "en": "Please show your ticket and passport at the gate.",
+   "zh": "請在登機門出示您的機票和護照。",
+   "keep": false
+  },
+  {
+   "headword": "colleague",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "和 college（學院）同源：col-（一起）+ 拉丁文 legare（選派），一起被派去做事的人。",
+   "keep": false
+  },
+  {
+   "headword": "repeat",
+   "field": "example",
+   "text": "Could you please repeat your phone number again?",
+   "en": "Could you please repeat your phone number?",
+   "zh": "可以請您再說一次您的電話號碼嗎？",
+   "keep": false
+  },
+  {
+   "headword": "equal",
+   "field": "example",
+   "text": "Two plus two will equal four.",
+   "en": "Two plus two does not equal five.",
+   "zh": "二加二不等於五。",
+   "keep": false
+  },
+  {
+   "headword": "extremely",
+   "field": "example",
+   "text": "This train can become extremely crowded in morning.",
+   "en": "This train can become extremely crowded in the morning.",
+   "zh": "這班火車早上可能會變得極度擁擠。",
+   "keep": false
+  },
+  {
+   "headword": "consequence",
+   "field": "example",
+   "text": "He must face the consequence of lying.",
+   "en": "He must face the consequences of lying.",
+   "zh": "他必須面對說謊的後果。",
+   "keep": false
+  },
+  {
+   "headword": "consequence",
+   "field": "collocation",
+   "text": "face the consequence",
+   "en": "face the consequences",
+   "zh": "承擔後果",
+   "keep": false
+  },
+  {
+   "headword": "circumstance",
+   "field": "example",
+   "text": "Under no circumstance should you open it.",
+   "en": "Under no circumstances should you open it.",
+   "zh": "在任何情況下你都不該打開它。",
+   "keep": false
+  },
+  {
+   "headword": "circumstance",
+   "field": "collocation",
+   "text": "under the circumstance",
+   "en": "under the circumstances",
+   "zh": "在這種情況下",
+   "keep": false
+  },
+  {
+   "headword": "circumstance",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "",
+   "keep": true
+  },
+  {
+   "headword": "employ",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "em-（進入）+ ploy（源自拉丁文 plicare 摺、捲）：把人「捲進」工作裡，就是僱用。",
+   "keep": false
+  },
+  {
+   "headword": "aid",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "作動詞時直接接人（aid sb），協助的事項再用 with 或 in 帶出。",
+   "keep": false
+  },
+  {
+   "headword": "engineer",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "engine（引擎、機械）+ -eer（從事某事的人）= 工程師；重音落在 -eer。",
+   "keep": false
+  },
+  {
+   "headword": "insurance",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "in-（＝en-，使）+ sure（確定）+ -ance（名詞字尾）：使人安心、有保障。",
+   "keep": false
+  },
+  {
+   "headword": "divide",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "di-（分開）+ -vide（拉丁文「分離」）；individual（個人）原意是「不能再分的」。",
+   "keep": false
+  },
+  {
+   "headword": "commit",
+   "field": "example",
+   "text": "The manager committed a serious mistake on the budget.",
+   "en": "The manager committed a serious error in the budget.",
+   "zh": "經理在預算上犯了一個嚴重的錯誤。",
+   "keep": false
+  },
+  {
+   "headword": "commit",
+   "field": "collocation",
+   "text": "commit a mistake",
+   "en": "commit an error",
+   "zh": "犯錯（較正式）",
+   "keep": false
+  },
+  {
+   "headword": "district",
+   "field": "example",
+   "text": "The police patrols the entire shopping district.",
+   "en": "The police patrol the entire shopping district.",
+   "zh": "警方巡邏整個購物商圈。",
+   "keep": false
+  },
+  {
+   "headword": "broad",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "形容笑容燦爛可說 a broad smile，口語更常說 a big smile。",
+   "keep": false
+  },
+  {
+   "headword": "lunch",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "have lunch、eat lunch 都常用；一般不說 have a lunch。",
+   "keep": false
+  },
+  {
+   "headword": "experiment",
+   "field": "example",
+   "text": "The whole marketing experiment was a huge success.",
+   "en": "The whole marketing experiment was a huge success.",
+   "zh": "這整個行銷試驗獲得了巨大的成功。",
+   "keep": false
+  },
+  {
+   "headword": "comfortable",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "生病不舒服通常說 I don't feel well，不說 uncomfortable。",
+   "keep": false
+  },
+  {
+   "headword": "dear",
+   "field": "example",
+   "text": "Dear Sir, I am writing to ask help.",
+   "en": "Dear Sir, I am writing to ask for help.",
+   "zh": "敬啟者，我寫信是為了尋求協助。",
+   "keep": false
+  },
+  {
+   "headword": "possibly",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "形容詞 possible 去掉字尾 e 再加 y，就變成副詞 possibly。",
+   "keep": false
+  },
+  {
+   "headword": "impossible",
+   "field": "collocation",
+   "text": "almost impossible",
+   "en": "almost impossible",
+   "zh": "幾乎不可能",
+   "keep": false
+  },
+  {
+   "headword": "religious",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "religion（宗教）去掉字尾 on，加上 ous（形容詞字尾）= religious。",
+   "keep": false
+  },
+  {
+   "headword": "volume",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "調整音量口語多用 turn up/down，increase/decrease 較正式。",
+   "keep": false
+  },
+  {
+   "headword": "invest",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「投資某項目」要說 invest in + 名詞，in 放在投資對象前面，別漏掉 in。",
+   "keep": false
+  },
+  {
+   "headword": "whereas",
+   "field": "collocation",
+   "text": "whereas in contrast",
+   "en": "whereas the other",
+   "zh": "而另一個則…",
+   "keep": false
+  },
+  {
+   "headword": "concert",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "con-（一起）；與 concerto（協奏曲）同源，大家聚在一起演奏的音樂會。",
+   "keep": false
+  },
+  {
+   "headword": "wood",
+   "field": "example",
+   "text": "This solid table is of wood.",
+   "en": "This solid table is made of wood.",
+   "zh": "這張結實的桌子是木製的。",
+   "keep": false
+  },
+  {
+   "headword": "tear",
+   "field": "example",
+   "text": "There is a tear in pants.",
+   "en": "There is a tear in my pants.",
+   "zh": "我的褲子上有一道裂口。",
+   "keep": false
+  },
+  {
+   "headword": "shoe",
+   "field": "example",
+   "text": "She bought a new shoe yesterday.",
+   "en": "She bought a new pair of shoes yesterday.",
+   "zh": "她昨天買了一雙新鞋。",
+   "keep": false
+  },
+  {
+   "headword": "normally",
+   "field": "example",
+   "text": "The shop normally closes at nine tonight.",
+   "en": "The shop normally closes at nine in the evening.",
+   "zh": "這間店平時晚上九點打烊。",
+   "keep": false
+  },
+  {
+   "headword": "delivery",
+   "field": "example",
+   "text": "A new delivery arrived this morning early.",
+   "en": "A new delivery arrived early this morning.",
+   "zh": "一批新貨今天一大早就送到了。",
+   "keep": false
+  },
+  {
+   "headword": "anybody",
+   "field": "example",
+   "text": "He acts like he is not anybody.",
+   "en": "He was not anybody before he became famous.",
+   "zh": "他成名之前並不是什麼重要人物。",
+   "keep": false
+  },
+  {
+   "headword": "basically",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "basic（基本的）+ -ally（副詞字尾）；拼成 basically，不是 basicly。",
+   "keep": false
+  },
+  {
+   "headword": "mouth",
+   "field": "example",
+   "text": "Do not speak with a full mouth.",
+   "en": "Do not speak with your mouth full.",
+   "zh": "嘴裡有食物時不要說話。",
+   "keep": false
+  },
+  {
+   "headword": "gun",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "gun 是可數名詞，單數時前面通常要有 a、the、every 等限定詞。",
+   "keep": false
+  },
+  {
+   "headword": "vehicle",
+   "field": "example",
+   "text": "You can park your vehicle over there.",
+   "en": "You can park your vehicle over there.",
+   "zh": "您可以把車輛停在那邊。",
+   "keep": false
+  },
+  {
+   "headword": "decrease",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "de-（向下）+ 拉丁字根 crescere（成長）；與 increase（增加）互為反義。",
+   "keep": false
+  },
+  {
+   "headword": "army",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "與 arm（武裝）、arms（武器）同源：有武裝的部隊就是 army。",
+   "keep": false
+  },
+  {
+   "headword": "ignore",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "i-（即 in-，不）+ gno（知道）：不去知道、不理會；同源字 ignorant（無知的）。",
+   "keep": false
+  },
+  {
+   "headword": "remind",
+   "field": "collocation",
+   "text": "a gentle remind",
+   "en": "remind someone about",
+   "zh": "提醒某人（某件事）",
+   "keep": false
+  },
+  {
+   "headword": "tourist",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "tourist 是可數名詞，單數時前面通常要加 a、the 或 every 等限定詞。",
+   "keep": false
+  },
+  {
+   "headword": "significantly",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "significant（顯著的）+ -ly（副詞字尾）= 顯著地。",
+   "keep": false
+  },
+  {
+   "headword": "presentation",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「做簡報」最常說 give a presentation，也可用 make 或 do。",
+   "keep": false
+  },
+  {
+   "headword": "participant",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "participate（參加）去掉 -ate，換成表人的字尾 -ant = 參加者。",
+   "keep": false
+  },
+  {
+   "headword": "entry",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "動詞 enter（進入）的名詞形；注意拼成 entry，不是 entery。",
+   "keep": false
+  },
+  {
+   "headword": "rush",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「趕時間」是 in a rush，別漏掉 a；rush to 後面可接地點或原形動詞。",
+   "keep": false
+  },
+  {
+   "headword": "religion",
+   "field": "example",
+   "text": "They respect people of any different religion.",
+   "en": "They respect people of a different religion.",
+   "zh": "他們尊重信仰不同宗教的人。",
+   "keep": false
+  },
+  {
+   "headword": "employer",
+   "field": "example",
+   "text": "She has worked for the same employer.",
+   "en": "She has worked for the same employer for ten years.",
+   "zh": "她已經為同一個雇主工作十年了。",
+   "keep": false
+  },
+  {
+   "headword": "frequently",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "可放在一般動詞前、be 動詞後，也常放在動詞之後，如 run frequently。",
+   "keep": false
+  },
+  {
+   "headword": "legislation",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "legis（法律）+ lat（提出）+ -ion（名詞字尾）：提出法律，即立法、法規。",
+   "keep": false
+  },
+  {
+   "headword": "unlike",
+   "field": "example",
+   "text": "The two brothers have very unlike tastes.",
+   "en": "The two brothers are quite unlike in their tastes.",
+   "zh": "這兩兄弟的品味相當不同。",
+   "keep": false
+  },
+  {
+   "headword": "attach",
+   "field": "example",
+   "text": "I will attach the file to this email.",
+   "en": "I will attach the file to this email.",
+   "zh": "我會把檔案附加在這封電子郵件中。",
+   "keep": false
+  },
+  {
+   "headword": "expectation",
+   "field": "example",
+   "text": "The product exceeded our highest expectation.",
+   "en": "The product exceeded our highest expectations.",
+   "zh": "這項產品超出了我們最高的期望。",
+   "keep": false
+  },
+  {
+   "headword": "sexual",
+   "field": "example",
+   "text": "They promote equal sexual rights today.",
+   "en": "They promote sexual equality in the workplace.",
+   "zh": "他們在職場上提倡性別平等。",
+   "keep": false
+  },
+  {
+   "headword": "increasingly",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "increasing（增加中的）+ -ly（副詞字尾）= 越來越。",
+   "keep": false
+  },
+  {
+   "headword": "sheet",
+   "field": "example",
+   "text": "The hotel changed the clean bed sheet today.",
+   "en": "The hotel staff put a clean sheet on the bed today.",
+   "zh": "飯店人員今天在床上鋪了乾淨的床單。",
+   "keep": false
+  },
+  {
+   "headword": "relief",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "動詞 relieve 的名詞：把 ve 換成 f，就像 believe → belief。",
+   "keep": false
+  },
+  {
+   "headword": "minimum",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "min（小，如 minor、mini）+ 拉丁最高級字尾 -imum = 最小；反義字 maximum。",
+   "keep": false
+  },
+  {
+   "headword": "northern",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "north 的 th 發清音 /θ/，但 northern 的 th 要發濁音 /ð/。",
+   "keep": false
+  },
+  {
+   "headword": "arise",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "含有 rise（升起）：問題「浮上來」就是發生；三態 arise-arose-arisen 同 rise。",
+   "keep": false
+  },
+  {
+   "headword": "recover",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "re-（回來）：把健康或遺失的東西「拿回來」，就是 recover。",
+   "keep": false
+  },
+  {
+   "headword": "rare",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "點牛排時 rare 是一到三分熟（很生），不是「稀有」；五分熟要說 medium。",
+   "keep": false
+  },
+  {
+   "headword": "resolution",
+   "field": "collocation",
+   "text": "New Year resolution",
+   "en": "New Year's resolution",
+   "zh": "新年新希望",
+   "keep": false
+  },
+  {
+   "headword": "communicate",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「與某人溝通」要說 communicate with + 人；作「傳達」才直接接事物。",
+   "keep": false
+  },
+  {
+   "headword": "emotional",
+   "field": "example",
+   "text": "The movie provides strong emotional support to viewers.",
+   "en": "The group provides strong emotional support to its members.",
+   "zh": "這個團體為成員提供強大的情感支持。",
+   "keep": false
+  },
+  {
+   "headword": "maximum",
+   "field": "example",
+   "text": "The maximum speed is sixty miles.",
+   "en": "The maximum speed is sixty miles per hour.",
+   "zh": "最高速限是每小時六十英里。",
+   "keep": false
+  },
+  {
+   "headword": "bother",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「打擾某人」說 bother + 人；「費心去做」常用 bother to + 原形動詞。",
+   "keep": false
+  },
+  {
+   "headword": "disappoint",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "主詞是令人失望的人事物，後面多接受詞；人「感到失望」要說 be disappointed。",
+   "keep": false
+  },
+  {
+   "headword": "freeze",
+   "field": "example",
+   "text": "He did freeze when he saw them.",
+   "en": "He froze when he saw them.",
+   "zh": "他看到他們時愣住了。",
+   "keep": false
+  },
+  {
+   "headword": "forth",
+   "field": "example",
+   "text": "She brings forth fruit from the garden.",
+   "en": "The old apple tree brings forth fruit every year.",
+   "zh": "這棵老蘋果樹每年都會結出果實。",
+   "keep": false
+  },
+  {
+   "headword": "slip",
+   "field": "example",
+   "text": "The hotel clerk gave me a room slip.",
+   "en": "The hotel clerk gave me a slip of paper.",
+   "zh": "飯店櫃台人員給了我一張紙條。",
+   "keep": false
+  },
+  {
+   "headword": "liberal",
+   "field": "example",
+   "text": "He poured a liberal amount of milk into coffee.",
+   "en": "He poured a liberal amount of milk into his coffee.",
+   "zh": "他往自己的咖啡裡倒了大量的牛奶。",
+   "keep": false
+  },
+  {
+   "headword": "reporter",
+   "field": "collocation",
+   "text": "interview a reporter",
+   "en": "interviewed by a reporter",
+   "zh": "接受記者採訪",
+   "keep": false
+  },
+  {
+   "headword": "soul",
+   "field": "example",
+   "text": "He puts his heart and soul into work.",
+   "en": "He puts his heart and soul into his work.",
+   "zh": "他全心全意投入自己的工作。",
+   "keep": false
+  },
+  {
+   "headword": "preserve",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "pre-（預先）+ 字根 serv（保存，同 reserve、conserve）= 預先保存、維護。",
+   "keep": false
+  },
+  {
+   "headword": "primarily",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "意思同 mainly，通常放在所修飾的詞語前面，如 primarily for。",
+   "keep": false
+  },
+  {
+   "headword": "sequence",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "in sequence（依序）後面不接名詞；「一連串的…」說 a sequence of。",
+   "keep": false
+  },
+  {
+   "headword": "fault",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「是我的錯」說 It's my fault，不說 It's my wrong。",
+   "keep": false
+  },
+  {
+   "headword": "thick",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「濃霧、濃湯」用 thick，不用 strong；濃霧也可說 heavy fog。",
+   "keep": false
+  },
+  {
+   "headword": "achievement",
+   "field": "example",
+   "text": "Completing the project gave her an achievement.",
+   "en": "Completing the project gave her a sense of achievement.",
+   "zh": "完成這項專案帶給她成就感。",
+   "keep": false
+  },
+  {
+   "headword": "fundamental",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "fundament（基礎）+ -al（形容詞字尾）；與 found（建立）、foundation（地基）同源。",
+   "keep": false
+  },
+  {
+   "headword": "deeply",
+   "field": "example",
+   "text": "Take a breath deeply before you start speaking.",
+   "en": "Breathe deeply before you start speaking.",
+   "zh": "開口說話前，先深呼吸。",
+   "keep": false
+  },
+  {
+   "headword": "respectively",
+   "field": "example",
+   "text": "Sales rose in May and June, respectively.",
+   "en": "Sales rose five and eight percent in May and June, respectively.",
+   "zh": "五月和六月的銷售額分別成長了百分之五和百分之八。",
+   "keep": false
+  },
+  {
+   "headword": "proof",
+   "field": "example",
+   "text": "Please show a proof of identity here.",
+   "en": "Please show proof of identity here.",
+   "zh": "請在這裡出示身分證明。",
+   "keep": false
+  },
+  {
+   "headword": "proof",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "作「證據、證明文件」時通常不可數，前面不加 a，如 proof of identity。",
+   "keep": false
+  },
+  {
+   "headword": "abandon",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "",
+   "keep": false
+  },
+  {
+   "headword": "trace",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "「微量」是 a trace of，後面多接不可數名詞，如 blood、salt。",
+   "keep": false
+  },
+  {
+   "headword": "enterprise",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "enterprise 較正式，一般的「公司」多說 company；SME 指中小企業。",
+   "keep": false
+  },
+  {
+   "headword": "assure",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "作「向…保證」時要先接人，再接 that 子句或 of + 名詞。",
+   "keep": false
+  },
+  {
+   "headword": "tension",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "指心情緊張時不可數；指局勢或關係緊張時，可用不可數或複數 tensions。",
+   "keep": false
+  },
+  {
+   "headword": "anymore",
+   "field": "collocation",
+   "text": "care anymore",
+   "en": "don't care anymore",
+   "zh": "不再在乎",
+   "keep": false
+  },
+  {
+   "headword": "heavily",
+   "field": "example",
+   "text": "The tired worker breathed heavily after long climbing.",
+   "en": "The tired worker breathed heavily after a long climb.",
+   "zh": "疲憊的工人在長時間攀爬後大口喘著氣。",
+   "keep": false
+  },
+  {
+   "headword": "vital",
+   "field": "example",
+   "text": "It is vital to check your passport date.",
+   "en": "It is vital to check your passport's expiration date.",
+   "zh": "檢查護照的有效期限非常重要。",
+   "keep": false
+  },
+  {
+   "headword": "string",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "指細繩時多不可數；「一條」說 a piece of string 或 a string。",
+   "keep": false
+  },
+  {
+   "headword": "hence",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "hence 較正式，意思同 so；後面也常直接接名詞，如 hence the name。",
+   "keep": false
+  },
+  {
+   "headword": "restore",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "re-（再、回）；與 restaurant（餐廳）同源，原指讓人「恢復」體力的地方。",
+   "keep": false
+  },
+  {
+   "headword": "fascinate",
+   "field": "example",
+   "text": "Ancient history seems to fascinate our new teacher.",
+   "en": "Ancient history seems to fascinate our new teacher.",
+   "zh": "古代歷史似乎讓我們的新老師非常著迷。",
+   "keep": false
+  },
+  {
+   "headword": "perception",
+   "field": "example",
+   "text": "Her visual perception is sharper than most people.",
+   "en": "Her visual perception is sharper than most people's.",
+   "zh": "她的視覺感知力比多數人更敏銳。",
+   "keep": false
+  },
+  {
+   "headword": "platform",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "月台編號直接接在 platform 後，通常不加 the，如 at platform 3。",
+   "keep": false
+  },
+  {
+   "headword": "album",
+   "field": "example",
+   "text": "I downloaded his latest solo album this morning.",
+   "en": "I downloaded his latest solo album this morning.",
+   "zh": "我今天早上下載了他最新的個人專輯。",
+   "keep": false
+  },
+  {
+   "headword": "currency",
+   "field": "example",
+   "text": "You need to change some currency at the airport.",
+   "en": "You need to exchange some currency at the airport.",
+   "zh": "你需要在機場兌換一些貨幣。",
+   "keep": false
+  },
+  {
+   "headword": "currency",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "出國換外幣可說 exchange currency，口語也常說 change money。",
+   "keep": false
+  },
+  {
+   "headword": "western",
+   "field": "example",
+   "text": "My grandfather loves watching an old American western.",
+   "en": "",
+   "zh": "",
+   "keep": true
+  },
+  {
+   "headword": "ratio",
+   "field": "example",
+   "text": "Mix water and juice in a ratio.",
+   "en": "Mix water and juice in a ratio of two to one.",
+   "zh": "請以二比一的比例混合水和果汁。",
+   "keep": false
+  },
+  {
+   "headword": "awful",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "現在多指「很糟糕」，不是「令人敬畏」；但 an awful lot 是「非常多」。",
+   "keep": false
+  },
+  {
+   "headword": "competitor",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": "competit-（同 competition、competitive）+ -or（做…的人）= 競爭者。",
+   "keep": false
+  },
+  {
+   "headword": "circumstance",
+   "field": "example",
+   "text": "We adapted quickly to the difficult circumstance.",
+   "en": "We adapted quickly to the difficult circumstances.",
+   "zh": "我們迅速適應了艱難的處境。"
+  },
+  {
+   "headword": "circumstance",
+   "field": "example",
+   "text": "His family faced an unexpected circumstance today.",
+   "en": "His family faced unexpected circumstances this year.",
+   "zh": "他的家庭今年遇到了意料之外的狀況。"
+  },
+  {
+   "headword": "circumstance",
+   "field": "collocation",
+   "text": "under no circumstance",
+   "en": "under no circumstances",
+   "zh": "絕不、在任何情況下都不"
+  },
+  {
+   "headword": "circumstance",
+   "field": "collocation",
+   "text": "special circumstance",
+   "en": "special circumstances",
+   "zh": "特殊情況"
+  },
+  {
+   "headword": "sleep",
+   "field": "example",
+   "text": "You really look like you need more sleep.",
+   "en": "You really look like you need more sleep.",
+   "zh": "你看起來真的很需要多一點睡眠。"
+  },
+  {
+   "headword": "repeat",
+   "field": "mnemonic",
+   "text": "",
+   "en": "",
+   "zh": ""
+  },
+  {
+   "headword": "repeat",
+   "field": "example",
+   "text": "Could you please repeat your phone number again?",
+   "en": "Could you please repeat your phone number slowly?",
+   "zh": "可以請您慢慢地再說一次您的電話號碼嗎？"
+  },
+  {
+   "headword": "initial",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "在文件上簽姓名縮寫說 sign 或 write your initials，initials 要用複數。"
+  },
+  {
+   "headword": "currency",
+   "field": "example",
+   "text": "The local currency is accepted in all stores.",
+   "en": "The local currency is accepted in all stores.",
+   "zh": "所有商店都接受當地貨幣。"
+  },
+  {
+   "headword": "near",
+   "field": "example",
+   "text": "The museum is in the near future.",
+   "en": "The museum will open in the near future.",
+   "zh": "這間博物館在不久的將來會開幕。"
+  },
+  {
+   "headword": "near",
+   "field": "usage",
+   "text": "",
+   "en": "",
+   "zh": "作介系詞時通常直接接地點（near the station）；near to 較少用。"
+  },
+  {
+   "headword": "wife",
+   "field": "collocation",
+   "text": "take as a wife",
+   "en": "my wife and I",
+   "zh": "我太太和我"
+  },
+  {
+   "headword": "expectation",
+   "field": "example",
+   "text": "We must meet the customer's expectation.",
+   "en": "We must meet the customer's expectations.",
+   "zh": "我們必須符合客戶的期望。"
+  }
+ ]
+}

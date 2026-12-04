@@ -30,18 +30,24 @@ import MatchPairs from '@/components/games/MatchPairs.vue'
  *           it cold (the pretesting effect: Richland, Kornell & Kao 2009;
  *           Potts & Shanks 2014).
  *   MEET    the word's anatomy (parts with meanings, or syllables with the
- *           stress marked — always with a legend), meaning, a real sentence,
- *           its family, and the hooks that actually exist for it: a
- *           look-alike to keep apart, a mnemonic, the learner's own sentence.
- *           v2's free drawing is gone: for most words there was nothing to
- *           draw, and a blank canvas is not a memory aid.
+ *           stress marked — always with a legend), meaning, its sentences,
+ *           and — v7 — its 字網, the things it is tied to: its relatives
+ *           with their parts of speech (choose 動 / choice 名), the two or
+ *           three phrases it lives in (make a choice), the one mistake
+ *           Taiwanese learners make with it, a look-alike to keep apart. A
+ *           word hangs in memory by what it is connected to; a gloss alone
+ *           is one thread.
+ *           The learner's own line stays: a link they made themselves.
  *   MATCH   every few words, a 連連看 round on the words just met — play,
  *           not measurement.
- *   RECALL  after all words, each one is retrieved once, shuffled, in a
- *           harder direction (picture + 中文 → English). THIS answer is the
- *           word's first scheduled review. Missed words are re-taught and
- *           retried once so the sitting ends on a success — but the retry is
- *           practice and never reaches the scheduler.
+ *   RECALL  after all words, each one is retrieved once, shuffled. v7: by
+ *           SPELLING it into its sentence (tiles), not by picking it out of
+ *           four — the first test of a word is the one that shapes the
+ *           memory, and a pick can be guessed. A wrong try gets a hint and a
+ *           second go (WordGame). THIS answer is the word's first scheduled
+ *           review. Missed words are spelled once more at the end so the
+ *           sitting ends on a success — that retry is practice and never
+ *           reaches the scheduler.
  *
  * The old phase graded the card the learner was reading ("看完後誠實評分"):
  * self-assessment right after study is the most overconfident judgement a
@@ -106,10 +112,11 @@ function marked (sentence, w) {
   return forms.length ? esc.replace(new RegExp(`\\b(${forms.join('|')})\\b`, 'gi'), '<mark>$1</mark>') : esc
 }
 
-const family = computed(() => {
-  if (!current.value) return []
-  return words.wordFamily(current.value.id).filter(f => f.id !== current.value.id).slice(0, 4)
-})
+/** v7 — the word's links: relatives with their part of speech, collocations, look-alikes. */
+const links = computed(() => (current.value ? words.links(current.value.id) : { family: [], colloc: [], confusables: [] }))
+const family = computed(() => links.value.family.slice(0, 4))
+const POS_SHORT = { n: '名', v: '動', adj: '形', adv: '副' }
+const myPos = computed(() => (current.value ? words.forms.posOf(current.value.headword) : ''))
 const anatomy = computed(() => current.value ? words.anatomy(current.value.headword) : null)
 
 /** What the guess is made from: the parts if the word has them, else its sentence. */
@@ -199,7 +206,8 @@ function startRecall () {
   const done = new Set(lab.value.graded)
   const todo = list.value.filter(w => !done.has(w.id) && !reviewedToday(progress.cards.get(w.id)))
   if (!todo.length) return finish()
-  recallQueue.value = shuffle(todo.map(w => ({ id: w.id, mode: 'recall', graded: true })), Date.now())
+  const modeOf = w => (/^[a-z]+$/i.test(w.headword) ? 'spell' : 'recall')
+  recallQueue.value = shuffle(todo.map(w => ({ id: w.id, mode: modeOf(w), graded: true })), Date.now())
   recallIndex.value = 0
   stage.value = 'recall'
 }
@@ -208,12 +216,15 @@ function onAnswer (a) {
   const item = recallItem.value
   if (!item?.graded) return
   firstTry.value = new Map(firstTry.value).set(item.id, a.correct)
-  progress.gradeCard(item.id, gradeFromAnswer(a), { mode: 'learn', elapsedMs: a.elapsedMs, level: 0 })
+  progress.gradeCard(item.id, gradeFromAnswer(a), {
+    mode: 'learn', elapsedMs: a.elapsedMs, level: 0,
+    keepRung: a.keepRung, hold: a.hold, cause: a.cause, given: a.given, confusedWith: a.confusedWith
+  })
   saveLab({ graded: [...new Set([...lab.value.graded, item.id])] })
   if (!a.correct) {
-    // Re-taught by the reveal panel, then tried once more at the end — easier
-    // direction, ungraded — so the word is not left on a failure.
-    recallQueue.value = [...recallQueue.value, { id: item.id, mode: 'meaning', graded: false }]
+    // Re-taught by the sheet, then built once more at the end, ungraded — so
+    // the word is not left on a failure, and is left having been produced.
+    recallQueue.value = [...recallQueue.value, { id: item.id, mode: item.mode, graded: false }]
   }
 }
 
@@ -320,7 +331,7 @@ onUnmounted(() => session.stopClock())
               </ul>
 
               <div v-if="current.examples?.length" class="meet__ex">
-                <div v-for="(ex, i) in current.examples.slice(0, 2)" :key="i" class="ex">
+                <div v-for="(ex, i) in current.examples.slice(0, 3)" :key="i" class="ex">
                   <div class="ex__row">
                     <p class="ex__en" v-html="marked(ex.en, current)" />
                     <AudioButton :text="ex.en" size="sm" />
@@ -330,26 +341,43 @@ onUnmounted(() => session.stopClock())
               </div>
             </article>
 
-            <!-- the hooks that exist for this word -->
-            <section v-if="family.length || current.confusables?.length || current.mnemonic" class="hooks">
+            <!-- 字網: what this word is tied to -->
+            <section v-if="family.length || links.colloc.length || current.usage || links.confusables.length || current.mnemonic" class="web card">
+              <h3 class="web__t zh">字網<span class="dim">　把它和這些綁在一起記</span></h3>
+
               <div v-if="family.length" class="hk">
-                <h3 class="hk__t zh">同一家族</h3>
+                <h4 class="hk__t zh">同一家族，詞性不同</h4>
                 <div class="hk__fam">
-                  <span v-for="f in family" :key="f.id" class="fam"><b>{{ f.headword }}</b><span v-if="f.affix" class="fam__a">{{ f.affix }}</span></span>
+                  <span class="fam fam--me"><b>{{ current.headword }}</b><i v-if="myPos">{{ POS_SHORT[myPos] }}</i></span>
+                  <span v-for="f in family" :key="f.w" class="fam"><b>{{ f.w }}</b><i v-if="f.pos">{{ POS_SHORT[f.pos] }}</i><span v-if="f.zh" class="fam__zh zh">{{ f.zh }}</span></span>
                 </div>
               </div>
-              <div v-if="current.confusables?.length" class="hk">
-                <h3 class="hk__t zh">別跟它搞混</h3>
-                <p v-for="c in current.confusables" :key="c.word" class="hk__p zh"><b class="en">{{ c.word }}</b>　{{ c.diff }}</p>
+
+              <div v-if="links.colloc.length" class="hk">
+                <h4 class="hk__t zh">它常跟誰一起出現</h4>
+                <p v-for="c in links.colloc" :key="c.en" class="hk__col">
+                  <b class="en" v-html="marked(c.en, current)" /><span class="zh dim">{{ c.zh }}</span><AudioButton :text="c.en" size="sm" />
+                </p>
               </div>
+
+              <div v-if="current.usage" class="hk">
+                <h4 class="hk__t zh">最常用錯的地方</h4>
+                <p class="hk__p hk__p--warn zh">{{ current.usage }}</p>
+              </div>
+
+              <div v-if="links.confusables.length" class="hk">
+                <h4 class="hk__t zh">別跟它搞混</h4>
+                <p v-for="c in links.confusables" :key="c.word" class="hk__p zh"><b class="en">{{ c.word }}</b>　{{ c.diff }}</p>
+              </div>
+
               <div v-if="current.mnemonic" class="hk">
-                <h3 class="hk__t zh">記法</h3>
+                <h4 class="hk__t zh">記法（參考）</h4>
                 <p class="hk__p zh">{{ current.mnemonic }}</p>
               </div>
             </section>
 
             <section class="mine">
-              <button v-if="!noteOpen" class="mine__open zh" @click="noteOpen = true">＋ 用 <b class="en">{{ current.headword }}</b> 寫一句關於你自己的話（選填）</button>
+              <button v-if="!noteOpen" class="mine__open zh" @click="noteOpen = true">＋ 我的連結：用 <b class="en">{{ current.headword }}</b> 寫一句關於你自己的話，或它讓你想到什麼（選填）</button>
               <template v-else>
                 <label class="mine__label zh" :for="'note' + current.id">我的句子：跟自己有關的句子最好記，中英混寫也可以</label>
                 <textarea :id="'note' + current.id" v-model="note" class="input mine__note" rows="2" :placeholder="`I ${current.headword} ...`" autocapitalize="off" spellcheck="false" />
@@ -375,8 +403,8 @@ onUnmounted(() => session.stopClock())
         <!-- ================= RECALL ================= -->
         <template v-else-if="stage === 'recall' && recallWord">
           <div class="phase">
-            <span class="phase__t">{{ recallItem.graded ? '回想挑戰' : '再試一次' }}</span>
-            <span class="dim zh">{{ recallItem.graded ? '答對答錯決定它什麼時候回來' : '這題不計分，記住它就好' }}</span>
+            <span class="phase__t">{{ recallItem.graded ? '回想挑戰' : '再拼一次' }}</span>
+            <span class="dim zh">{{ recallItem.graded ? '把剛學的字拼回句子裡' : '這題不計分，拼對就好' }}</span>
           </div>
           <WordGame
             :key="recallIndex + ':' + recallItem.id"
@@ -384,6 +412,7 @@ onUnmounted(() => session.stopClock())
             :mode="recallItem.mode"
             :pool="pool"
             :seed="recallItem.id * 13 + recallIndex"
+            :graded="recallItem.graded"
             @answer="onAnswer"
             @next="onRecallNext"
           />
@@ -439,14 +468,23 @@ onUnmounted(() => session.stopClock())
 .ex__en { font-family: var(--font-word); font-size: var(--step-1); line-height: 1.5; }
 .ex__zh { font-size: var(--step--1); color: var(--ink-2); margin-top: 2px; }
 
-/* hooks: a plain list, one line of heading each — not cards in cards */
-.hooks { display: flex; flex-direction: column; gap: var(--sp-3); padding: 0 var(--sp-1); }
+/* 字網: one panel, a plain list inside — not cards in cards */
+.web { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4); }
+.web__t { font-size: var(--step-0); font-weight: 700; }
+.web__t .dim { font-weight: 400; font-size: var(--step--2); }
 .hk { display: flex; flex-direction: column; gap: 6px; }
-.hk__t { font-size: var(--step--1); font-weight: 700; color: var(--ink-3); }
-.hk__p { font-size: var(--step-0); line-height: 1.6; }
+.hk__t { font-size: var(--step--2); font-weight: 700; color: var(--ink-3); }
+.hk__p { font-size: var(--step--1); line-height: 1.6; }
+.hk__p--warn { padding: 8px 12px; border-radius: var(--r-inset); background: var(--amber-wash); font-size: var(--step-0); }
 .hk__fam { display: flex; flex-wrap: wrap; gap: 8px; }
-.fam { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; font-family: var(--font-word); }
-.fam__a { font-size: var(--step--2); color: var(--t-suffix); font-weight: 600; }
+.fam { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--surface-2); font-family: var(--font-word); box-shadow: none; }
+.fam--me { background: var(--sun-wash); }
+.fam i { font-style: normal; font-family: var(--font-zh); font-size: var(--step--2); font-weight: 700; color: var(--pen); }
+.fam__zh { font-size: var(--step--2); color: var(--ink-2); }
+.hk__col { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--step-0); }
+.hk__col b { font-weight: 600; }
+.hk__col :deep(mark) { background: none; color: var(--pen); font-weight: 700; }
+.hk__col .audio { margin-left: auto; }
 .en { font-family: var(--font-word); }
 
 .mine { display: flex; flex-direction: column; gap: 6px; }

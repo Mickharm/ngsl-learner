@@ -4,11 +4,11 @@ import { useRouter } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
 import { useSession } from '@/stores/session'
-import { modeFor, ladderOf, gradeFromAnswer, LADDER } from '@/lib/wordsrs'
+import { modeFor, ladderOf, gradeFromAnswer, LADDER, PRODUCE_FROM } from '@/lib/wordsrs'
+import { CAUSES } from '@/lib/explain'
 import SessionHeader from '@/components/SessionHeader.vue'
 import DataGate from '@/components/DataGate.vue'
 import WordGame from '@/components/games/WordGame.vue'
-import PictureTile from '@/components/PictureTile.vue'
 
 /**
  * Review as games. Each due word gets ONE task, chosen by its ladder rung —
@@ -16,10 +16,15 @@ import PictureTile from '@/components/PictureTile.vue'
  * spelled, a word spelled is used in a sentence. The answer is graded
  * objectively and becomes the word's single review for the day.
  *
- * A missed word is re-taught on the spot (the reveal panel) and comes back
- * once at the end of the session in the easiest direction, ungraded, so the
- * learner leaves having got it right once — relearning to criterion — while
- * the scheduler still records the miss.
+ * A missed word is re-taught on the spot (the sheet says why — lib/explain.js)
+ * and comes back once at the end of the session, ungraded. v7: it comes back
+ * as a SPELLING, not as the easiest choice — after a miss on a multiple
+ * choice, the wrong option is what tends to be remembered unless the right
+ * one is produced (Roediger & Marsh 2005; Butler & Roediger 2008). The
+ * scheduler still records the miss.
+ *
+ * The summary names the causes of the day's misses, so the last thing read is
+ * "two were parts of speech", not a percentage.
  */
 
 const words = useWords()
@@ -29,7 +34,8 @@ const router = useRouter()
 
 const queue = ref([])            // { id, mode, graded, from }
 const step = ref(0)
-const stats = ref({ right: 0, wrong: 0, up: 0, down: 0 })
+const stats = ref({ right: 0, wrong: 0, up: 0, down: 0, guessed: 0, unknown: 0 })
+const misses = ref([])           // { id, cause }
 const combo = ref(0)
 const bestCombo = ref(0)
 const finished = ref(false)
@@ -45,7 +51,7 @@ const pool = computed(() => {
 })
 
 function build () {
-  queue.value = session.reviewCards.map(c => ({ id: c.wordId, mode: null, seed: 0, graded: true, from: ladderOf(c) }))
+  queue.value = session.reviewCards.map(c => ({ id: c.wordId, mode: null, seed: 0, turn: 0, graded: true, from: ladderOf(c) }))
 }
 
 /**
@@ -63,6 +69,8 @@ watch([item, () => current.value?.meanings?.length], () => {
   const card = progress.cardOf(it.id)
   it.mode = modeFor(card, current.value) || 'meaning'
   it.seed = it.id * 31 + (card?.reps || 0)
+  // the word's next sentence, not the one it was shown last time
+  it.turn = card?.reps || 0
 }, { immediate: true })
 const mode = computed(() => item.value?.mode || null)
 
@@ -70,19 +78,28 @@ function onAnswer (a) {
   const it = item.value
   if (!it || !it.graded) return
   const before = ladderOf(progress.cardOf(it.id))
-  const updated = progress.gradeCard(it.id, gradeFromAnswer(a), { mode: a.mode, elapsedMs: a.elapsedMs, level: before })
+  const updated = progress.gradeCard(it.id, gradeFromAnswer(a), {
+    mode: a.mode, elapsedMs: a.elapsedMs, level: before,
+    keepRung: a.keepRung, hold: a.hold, cause: a.cause, given: a.given, confusedWith: a.confusedWith
+  })
   const after = ladderOf(updated)
   if (after > before) stats.value.up++
   if (after < before) stats.value.down++
+  if (a.guessed) stats.value.guessed++
+  if (a.unknown) stats.value.unknown++
   if (a.correct) {
     stats.value.right++
-    combo.value++
-    bestCombo.value = Math.max(bestCombo.value, combo.value)
-    progress.clearWordErrors(it.id)
+    // a guess that landed is not a streak
+    if (a.guessed) combo.value = 0
+    else { combo.value++; bestCombo.value = Math.max(bestCombo.value, combo.value) }
+    if (!a.guessed) progress.clearWordErrors(it.id)
   } else {
     stats.value.wrong++
     combo.value = 0
-    queue.value = [...queue.value, { id: it.id, mode: 'meaning', seed: it.id * 7 + 1, graded: false, from: after }]
+    misses.value = [...misses.value, { id: it.id, cause: a.cause || 'meaning' }]
+    const w = words.get(it.id)
+    const spellable = /^[a-z]+$/i.test(w?.headword || '')
+    queue.value = [...queue.value, { id: it.id, mode: spellable ? 'spell' : 'meaning', seed: it.id * 7 + 1, turn: it.turn, graded: false, from: after }]
   }
 }
 
@@ -96,9 +113,17 @@ const accuracy = computed(() => {
   return t ? Math.round((stats.value.right / t) * 100) : 100
 })
 
-const missedWords = computed(() =>
-  words.getMany([...new Set(queue.value.filter(q => !q.graded).map(q => q.id))])
-)
+/** The day's misses by cause, most frequent first: [{ key, label, tip, words }] */
+const missCauses = computed(() => {
+  const by = new Map()
+  for (const m of misses.value) {
+    if (!CAUSES[m.cause]) continue
+    const b = by.get(m.cause) || { key: m.cause, label: CAUSES[m.cause].label, tip: CAUSES[m.cause].tip, ids: [] }
+    if (!b.ids.includes(m.id)) b.ids.push(m.id)
+    by.set(m.cause, b)
+  }
+  return [...by.values()].map(b => ({ ...b, words: words.getMany(b.ids) })).sort((a, b) => b.words.length - a.words.length)
+})
 
 function finish () {
   finished.value = true
@@ -131,8 +156,8 @@ onUnmounted(() => session.stopClock())
         <template v-if="!finished && current">
           <div class="hud">
             <span class="hud__rung zh">
-              <i v-for="l in LADDER" :key="l.level" class="rung" :class="{ 'rung--on': l.level <= item.from }" />
-              {{ item.graded ? LADDER[item.from].short : '重學' }}
+              <i v-for="l in LADDER" :key="l.level" class="rung" :class="{ 'rung--on': l.level <= item.from, 'rung--make': l.level >= PRODUCE_FROM }" />
+              {{ item.graded ? LADDER[item.from].short : '錯過的字再拼一次（不計分）' }}
             </span>
             <span class="hud__combo" :class="{ 'hud__combo--hot': combo >= 3 }">
               <span v-if="combo >= 2"><span class="num">{{ combo }}</span> 連對</span>
@@ -149,6 +174,8 @@ onUnmounted(() => session.stopClock())
             :mode="mode"
             :pool="pool"
             :seed="item.seed"
+            :turn="item.turn"
+            :graded="item.graded"
             @answer="onAnswer"
             @next="next"
           />
@@ -164,12 +191,19 @@ onUnmounted(() => session.stopClock())
             <div class="sum__cell"><b class="num down">↓ {{ stats.down }}</b><span class="zh">退一階</span></div>
             <div class="sum__cell"><b class="num">{{ bestCombo }}</b><span class="zh">最長連對</span></div>
           </div>
-          <p class="sum__note zh">升階的字下次會用更難的方式考你；退階的字兩天內會回來。</p>
-          <div v-if="missedWords.length" class="sum__miss">
-            <span v-for="w in missedWords" :key="w.id" class="miss">
-              <PictureTile :word-id="w.id" :headword="w.headword" :size="30" />
-              <span>{{ w.headword }}</span>
-            </span>
+          <p class="sum__note zh">
+            升階的字下次會用更難的方式考你；有把握卻答錯的字退一階，兩天內回來。
+            <template v-if="stats.unknown || stats.guessed">按「不知道」{{ stats.unknown }} 次、標成用猜的 {{ stats.guessed }} 次——這些都不退階。</template>
+          </p>
+          <!-- what went wrong, by cause: the recap the day ends on -->
+          <div v-if="missCauses.length" class="recap">
+            <h3 class="recap__t zh">今天錯在哪裡</h3>
+            <div v-for="c in missCauses" :key="c.key" class="recap__row">
+              <p class="recap__head zh"><span class="chip chip--amber">{{ c.label }}</span><b class="num">{{ c.words.length }}</b> 個字</p>
+              <p class="recap__words"><span v-for="w in c.words" :key="w.id" class="miss">{{ w.headword }}</span></p>
+              <p class="recap__tip zh">{{ c.tip }}</p>
+            </div>
+            <RouterLink to="/errors" class="recap__more zh">到錯題本看診斷與針對練習</RouterLink>
           </div>
           <button class="btn btn--primary btn--block zh" @click="goNext">下一關</button>
         </section>
@@ -187,6 +221,7 @@ onUnmounted(() => session.stopClock())
 .hud__rung { display: flex; align-items: center; gap: 3px; font-size: var(--step--2); color: var(--ink-2); }
 .rung { width: 8px; height: 14px; border-radius: 2px; background: var(--surface-3); display: inline-block; }
 .rung--on { background: var(--pen); }
+.rung--make { height: 18px; }
 .hud__combo { font-size: var(--step--1); color: var(--amber); font-weight: 700; transition: transform 0.2s; }
 .hud__combo--hot { transform: scale(1.12); }
 .tally { display: flex; align-items: center; gap: 6px; font-size: var(--step--1); }
@@ -203,6 +238,13 @@ onUnmounted(() => session.stopClock())
 .sum__cell .up { color: var(--jade); }
 .sum__cell .down { color: var(--rose); }
 .sum__note { font-size: var(--step--1); color: var(--ink-2); line-height: 1.6; max-width: 34ch; }
-.sum__miss { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.miss { display: flex; align-items: center; gap: 4px; padding: 3px 10px 3px 4px; border-radius: 999px; background: var(--rose-wash); color: var(--rose); font-family: var(--font-word); font-size: var(--step--1); }
+.recap { width: 100%; text-align: left; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--rim), var(--shadow-1); }
+.recap__t { font-size: var(--step-0); font-weight: 700; }
+.recap__row { display: flex; flex-direction: column; gap: 4px; }
+.recap__head { display: flex; align-items: baseline; gap: 8px; font-size: var(--step--1); color: var(--ink-2); }
+.recap__head b { color: var(--ink); }
+.recap__words { display: flex; flex-wrap: wrap; gap: 6px; }
+.recap__tip { font-size: var(--step--1); color: var(--ink-2); line-height: 1.55; }
+.recap__more { align-self: flex-start; font-size: var(--step--1); font-weight: 600; color: var(--pen); }
+.miss { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; background: var(--rose-wash); color: var(--rose); font-family: var(--font-word); font-size: var(--step--1); }
 </style>

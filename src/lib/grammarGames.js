@@ -17,7 +17,7 @@
  * Pure functions, seeded, so a reload shows the same round and the next
  * review shows a different one.
  */
-import { shuffle, rng } from './game.js'
+import { shuffle, rng, hashSeed } from './game.js'
 
 const norm = t => String(t).toLowerCase().replace(/[^a-z0-9']/g, '')
 const tok = s => String(s).split(/\s+/).filter(Boolean)
@@ -48,8 +48,9 @@ export function tapFromCorrection (d) {
 /** Every original drill of a point as a Studio game item, tagged with its point. */
 export function derivedItems (point) {
   const out = []
-  for (const d of point.drills || []) {
-    if (d.type === 'choice') out.push({ type: 'choice', q: d.q, options: d.options, answer: d.answer, explain: d.explain })
+  // v7: the point's own six drills and its fourteen extra ones
+  for (const d of [...(point.drills || []), ...(point.extra || [])]) {
+    if (d.type === 'choice') out.push({ type: 'choice', q: d.q, options: d.options, answer: d.answer, explain: d.explain, why: d.why || null, zh: d.zh || '' })
     else if (d.type === 'order') out.push({ type: 'order', tokens: d.tokens, answer: d.answer, zh: d.zh })
     else if (d.type === 'correct') {
       out.push(tapFromCorrection(d) || {
@@ -80,8 +81,15 @@ export function studioItems (point, studio) {
 /** Shuffle each item's options and remap its answer, seeded per item. */
 export function permuteOptions (item, seed) {
   if (!Array.isArray(item.options) || typeof item.answer !== 'number') return item
-  const order = shuffle(item.options.map((_, i) => i), seed)
-  return { ...item, options: order.map(i => item.options[i]), answer: order.indexOf(item.answer) }
+  // Neighbouring seeds give neighbouring first draws, and a two-option item
+  // is decided by one draw: a round's worth of them came out the same way
+  // round ("the first one is usually right" — 61% on one seed). The item's
+  // own text is mixed into the seed so each is shuffled independently.
+  const order = shuffle(item.options.map((_, i) => i), hashSeed(`${seed}|${item.options.join('|')}`))
+  const out = { ...item, options: order.map(i => item.options[i]), answer: order.indexOf(item.answer) }
+  // the per-option reasons travel with their options
+  if (Array.isArray(item.why) && item.why.length === item.options.length) out.why = order.map(i => item.why[i])
+  return out
 }
 
 /**
@@ -93,7 +101,13 @@ export function practiceRound (point, studio, seed = 1, n = 7) {
   const visual = shuffle(studioItems(point, studio), seed)
   const derived = shuffle(derivedItems(point), seed + 5)
   const sorted = sortItem(point, seed + 9)
-  const pool = [...visual.slice(0, 3), ...(sorted ? [sorted] : []), ...derived]
+  // v7: with twenty drills a point, take them by type in turn — otherwise a
+  // round could be seven fill-the-gaps and the complaint "都長一樣" is back
+  const byType = new Map()
+  for (const it of derived) { if (!byType.has(it.type)) byType.set(it.type, []); byType.get(it.type).push(it) }
+  const mixed = []
+  for (let k = 0; mixed.length < derived.length; k++) for (const list of byType.values()) if (list[k]) mixed.push(list[k])
+  const pool = [...visual.slice(0, 3), ...(sorted ? [sorted] : []), ...mixed]
   return spreadTypes(pool.slice(0, n), seed).map((it, i) => permuteOptions(it, seed * 97 + i))
 }
 

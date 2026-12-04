@@ -13,19 +13,25 @@ import { EXAMPLES } from '@/data/morphology'
 import { dayNumber, GAME_BY_ID } from '@/lib/arcade'
 import WordAnatomy from '@/components/WordAnatomy.vue'
 import AudioButton from '@/components/AudioButton.vue'
+import PixelIcon from '@/components/ui/PixelIcon.vue'
+import Bowl from '@/components/ui/Bowl.vue'
+import Seal from '@/components/ui/Seal.vue'
+import { gradeOf, weekStart } from '@/lib/exam'
 
 /**
- * 今天 (v6) — the first screen is a view, one sentence and one button.
+ * 今天 (v7) — the first screen: where you are in the day, and one button.
  *
- * The top of the page is left to the scene: the day's arc with the sun (or
- * moon) at the station the learner has reached. Under the range, in the
- * cloud, the title; then the period that is on now, in the one prominent
- * panel with the only filled button on the screen. That is everything above
- * the fold, on purpose.
+ * Top: the date and the title over the scenery. Then the one prominent card —
+ * the period that is on now, the only black button on the screen, and beside
+ * it a glass ball of matcha that fills as the day's periods are done.
  *
- * Below it the whole timetable (課表) as a quiet list — finished periods
- * ticked, the current one marked — then one word part a day and the long-run
- * numbers in a single panel.
+ * Under it: the week as a strip (five weekdays, then the weekend's one
+ * paper), because "did I study every day" is the question this app exists to
+ * answer; the timetable with a pixel icon per period; one word part; the
+ * long-run numbers.
+ *
+ * On Saturday and Sunday the card is the weekend paper, and after it is
+ * handed in, the seal it earned and nothing else to do.
  */
 const auth = useAuth()
 const progress = useProgress()
@@ -64,6 +70,7 @@ const needsKey = computed(() => progress.loaded && !settings.hasGeminiKey)
 const power = computed(() => levelOf(wordPower(progress.cards.values())))
 
 const META = {
+  exam: p => p.done ? '這個週末的考卷寫完了' : p.empty ? '還沒有學過的字可以考' : '這一週學的，加上以前的，一次考完；寫完才看詳解',
   review: p => p.empty ? '目前沒有到期的字' : `${session.plan.reviewCount} 個字，每個字換一種更難的考法`,
   learn: p => p.empty ? '今天沒有新字' : `${session.plan.newCount} 個新字：先猜意思，再看零件與例句`,
   parts: p => p.empty ? '今天沒有要上的單元' : session.plan.parts?.title || '',
@@ -82,6 +89,26 @@ function go (p) { if (p.unlocked) router.push(p.route) }
 const current = computed(() => session.phaseStatus.find(p => p.current))
 const currentIndex = computed(() => session.phaseStatus.findIndex(p => p.current))
 const ORDINAL = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+const ICON = { review: 'cards', learn: 'sprout', parts: 'puzzle', grammar: 'brush', essentials: 'book', write: 'talk', read: 'scroll', play: 'dango', listen: 'ear', summary: 'matcha', exam: 'seal' }
+const total = computed(() => session.todayPhases.length)
+const doneShare = computed(() => (total.value ? session.completedCount / total.value : 0))
+
+/** v7 — this week: which weekdays have work in them, and the weekend's paper. */
+const week = computed(() => {
+  const start = weekStart(progress.now)
+  const done = new Set(progress.history.filter(h => h.total_count > 0).map(h => h.day))
+  if (progress.today.total_count > 0) done.add(progress.today.day)
+  const p = n => String(n).padStart(2, '0')
+  const today = new Date(progress.now); today.setHours(0, 0, 0, 0)
+  return ['一', '二', '三', '四', '五'].map((label, i) => {
+    const d = new Date(start + i * 86400000 + 43200000)
+    const key = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    const t0 = new Date(d); t0.setHours(0, 0, 0, 0)
+    return { label, done: done.has(key), today: t0.getTime() === today.getTime(), past: t0.getTime() < today.getTime() }
+  })
+})
+const exam = computed(() => session.exam)
+const examGrade = computed(() => (exam.value.done ? gradeOf(exam.value.done.pct) : null))
 const greeting = computed(() => {
   const h = new Date(progress.now).getHours()
   return h < 5 ? '夜深了' : h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '下午好' : '晚安'
@@ -110,59 +137,106 @@ onUnmounted(() => session.stopClock())
   <main class="shell home">
     <header class="hero">
       <div class="hero__meta">
-        <p class="hero__date zh">{{ dateLine }}</p>
-        <RouterLink to="/me" class="lvl" :aria-label="`字力等級 ${power.level}，連續 ${progress.streak} 天`">
-          <span class="lvl__badge num">Lv.{{ power.level }}</span>
+        <div>
+          <p class="hero__date zh">{{ dateLine }}</p>
+          <h1 class="page-title">{{ session.examDay ? '週末' : '今天' }}</h1>
+        </div>
+        <RouterLink to="/me" class="lvl glass" :aria-label="`字力等級 ${power.level}，連續 ${progress.streak} 天`">
+          <span class="lvl__badge fig">Lv.{{ power.level }}</span>
           <span class="lvl__streak zh" :class="{ 'lvl__streak--on': progress.streak > 0 }">連續 {{ progress.streak }} 天</span>
         </RouterLink>
       </div>
-
-      <!-- the scene shows through here: the arc, the light, the range -->
+      <!-- the scenery shows through here -->
       <div class="hero__sky" aria-hidden="true" />
-
-      <div class="hero__title">
-        <p class="hero__hi zh">{{ auth.displayName }}，{{ greeting }}</p>
-        <h1 class="page-title">今天的課</h1>
-        <p class="hero__sum zh">
-          {{ session.plan.track === 'A' ? '文法日' : '基礎日' }}，約 {{ session.plan.estimatedMinutes }} 分鐘。已經上完
-          <b class="fig">{{ session.completedCount }}</b> / <span class="fig">{{ session.todayPhases.length }}</span> 節
-        </p>
-      </div>
     </header>
 
     <RouterLink v-if="needsKey" to="/settings" class="nudge zh">
-      還沒設定 Gemini API Key：新單字的翻譯與例句需要它。點這裡設定。
+      還沒設定 Gemini API Key：句子的發音、答錯時的老師講解、對話與短文需要它。點這裡設定。
     </RouterLink>
 
-    <!-- now: the one prominent panel, the one filled button -->
-    <section v-if="session.allDone" class="now now--done">
-      <p class="now__n zh">八節都上完了</p>
-      <h2 class="now__t kai">今天到這裡</h2>
-      <p class="now__m zh">複習量已經排到明天。想再練，下面每一節都可以重上。</p>
+    <!-- ============ the weekend: one paper ============ -->
+    <section v-if="session.examDay && exam.done" class="now now--done">
+      <div class="now__row">
+        <div class="now__text">
+          <p class="now__n zh">{{ exam.monthly ? '月考' : '週末測驗' }}　已交卷</p>
+          <h2 class="now__t"><span class="fig">{{ exam.done.pct }}</span><small class="zh">分</small></h2>
+          <p class="now__m zh">{{ examGrade.line }}</p>
+        </div>
+        <Seal :text="examGrade.seal" tone="red" :size="84" />
+      </div>
+      <p class="now__rest zh">週末不用複習。星期一照常上課，錯的題目會先回來。</p>
+      <RouterLink to="/stats" class="btn btn--ghost btn--block zh">看歷次成績</RouterLink>
+    </section>
+    <section v-else-if="session.examDay && current" class="now">
+      <div class="now__row">
+        <div class="now__text">
+          <p class="now__n zh">週末只有這一件事</p>
+          <h2 class="now__t zh">{{ current.label }}</h2>
+          <p class="now__m zh">{{ META.exam(current) }}</p>
+        </div>
+        <Seal text="試" tone="ink" :size="76" />
+      </div>
+      <button class="btn btn--primary btn--block now__go zh" @click="go(current)">
+        <span>開始作答</span><span class="now__min">約 20 分鐘</span>
+      </button>
+    </section>
+    <section v-else-if="session.examDay" class="now now--done">
+      <p class="now__n zh">週末</p>
+      <h2 class="now__t zh">好好休息</h2>
+      <p class="now__m zh">還沒有學過的字可以考。星期一開始上課，下個週末就會有第一份考卷。</p>
+    </section>
+
+    <!-- ============ a weekday: the period that is on now ============ -->
+    <section v-else-if="session.allDone" class="now now--done">
+      <div class="now__row">
+        <div class="now__text">
+          <p class="now__n zh">{{ total }} 節都上完了</p>
+          <h2 class="now__t zh">今天到這裡</h2>
+          <p class="now__m zh">複習量已經排到明天。想再練，下面每一節都可以重上。</p>
+        </div>
+        <Bowl :level="1" :size="92"><b class="fig bowl__n">{{ total }}/{{ total }}</b></Bowl>
+      </div>
       <RouterLink to="/summary" class="btn btn--primary btn--block zh">看今天的成績</RouterLink>
     </section>
     <section v-else-if="current" class="now">
-      <p class="now__n zh">第{{ ORDINAL[currentIndex] }}節</p>
-      <h2 class="now__t kai">{{ current.label }}</h2>
-      <p class="now__m zh">{{ META[current.key]?.(current) }}</p>
+      <div class="now__row">
+        <div class="now__text">
+          <p class="now__n zh">第{{ ORDINAL[currentIndex] }}節　{{ session.plan.track === 'A' ? '文法日' : '基礎日' }}</p>
+          <h2 class="now__t zh">{{ current.label }}</h2>
+          <p class="now__m zh">{{ META[current.key]?.(current) }}</p>
+        </div>
+        <Bowl :level="doneShare" :size="92"><b class="fig bowl__n">{{ session.completedCount }}/{{ total }}</b><small class="zh bowl__s">節</small></Bowl>
+      </div>
       <button class="btn btn--primary btn--block now__go zh" @click="go(current)">
         <span>開始</span>
         <span v-if="!current.empty && MINUTES(current)" class="now__min">約 {{ MINUTES(current) }} 分鐘</span>
       </button>
     </section>
 
-    <!-- the day's pace, when it differs from the setting, and why. Under the
-         now panel: above it, three lines of explanation push the one button
-         off the first screen. -->
-    <p v-if="session.pace.note" class="pace zh" :class="`pace--${session.pace.reason}`">
+    <!-- the day's pace, when it differs from the setting, and why -->
+    <p v-if="session.pace.note && !session.examDay" class="pace zh" :class="`pace--${session.pace.reason}`">
       <span class="pace__t">{{ session.pace.reason === 'ready' ? '狀態很好' : '今天放慢' }}</span>{{ session.pace.note }}
     </p>
 
-    <!-- the timetable -->
-    <section class="quest">
+    <!-- ============ this week ============ -->
+    <section class="week card" aria-label="這一週">
+      <div v-for="d in week" :key="d.label" class="wk" :class="{ 'wk--done': d.done, 'wk--today': d.today, 'wk--missed': d.past && !d.done }">
+        <span class="wk__dot"><svg v-if="d.done" viewBox="0 0 24 24"><path d="M6.5 12.5l3.6 3.6 7.4-7.6" /></svg></span>
+        <span class="wk__l zh">{{ d.label }}</span>
+      </div>
+      <span class="week__sep" aria-hidden="true" />
+      <RouterLink to="/exam" class="wk wk--exam" :class="{ 'wk--done': !!exam.done, 'wk--today': session.examDay && !exam.done }">
+        <Seal v-if="exam.done" :text="examGrade.seal" tone="red" :size="30" />
+        <span v-else class="wk__dot wk__dot--exam zh">考</span>
+        <span class="wk__l zh">六日</span>
+      </RouterLink>
+    </section>
+
+    <!-- ============ the timetable ============ -->
+    <section v-if="!session.examDay" class="quest">
       <div class="quest__head">
-        <h2 class="quest__title kai">今日課表</h2>
-        <span class="quest__count fig">{{ session.completedCount }}/{{ session.todayPhases.length }}</span>
+        <h2 class="quest__title">今日課表</h2>
+        <span class="quest__count zh">約 {{ session.plan.estimatedMinutes }} 分鐘</span>
       </div>
 
       <ol class="steps">
@@ -172,10 +246,7 @@ onUnmounted(() => session.stopClock())
           :class="{ 'step--done': p.done, 'step--current': p.current, 'step--locked': !p.unlocked, 'step--empty': p.empty && !p.done }"
         >
           <button class="step__btn" :disabled="!p.unlocked" @click="go(p)">
-            <span class="step__n fig" aria-hidden="true">
-              <svg v-if="p.done" viewBox="0 0 24 24"><path d="M7 12.4l3.3 3.3L17.2 8.8" /></svg>
-              <template v-else>{{ i + 1 }}</template>
-            </span>
+            <span class="step__n" aria-hidden="true"><PixelIcon :name="ICON[p.key] || 'book'" :scale="2" /></span>
             <span class="step__body">
               <span class="step__label zh">{{ p.label }}</span>
               <span class="step__meta zh">{{ META[p.key]?.(p) }}</span>
@@ -184,6 +255,7 @@ onUnmounted(() => session.stopClock())
               <span v-if="p.done" class="step__tick zh">完成</span>
               <span v-else-if="p.current" class="step__go zh">現在</span>
               <span v-else-if="!p.empty" class="step__min num">{{ MINUTES(p) }} 分</span>
+              <span class="step__i num" aria-hidden="true">{{ i + 1 }}</span>
             </span>
           </button>
         </li>
@@ -193,7 +265,7 @@ onUnmounted(() => session.stopClock())
     <!-- one word part a day -->
     <section v-if="wotd" class="wotd">
       <div class="sec__head">
-        <h2 class="sec__t kai">今日零件</h2>
+        <h2 class="sec__t">今日零件</h2>
         <AudioButton :text="wotd.w" size="sm" />
       </div>
       <div class="wotd__body card">
@@ -204,7 +276,7 @@ onUnmounted(() => session.stopClock())
 
     <!-- play -->
     <section class="play">
-      <div class="sec__head"><h2 class="sec__t kai">下課玩一下</h2><RouterLink to="/games" class="sec__link zh">全部遊戲</RouterLink></div>
+      <div class="sec__head"><h2 class="sec__t">{{ session.examDay ? '想多練一點' : '下課玩一下' }}</h2><RouterLink to="/games" class="sec__link zh">全部遊戲</RouterLink></div>
       <div class="play__row">
         <RouterLink to="/games/wordle" class="pl">
           <span class="pl__i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" fill="currentColor" /></svg></span>
@@ -223,7 +295,7 @@ onUnmounted(() => session.stopClock())
 
     <!-- report card: one panel -->
     <section class="nums">
-      <div class="sec__head"><h2 class="sec__t kai">成績單</h2><RouterLink to="/stats" class="sec__link zh">詳細數據</RouterLink></div>
+      <div class="sec__head"><h2 class="sec__t">成績單</h2><RouterLink to="/stats" class="sec__link zh">詳細數據</RouterLink></div>
       <div class="card rc">
         <div class="power">
           <span class="power__t zh">{{ titleOf(power.level) }}<span class="power__xp">字力 <b class="fig">{{ power.xp }}</b></span></span>
@@ -261,37 +333,24 @@ onUnmounted(() => session.stopClock())
         </div>
       </div>
     </section>
-
-    <p v-if="words.enriching" class="syncing zh">正在產生單字資料 {{ words.enrichProgress.done }}/{{ words.enrichProgress.total }}…</p>
   </main>
 </template>
 
 <style scoped>
-.home { display: flex; flex-direction: column; gap: var(--sp-6); }
+.home { display: flex; flex-direction: column; gap: var(--sp-5); }
 
-/* ---- hero: the scene, then the title in the cloud under the range ---- */
+/* ---- hero: date and title over the scenery ---- */
 .hero { display: flex; flex-direction: column; margin-bottom: calc(var(--sp-3) * -1); }
-.hero__meta { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); padding: 2px 4px 0; min-height: 44px; }
-.hero__date { font-size: var(--step--1); font-weight: 600; color: var(--ink); opacity: 0.78; padding-top: 6px; text-shadow: 0 0 12px rgba(255, 255, 255, 0.5); }
-/* the range stands at 40% of the tallest viewport (scene.js › frame); the
-   title starts just under it. 60px = the shell's top padding + the meta row. */
-.hero__sky { height: calc(40vh - 60px - env(safe-area-inset-top) + 30px); height: calc(40lvh - 60px - env(safe-area-inset-top) + 30px); min-height: 150px; }
-.hero__title { padding: 0 4px; }
-.hero__hi { font-size: var(--step-0); font-weight: 600; color: var(--ink-2); }
-.hero .page-title { font-size: clamp(2.5rem, 12vw, 3.1rem); line-height: 1.08; letter-spacing: 0.03em; margin-top: 2px; }
-.hero__sum { margin-top: 10px; font-size: var(--step--1); color: var(--ink-2); }
-.hero__sum .fig { font-size: 1.2em; color: var(--ink); }
-.hero__sum b.fig { font-weight: 600; }
+.hero__meta { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); padding: 0 4px; }
+.hero__date { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); }
+.hero .page-title { font-size: 2.25rem; line-height: 1.1; }
+/* room for the temple, the pagoda and the deer between the title and the card */
+.hero__sky { height: 132px; }
 
-.lvl { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
-.lvl__badge {
-  display: inline-grid; place-items: center; height: 32px; padding: 0 14px; border-radius: 999px;
-  font-family: var(--font-fig); font-weight: 600; font-size: var(--step-0); color: var(--ink);
-  background: var(--glass); box-shadow: var(--glass-rim), var(--shadow-1);
-  -webkit-backdrop-filter: blur(20px) saturate(145%); backdrop-filter: blur(20px) saturate(145%);
-}
-.lvl__streak { font-size: var(--step--2); font-weight: 600; color: var(--ink); opacity: 0.62; padding-right: 4px; }
-.lvl__streak--on { opacity: 1; color: var(--ink); }
+.lvl { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0; padding: 7px 14px 6px; border-radius: 18px; }
+.lvl__badge { font-size: var(--step-0); line-height: 1.1; }
+.lvl__streak { font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.lvl__streak--on { color: var(--jade); }
 
 .pace { padding: 12px 16px; border-radius: var(--radius-lg); background: var(--amber-wash); color: var(--ink); font-size: var(--step--1); line-height: 1.6; }
 .pace--ready { background: var(--jade-wash); }
@@ -300,52 +359,58 @@ onUnmounted(() => session.stopClock())
 .nudge { display: block; padding: 12px 16px; background: var(--amber-wash); color: var(--ink); font-size: var(--step--1); border-radius: var(--radius-lg); line-height: 1.55; }
 
 /* ---- now ---- */
-.now {
-  position: relative; display: flex; flex-direction: column;
-  padding: var(--sp-5) var(--sp-5) var(--sp-4);
-  border-radius: var(--radius-xl);
-  background: radial-gradient(140% 150px at var(--lx) 0, var(--sheen), transparent 72%), var(--surface);
-  box-shadow: var(--rim), var(--shadow-2);
-  -webkit-backdrop-filter: blur(26px) saturate(145%); backdrop-filter: blur(26px) saturate(145%);
-}
-.now__n { font-size: var(--step--1); font-weight: 600; color: var(--pen); letter-spacing: 0.08em; }
-.now__t { font-size: var(--step-4); font-weight: 700; letter-spacing: 0.03em; line-height: 1.2; margin-top: 2px; }
-.now__m { font-size: var(--step--1); color: var(--ink-2); line-height: 1.55; margin-top: 6px; min-height: 1.55em; }
-.now .btn { margin-top: var(--sp-4); min-height: 56px; font-size: var(--step-1); }
+.now { position: relative; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-5) var(--sp-4); border-radius: var(--radius-xl); }
+.now__row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.now__text { min-width: 0; }
+.now__n { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); }
+.now__t { font-size: 2rem; font-weight: 800; letter-spacing: -0.015em; line-height: 1.15; margin-top: 2px; }
+.now__t .fig { font-size: 3.1rem; line-height: 1; }
+.now__t small { font-size: var(--step-0); font-weight: 600; color: var(--ink-2); margin-left: 4px; }
+.now__m { font-size: var(--step--1); color: var(--ink-2); line-height: 1.55; margin-top: 6px; }
+.now__rest { font-size: var(--step--1); color: var(--jade); font-weight: 600; line-height: 1.55; }
+.now .btn { min-height: 56px; font-size: var(--step-1); }
 .now__go { justify-content: space-between; padding: 0 var(--sp-5) 0 var(--sp-6); }
-.now__min { font-size: var(--step--1); font-weight: 500; opacity: 0.82; }
+.now__min { font-size: var(--step--1); font-weight: 500; opacity: 0.8; }
+.bowl__n { font-size: var(--step-1); }
+.bowl__s { font-size: 10px; font-weight: 600; color: var(--ink-2); }
 
-/* ---- the timetable: a quiet grouped list ---- */
-.quest {
-  background: radial-gradient(130% 110px at var(--lx) 0, var(--sheen), transparent 70%), var(--surface);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--rim), var(--shadow-1);
-  padding: var(--sp-4) 0 6px;
-  overflow: hidden;
-}
+/* ---- the week ---- */
+.week { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 12px var(--sp-4) 10px; }
+.wk { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 34px; }
+.wk__dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 1px 2px rgba(58, 46, 38, 0.16), inset 0 0 0 1px var(--rule); background: var(--surface-2); }
+.wk__dot svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.wk--done .wk__dot { background: var(--green); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 3px 6px -3px rgba(105, 124, 67, 0.7); }
+.wk--today .wk__dot { box-shadow: inset 0 0 0 2px var(--ink); background: transparent; }
+.wk--today.wk--done .wk__dot { background: var(--green); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 0 0 2px var(--surface-solid), 0 0 0 3.5px var(--ink); }
+.wk--missed .wk__dot { background: transparent; box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.wk__l { font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.wk--today .wk__l { color: var(--ink); }
+.week__sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--rule-strong); }
+.wk__dot--exam { font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.wk--exam.wk--today .wk__dot--exam { color: var(--seal); box-shadow: inset 0 0 0 2px var(--seal); }
+.wk--exam .seal { margin: -1px 0; }
+
+/* ---- the timetable ---- */
+.quest { border-radius: var(--radius-xl); padding: var(--sp-4) 0 6px; overflow: hidden; }
 .quest__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); padding: 0 var(--sp-5) var(--sp-2); }
-.quest__count { font-size: var(--step-0); color: var(--ink-2); }
+.quest__count { font-size: var(--step--1); color: var(--ink-2); }
 .steps { display: flex; flex-direction: column; }
 .step { position: relative; }
-.step + .step .step__btn::before { content: ''; position: absolute; left: 62px; right: 0; top: 0; height: 0.5px; background: var(--rule); }
-.step__btn { position: relative; width: 100%; display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 14px; padding: 10px var(--sp-5) 10px var(--sp-4); text-align: left; min-height: 58px; transition: background 0.15s; }
+.step + .step .step__btn::before { content: ''; position: absolute; left: 66px; right: 0; top: 0; height: 0.5px; background: var(--rule); }
+.step__btn { position: relative; width: 100%; display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 14px; padding: 10px var(--sp-4) 10px var(--sp-4); text-align: left; min-height: 60px; transition: background 0.15s; }
 .step__btn:active:not(:disabled) { background: var(--surface-2); }
-.step__n {
-  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-  font-size: var(--step-0); font-weight: 500; color: var(--ink-2);
-  box-shadow: inset 0 0 0 1px var(--rule-strong);
-}
-.step__n svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.step--done .step__n { background: var(--green); box-shadow: none; }
-.step--current .step__n { background: var(--pen); color: #fff; box-shadow: 0 0 0 4px var(--pen-wash); }
+.step__n { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); box-shadow: inset 0 1px 2px rgba(58, 46, 38, 0.1); }
+.step--current .step__n { background: var(--sun-wash); box-shadow: inset 0 0 0 1.5px var(--sun-edge); }
+.step--done .step__n { background: var(--jade-wash); }
 .step__body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.step__label { font-weight: 600; font-size: var(--step-0); letter-spacing: -0.01em; }
+.step__label { font-weight: 700; font-size: var(--step-0); letter-spacing: -0.01em; }
 .step__meta { font-size: var(--step--2); color: var(--ink-2); line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.step__end { display: flex; align-items: center; }
+.step__end { display: flex; align-items: center; gap: 8px; }
+.step__i { display: none; }
 .step__min { font-size: var(--step--1); color: var(--ink-3); }
-.step__tick { font-size: var(--step--2); font-weight: 600; color: var(--jade); }
-.step__go { font-size: var(--step--2); font-weight: 700; color: var(--pen); background: var(--pen-wash); padding: 3px 10px; border-radius: 999px; }
-.step--done .step__label { color: var(--ink-2); font-weight: 500; }
+.step__tick { font-size: var(--step--2); font-weight: 700; color: var(--jade); }
+.step__go { font-size: var(--step--2); font-weight: 700; color: var(--gold-ink); background: var(--lacquer); padding: 3px 11px; border-radius: 999px; }
+.step--done .step__label { color: var(--ink-2); font-weight: 600; }
 .step--locked .step__btn { opacity: 0.5; }
 .step--empty .step__label { text-decoration: line-through; text-decoration-color: var(--ink-3); }
 
@@ -356,21 +421,21 @@ onUnmounted(() => session.stopClock())
 .wotd__more { font-size: var(--step--1); color: var(--pen); align-self: center; font-weight: 600; }
 
 .play__row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
-.pl { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px 12px; min-height: 116px; transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.pl { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px 12px; min-height: 116px; border-radius: 20px; transition: transform 0.4s var(--spring); }
 .pl:active { transform: scale(0.96); }
 .pl__i { width: 38px; height: 38px; border-radius: var(--r-inset); display: grid; place-items: center; margin-bottom: 8px; background: var(--pen-wash); color: var(--pen); }
 .pl__i svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.pl__t { font-weight: 650; font-size: var(--step--1); }
+.pl__t { font-weight: 700; font-size: var(--step--1); }
 .pl__s { font-size: var(--step--2); color: var(--ink-2); line-height: 1.4; }
 
-/* ---- report card: one panel, three bands ---- */
+/* ---- report card ---- */
 .rc { display: flex; flex-direction: column; overflow: hidden; }
 .power { display: flex; flex-direction: column; gap: 10px; padding: var(--sp-5) var(--sp-5) var(--sp-4); }
-.power__t { display: flex; align-items: baseline; justify-content: space-between; font-family: var(--font-kai); font-weight: 700; font-size: var(--step-1); letter-spacing: 0.02em; }
-.power__xp { font-family: var(--font-zh); font-weight: 500; font-size: var(--step--1); color: var(--ink-2); letter-spacing: 0; }
+.power__t { display: flex; align-items: baseline; justify-content: space-between; font-weight: 800; font-size: var(--step-1); }
+.power__xp { font-weight: 500; font-size: var(--step--1); color: var(--ink-2); }
 .power__xp .fig { font-size: var(--step-2); color: var(--ink); margin-left: 4px; }
-.power__bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.power__bar span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--pen), var(--pen-hi)); }
+.power__bar { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; box-shadow: inset 0 1px 2px rgba(58, 46, 38, 0.14); }
+.power__bar span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--gold-fill), var(--gold)); }
 .power__hint { font-size: var(--step--2); color: var(--ink-2); }
 .metrics { display: grid; grid-template-columns: repeat(4, 1fr); box-shadow: inset 0 0.5px 0 var(--rule), inset 0 -0.5px 0 var(--rule); }
 .metric { display: flex; flex-direction: column; align-items: center; padding: 14px 2px 12px; }
@@ -383,16 +448,12 @@ onUnmounted(() => session.stopClock())
 .prog__pct { font-size: var(--step-1); }
 .prog__bar { position: relative; height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
 .prog__seen, .prog__mastered { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
-.prog__seen { background: color-mix(in srgb, var(--pen) 38%, transparent); }
+.prog__seen { background: color-mix(in srgb, var(--pen-hi) 42%, transparent); }
 .prog__mastered { background: var(--green); }
 .prog__legend { display: flex; gap: var(--sp-3); font-size: var(--step--2); color: var(--ink-2); flex-wrap: wrap; }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
-.sw--seen { background: color-mix(in srgb, var(--pen) 38%, transparent); } .sw--mastered { background: var(--green); }
+.sw--seen { background: color-mix(in srgb, var(--pen-hi) 42%, transparent); } .sw--mastered { background: var(--green); }
 .bands { display: flex; flex-direction: column; gap: 8px; margin-top: var(--sp-2); }
 .band { display: grid; grid-template-columns: 7.5em 1fr auto; gap: var(--sp-2); align-items: center; font-size: var(--step--2); color: var(--ink-2); }
 .band__n { color: var(--ink-3); }
-.syncing { text-align: center; font-size: var(--step--1); color: var(--ink-3); }
-
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero__date { text-shadow: none; } }
-:root[data-theme="dark"] .hero__date { text-shadow: none; }
 </style>

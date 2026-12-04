@@ -12,6 +12,14 @@
  *    "a verb among three nouns" cannot give it away.
  *  - Everything is seeded by word id + attempt, so a re-render never reshuffles
  *    the options under the learner's finger, but the next review differs.
+ *
+ * v7 adds a fifth, from the complaint "題目是『選擇』，要選 choice 還是 choose？":
+ *
+ *  - A gloss cannot tell a word from its own family, so a question whose
+ *    prompt is only a gloss never offers a relative of the answer (`related`),
+ *    and a question whose prompt is a SENTENCE offers them on purpose
+ *    (`pickOptions`) — there the sentence decides, and that decision is the
+ *    skill being trained.
  */
 import { pictureOf } from '../data/pictures.js'
 
@@ -122,13 +130,14 @@ export function editDistance (a, b) {
  * Four meaning options (the answer plus three), each { id, zh, pic, correct }.
  * `pool` is a list of enriched words to draw from.
  */
-export function meaningOptions (word, pool, seed = 1, n = 4) {
+export function meaningOptions (word, pool, seed = 1, n = 4, { related = () => false } = {}) {
   const answer = glossOf(word)
   const ansPic = pictureOf(word.headword)
   const pos = posOf(word)
   const usedZh = new Set([answer])
   const usedPic = new Set(ansPic ? [ansPic] : [])
-  const cands = shuffle(pool.filter(w => w.id !== word.id && glossOf(w)), seed)
+  // a relative's gloss is the answer's gloss in another part of speech
+  const cands = shuffle(pool.filter(w => w.id !== word.id && glossOf(w) && !related(word.headword, w.headword)), seed)
   // same part of speech first, then anything
   cands.sort((a, b) => (posOf(b) === pos) - (posOf(a) === pos))
   const picks = []
@@ -150,21 +159,25 @@ export function meaningOptions (word, pool, seed = 1, n = 4) {
  * Look-alikes first: the word's own confusables, then pool words that share a
  * first letter and are within two edits or close in length.
  */
-export function wordOptions (word, pool, seed = 1, n = 4) {
+export function wordOptions (word, pool, seed = 1, n = 4, { related = () => false } = {}) {
   const head = word.headword
   const answerZh = glossOf(word)
   const used = new Set([head.toLowerCase()])
   const out = []
+  // the prompt is a gloss: nothing that the gloss also fits may be offered
+  const sameGloss = zh => !!zh && (zh === answerZh || zh.includes(answerZh) || answerZh.includes(zh))
   const push = (text, id = null) => {
     const k = String(text).toLowerCase()
-    if (!text || used.has(k) || out.length >= n - 1) return
+    if (!text || used.has(k) || out.length >= n - 1 || related(head, k)) return
     used.add(k); out.push({ id, text, correct: false })
   }
   for (const c of word.confusables || []) {
-    if (c?.word && /^[a-z' -]+$/i.test(c.word)) push(c.word)
+    // look-alikes only: a listed synonym or relative shares the gloss (v7)
+    if (c?.kind && c.kind !== 'confusable') continue
+    if (c?.word && /^[a-z']+$/i.test(c.word) && editDistance(c.word.toLowerCase(), head.toLowerCase()) <= 3) push(c.word)
   }
   const scored = pool
-    .filter(w => w.id !== word.id && glossOf(w) !== answerZh)
+    .filter(w => w.id !== word.id && !sameGloss(glossOf(w)))
     .map(w => {
       const h = w.headword
       let s = editDistance(h, head)
@@ -177,6 +190,80 @@ export function wordOptions (word, pool, seed = 1, n = 4) {
   for (const { w } of shuffle(near, seed)) push(w.headword, w.id)
   for (const { w } of scored.slice(12)) push(w.headword, w.id)
   return shuffle([{ id: word.id, text: head, correct: true }, ...out], seed * 11 + 5)
+}
+
+/**
+ * v7 — options for a sentence with the word missing: [{ id, text, correct, rel }].
+ *
+ * Every option is a base form (the sentence shows the real form once it is
+ * answered), and they are chosen so that each kind of half-knowledge picks a
+ * different wrong one:
+ *
+ *   rel 'family'  the answer's own relatives in another part of speech
+ *                 (choice / choose / chosen). Right meaning, wrong form — the
+ *                 sentence around the gap is what rules them out.
+ *   rel 'look'    words that look like the answer (quite / quiet / quit).
+ *   rel 'other'   words of the answer's own part of speech with another
+ *                 meaning, so the form alone cannot give the answer away.
+ *
+ * @param {object} word
+ * @param {Array}  pool    enriched words to draw from
+ * @param {object} forms   lib/forms.js instance ({ siblings, related, posOf })
+ */
+export function pickOptions (word, pool, seed = 1, n = 4, forms = null, pk = '') {
+  const head = String(word.headword).toLowerCase()
+  const answerZh = glossOf(word)
+  const pos = posOf(word)
+  const used = new Set([head])
+  const out = []
+  const push = (text, id, rel) => {
+    const k = String(text).toLowerCase()
+    if (!k || used.has(k) || out.length >= n - 1) return false
+    used.add(k); out.push({ id: id ?? null, text: k, correct: false, rel })
+    return true
+  }
+  const byHead = new Map(pool.map(w => [String(w.headword).toLowerCase(), w]))
+
+  // 1. relatives: up to two, other parts of speech first, words the learner
+  //    can look up preferred
+  //    Only when the part of speech the sentence needs (`pk`) is known and
+  //    the relative's differs: otherwise the sentence does not rule it out,
+  //    and a wrong pick could not be explained.
+  //    Never a relative that is also a FORM of the word itself (disappointed
+  //    is both the adjective and the past tense of disappoint): in a sentence
+  //    that reads "I was _____" it would be a second right answer.
+  const own = new Set([head, ...(word.family || []).map(f => String(f).toLowerCase())])
+  const sibs = forms && pk ? forms.siblings(head).filter(m => m.pos && m.pos !== pk && !own.has(m.w)) : []
+  const ranked = [...sibs].sort((a, b) => (b.id != null) - (a.id != null))
+  let fam = 0
+  for (const m of shuffle(ranked.slice(0, 4), seed + 3)) {
+    if (fam >= 2) break
+    if (push(m.w, m.id ?? byHead.get(m.w)?.id ?? null, 'family')) fam++
+  }
+
+  // 2. one look-alike
+  const others = pool.filter(w => w.id !== word.id && !used.has(String(w.headword).toLowerCase()) &&
+    !(forms && forms.related(head, w.headword)))
+  const far = zh => !!zh && zh !== answerZh && !zh.includes(answerZh) && !answerZh.includes(zh)
+  const looks = others
+    .filter(w => far(glossOf(w)))
+    .map(w => {
+      const h = String(w.headword).toLowerCase()
+      let sc = editDistance(h, head)
+      if (h[0] === head[0]) sc -= 1.5
+      sc += Math.abs(h.length - head.length) * 0.4
+      return { w, sc }
+    })
+    .sort((a, b) => a.sc - b.sc)
+  const near = looks.filter(x => x.sc <= Math.max(2.5, head.length * 0.45)).slice(0, 5)
+  if (near.length) { const pickd = shuffle(near, seed + 7)[0]; push(pickd.w.headword, pickd.w.id, 'look') }
+
+  // 3. fill with the answer's own part of speech, another meaning
+  const samePos = shuffle(others.filter(w => far(glossOf(w)) && posOf(w) === pos), seed + 11)
+  for (const w of samePos) push(w.headword, w.id, 'other')
+  for (const { w } of looks) push(w.headword, w.id, 'other')
+
+  return shuffle([{ id: word.id, text: head, correct: true, rel: 'answer' }, ...out], seed * 13 + 5)
 }
 
 const DECOYS = 'etaoinsrhlcdmup'

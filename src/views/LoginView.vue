@@ -4,17 +4,16 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuth } from '@/stores/auth'
 import { useToast } from '@/stores/toast'
 import { PROFILES } from '@/config'
-import SkyOrb from '@/components/ui/SkyOrb.vue'
+import PixelFace from '@/components/ui/PixelFace.vue'
 
 /**
- * Three named profiles instead of an email field — this instance is for
- * exactly these three people, so nobody has to remember that "Dai" is
- * spelled dai@ngsl.app; the app knows.
+ * Two named profiles instead of an email field — this instance is for exactly
+ * these two people, so nobody has to remember that "Dai" is spelled
+ * dai@ngsl.app; the app knows. Each is shown as their own pixel character
+ * (v7), the same two who walk about at the bottom of the home screen.
  *
- * There is no free-form login and no general sign-up. The only way to create
- * an account is the one-time first-use link on a profile marked `firstUse`
- * (玟廷, added in v4), and that only works while sign-up is still enabled in
- * Supabase; once it is turned off the link fails with a plain message.
+ * There is no free-form login and no sign-up: accounts are created in
+ * Supabase by the owner.
  *
  * The device also remembers who used it last, so a returning learner lands on
  * their own password box rather than the chooser — and with "記住我" left on,
@@ -96,25 +95,21 @@ async function submit () {
     </div>
 
     <div v-else class="login__inner">
-      <!-- the scene shows through here -->
+      <!-- the scenery shows through here -->
       <div class="login__sky" aria-hidden="true" />
 
       <section class="brand">
-        <p class="brand__kicker kai">每天一頁的</p>
+        <p class="brand__kicker zh">每天一點點的</p>
         <h1 class="brand__title"><span class="staff brand__staff">English</span></h1>
-        <p class="brand__sub zh">高頻 2801 字，從字的零件學起</p>
+        <p class="brand__sub zh">高頻 2801 字・文法・聽力，平日上課，週末一張考卷</p>
       </section>
 
-      <!-- ---------- profile chooser: each learner has their own sky ---------- -->
+      <!-- ---------- who is it ---------- -->
       <section v-if="!picked" class="pick">
         <p class="pick__label zh">點你的名字</p>
         <div class="pick__grid">
-          <button
-            v-for="p in PROFILES" :key="p.email"
-            class="book" :class="`book--${p.accent}`"
-            @click="choose(p)"
-          >
-            <SkyOrb :learner="p.accent" :size="68" />
+          <button v-for="p in PROFILES" :key="p.email" class="book" :class="`book--${p.accent}`" @click="choose(p)">
+            <PixelFace :who="p.avatar" :size="72" />
             <span class="book__name">{{ p.name }}</span>
           </button>
         </div>
@@ -122,23 +117,20 @@ async function submit () {
 
       <!-- ---------- password ---------- -->
       <form v-else class="form card" @submit.prevent="submit">
-        <header v-if="picked" class="who__head">
-          <SkyOrb :learner="picked.accent" :size="48" />
+        <header class="who__head">
+          <PixelFace :who="picked.avatar" :size="52" />
           <div class="who__meta">
-            <div class="who__hi kai">{{ picked.name }}</div>
+            <div class="who__hi">{{ picked.name }}</div>
             <div class="who__mail">{{ picked.email }}</div>
           </div>
           <button type="button" class="btn btn--quiet btn--sm zh" @click="back">換人</button>
         </header>
 
-        <p v-if="mode === 'signup'" class="first zh">第一次使用：自己設定一組密碼（至少 6 個字），之後就用它登入。建立後會先做一個 5 分鐘的程度測驗。</p>
-
         <div class="field">
           <label class="label" for="pw">密碼</label>
           <input
             id="pw" ref="pwField" v-model="password" class="input" type="password"
-            :autocomplete="mode === 'signup' ? 'new-password' : 'current-password'"
-            placeholder="至少 6 個字元" required minlength="6"
+            autocomplete="current-password" placeholder="至少 6 個字元" required minlength="6"
           >
         </div>
 
@@ -161,102 +153,56 @@ async function submit () {
         <p v-if="err" class="err zh">{{ err }}</p>
 
         <button class="btn btn--primary btn--block zh" type="submit" :disabled="!canSubmit">
-          {{ auth.busy ? '處理中…' : (mode === 'signup' ? '建立帳號' : '進入') }}
-        </button>
-
-        <button
-          v-if="picked?.firstUse"
-          type="button" class="btn btn--quiet btn--sm btn--block zh"
-          @click="mode = mode === 'signup' ? 'signin' : 'signup'; err = ''"
-        >
-          {{ mode === 'signup' ? '我已經有帳號，回到登入' : '第一次使用？設定密碼、建立帳號' }}
+          {{ auth.busy ? '處理中…' : '進入' }}
         </button>
       </form>
 
-      <p class="hint zh">
-        進度存在雲端，換手機、換瀏覽器都接得上。每個人的進度完全獨立，只有單字的翻譯與例句是共用的。
-      </p>
+      <p class="hint zh">進度存在雲端，換手機、換瀏覽器都接得上。兩個人的進度完全獨立。</p>
     </div>
   </main>
 </template>
 
 <style scoped>
-/* The same composition as 今天: the range above, the words in the cloud
-   under it, left-aligned. */
 .login {
   min-height: 100dvh;
   display: flex; justify-content: center;
-  padding: calc(env(safe-area-inset-top) + var(--sp-4)) var(--sp-5) calc(env(safe-area-inset-bottom) + var(--sp-6));
+  padding: calc(env(safe-area-inset-top) + var(--sp-4)) var(--sp-5) calc(env(safe-area-inset-bottom) + 190px);
 }
-.login__inner {
-  width: 100%;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-}
-/* the range stands at 40% of the viewport; the brand starts just under it */
-.login__sky { height: calc(40vh - 16px - env(safe-area-inset-top) + 26px); height: calc(40lvh - 16px - env(safe-area-inset-top) + 26px); min-height: 150px; margin-bottom: calc(var(--sp-5) * -1); }
+.login__inner { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--sp-5); }
+/* room for the temple and the pagoda above the words */
+.login__sky { height: 232px; margin-bottom: calc(var(--sp-4) * -1); }
 
-.brand { display: flex; flex-direction: column; align-items: flex-start; }
-.brand__kicker { font-size: var(--step-1); font-weight: 700; color: var(--ink-2); letter-spacing: 0.12em; }
-.brand__title { font-size: clamp(3.6rem, 19vw, 4.6rem); font-weight: 700; line-height: 1; margin: 2px 0 0 -0.12em; }
-.brand__staff { padding: 0 0.12em; --line: rgba(28, 40, 58, 0.2); }
-.brand__sub { font-size: var(--step-0); color: var(--ink-2); margin-top: var(--sp-3); }
+.brand { display: flex; flex-direction: column; gap: 4px; }
+.brand__kicker { font-size: var(--step-0); font-weight: 600; color: var(--ink-2); }
+.brand__title { line-height: 1; }
+.brand__staff { font-size: clamp(2.7rem, 13vw, 3.4rem); font-weight: 700; }
+.brand__sub { font-size: var(--step--1); color: var(--ink-2); margin-top: 6px; line-height: 1.6; }
 
 .pick { display: flex; flex-direction: column; gap: var(--sp-3); }
 .pick__label { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); }
-.pick__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); width: 100%; }
+.pick__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.book { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: var(--sp-5) var(--sp-3) var(--sp-4); border-radius: var(--radius-xl); transition: transform 0.45s var(--spring); }
+.book:active { transform: scale(0.96); }
+.book__name { font-family: var(--font-word); font-size: var(--step-2); font-weight: 700; }
+.book--blue { --tint: rgba(91, 123, 168, 0.1); }
+.book--pink { --tint: rgba(213, 138, 144, 0.12); }
+.book { background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(162deg, rgba(255, 253, 249, 0.94), rgba(255, 251, 244, 0.82)); }
 
-/* a glass tile per learner, with their sky on it */
-.book {
-  position: relative;
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  padding: 18px 8px 14px;
-  transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-.book:active { transform: scale(0.95); }
-.book__name { font-family: var(--font-kai); font-size: var(--step-1); font-weight: 700; letter-spacing: 0.02em; }
-
-.form { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); border-radius: var(--radius-xl); }
-.who__head { display: flex; align-items: center; gap: var(--sp-3); padding-bottom: var(--sp-3); box-shadow: inset 0 -0.5px 0 var(--rule); }
-.first { font-size: var(--step--1); line-height: 1.6; color: var(--ink-2); background: var(--pen-wash); padding: 10px 12px; border-radius: var(--radius); }
+.form { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); }
+.who__head { display: flex; align-items: center; gap: var(--sp-3); }
 .who__meta { flex: 1; min-width: 0; }
-.who__hi { font-size: var(--step-2); font-weight: 700; line-height: 1.2; letter-spacing: 0.02em; }
-.who__mail {
-  font-family: var(--font-mono); font-size: var(--step--2); color: var(--ink-3);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-/* ---- remember ---- */
-.remember {
-  display: flex; align-items: flex-start; gap: var(--sp-3);
-  padding: var(--sp-3);
-  background: var(--surface-2);
-  border-radius: var(--radius);
-}
+.who__hi { font-family: var(--font-word); font-size: var(--step-2); font-weight: 700; line-height: 1.2; }
+.who__mail { font-size: var(--step--2); color: var(--ink-3); }
+.remember { display: flex; align-items: flex-start; gap: var(--sp-3); }
 .remember--off { opacity: 0.6; }
-.remember__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.remember__t { font-size: var(--step--1); font-weight: 600; }
-.remember__d { font-size: var(--step--2); color: var(--ink-3); line-height: 1.5; }
-
-/* ---- silent re-login ---- */
-.resume { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding-top: 46vh; }
-.resume__dot {
-  width: 34px; height: 34px; border-radius: 50%;
-  border: 3px solid var(--rule); border-top-color: var(--pen);
-  animation: spin 0.8s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.resume__t { font-size: var(--step--1); color: var(--ink-2); }
-
-.err {
-  font-size: var(--step--1);
-  color: var(--rose);
-  background: var(--rose-wash);
-  border-radius: var(--radius);
-  padding: var(--sp-3);
-  line-height: 1.6;
-}
+.remember__txt { display: flex; flex-direction: column; gap: 2px; }
+.remember__t { font-weight: 600; font-size: var(--step--1); }
+.remember__d { font-size: var(--step--2); color: var(--ink-2); line-height: 1.55; }
+.err { color: var(--redpen); font-size: var(--step--1); background: var(--redpen-wash); padding: 10px 14px; border-radius: var(--r-inset); }
 .hint { font-size: var(--step--2); color: var(--ink-3); line-height: 1.6; }
+
+.resume { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.resume__dot { width: 14px; height: 14px; border-radius: 50%; background: var(--gold); animation: pulse 1s ease-in-out infinite; }
+.resume__t { color: var(--ink-2); font-size: var(--step--1); }
+@keyframes pulse { 50% { transform: scale(1.6); opacity: 0.4; } }
 </style>

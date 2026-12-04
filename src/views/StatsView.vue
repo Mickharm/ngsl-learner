@@ -6,7 +6,9 @@ import { useGrammar } from '@/stores/grammar'
 import { useWords } from '@/stores/words'
 import { TOTAL_WORDS, BANDS } from '@/config'
 import { STATE } from '@/lib/srs'
-import { isMasteredV2 as isMastered } from '@/lib/wordsrs'
+import { isMasteredV2 as isMastered, ladderOf, PRODUCE_FROM } from '@/lib/wordsrs'
+import { gradeOf } from '@/lib/exam'
+import Seal from '@/components/ui/Seal.vue'
 
 /**
  * Charts follow three rules that matter more than looks:
@@ -31,9 +33,32 @@ const WEEKS = 8
  * spelling it are different memories and the weak one is where time belongs.
  */
 const TASKS = [
-  ['meaning', '看字選意思'], ['listen', '聽音選意思'], ['recall', '看意思選字'], ['spell', '拼出來'], ['cloze', '填進句子']
+  ['meaning', '看句選義'], ['listen', '聽音選義'], ['recall', '句中選字'], ['spell', '拼出來'], ['cloze', '打出來']
 ]
 const ret = computed(() => progress.retention30)
+
+/**
+ * v7 — growth, measured the only honest way: the weekend papers. Each is a
+ * cumulative, recall-heavy test taken cold, so the line they draw is what is
+ * actually being kept — not how many buttons were pressed.
+ */
+const exams = computed(() => (settings.state.exams || []).slice(-12))
+const examAvg = computed(() => (exams.value.length ? Math.round(exams.value.reduce((a, e) => a + e.pct, 0) / exams.value.length) : null))
+const examTrend = computed(() => {
+  const e = exams.value
+  if (e.length < 2) return null
+  return e[e.length - 1].pct - e[e.length - 2].pct
+})
+const weekLabel = w => { const [, m, d] = w.split('-'); return `${Number(m)}/${Number(d)}` }
+/** Words by what the learner can DO with them: recognise, or produce. */
+const canDo = computed(() => {
+  let know = 0; let make = 0
+  for (const c of progress.cards.values()) {
+    if (c.state === STATE.NEW) continue
+    if (ladderOf(c) >= PRODUCE_FROM) make++; else know++
+  }
+  return { know, make }
+})
 const retTasks = computed(() => TASKS
   .map(([key, label]) => ({ key, label, ...(ret.value.byMode[key] || { n: 0, right: 0, retention: null }) }))
   .filter(t => t.n > 0))
@@ -181,6 +206,34 @@ function showTip (payload, evt) {
     </section>
 
     <!-- measured retention -->
+    <!-- v7: the weekend papers -->
+    <section class="card card--pad chart exam">
+      <div class="chart__head">
+        <h2 class="chart__title zh">週末測驗</h2>
+        <span v-if="examAvg !== null" class="zh dim">平均 <b class="num">{{ examAvg }}</b> 分<template v-if="examTrend !== null">・最近一次{{ examTrend >= 0 ? '進步' : '退步' }} <b class="num">{{ Math.abs(examTrend) }}</b></template></span>
+      </div>
+      <template v-if="exams.length">
+        <div class="exbars" role="img" :aria-label="`最近 ${exams.length} 次週末測驗的成績`">
+          <div v-for="e in exams" :key="e.week" class="exb">
+            <span class="exb__n num">{{ e.pct }}</span>
+            <span class="exb__col"><i :style="{ height: Math.max(4, e.pct) + '%' }" :class="{ 'exb--month': e.monthly }" /></span>
+            <span class="exb__w num">{{ weekLabel(e.week) }}</span>
+          </div>
+        </div>
+        <div class="seals" aria-label="御朱印帳">
+          <span v-for="e in exams" :key="e.week" class="seals__i" :title="`${weekLabel(e.week)} 那一週：${e.pct} 分`">
+            <Seal :text="gradeOf(e.pct).seal" :tone="e.pct >= 60 ? 'red' : 'ink'" :size="40" />
+          </span>
+        </div>
+        <p class="note zh">每個週末一張考卷，蓋一個印：優（90 以上）、良、可、再。金色邊的長條是月考。這條線才是「真的記住多少」。</p>
+      </template>
+      <p v-else class="note zh">還沒有考過。星期六、日首頁會出現這個週末的考卷，寫完這裡就會開始畫線、蓋印。</p>
+      <div class="cando">
+        <div><b class="fig">{{ canDo.make }}</b><span class="zh">拼得出、用得出</span></div>
+        <div><b class="fig">{{ canDo.know }}</b><span class="zh">只認得</span></div>
+      </div>
+    </section>
+
     <section class="card card--pad ret">
       <div class="chart__head">
         <h2 class="chart__title zh">實測保留率</h2>
@@ -492,4 +545,19 @@ function showTip (payload, evt) {
 }
 .tip__t { font-size: var(--step--2); opacity: 0.65; }
 .tip__l { font-size: var(--step--1); font-weight: 500; }
+
+/* v7 週末測驗 */
+.exam .chart__head span { font-size: var(--step--2); }
+.exbars { display: flex; align-items: flex-end; gap: 6px; height: 132px; margin-top: var(--sp-2); }
+.exb { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.exb__n { font-size: 11px; color: var(--ink-2); }
+.exb__col { flex: 1; width: 100%; max-width: 30px; display: flex; align-items: flex-end; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.exb__col i { display: block; width: 100%; border-radius: 8px; background: linear-gradient(180deg, #a3ba7a, var(--green)); }
+.exb__col i.exb--month { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.exb__w { font-size: 10px; color: var(--ink-3); }
+.seals { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--sp-3); }
+.cando { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-3); box-shadow: inset 0 0.5px 0 var(--rule); }
+.cando div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cando b { font-size: var(--step-3); line-height: 1.1; }
+.cando span { font-size: var(--step--2); color: var(--ink-2); }
 </style>

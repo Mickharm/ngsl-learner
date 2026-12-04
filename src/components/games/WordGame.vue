@@ -2,153 +2,229 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import AudioButton from '@/components/AudioButton.vue'
 import PictureTile from '@/components/PictureTile.vue'
-import WordChunks from '@/components/WordChunks.vue'
 import WordAnatomy from '@/components/WordAnatomy.vue'
 import AnswerSheet from '@/components/ui/AnswerSheet.vue'
+import WordWhy from '@/components/WordWhy.vue'
 import { sfx, buzz } from '@/lib/sfx'
-import { meaningOptions, wordOptions, letterTiles, glossOf, sameWord } from '@/lib/game'
-import { clozeSentence, LADDER } from '@/lib/wordsrs'
-import { speak } from '@/lib/tts'
+import { taskFor, judge } from '@/lib/tasks'
+import { feedbackFor, spellDiff } from '@/lib/explain'
+import { slotReason } from '@/lib/slot'
+import { POS_ZH } from '@/lib/forms'
+import { speak, prefetch } from '@/lib/tts'
+import { teacherNote } from '@/lib/tutor'
+import { LADDER, PRODUCE_FROM } from '@/lib/wordsrs'
 import { useSettings } from '@/stores/settings'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
 
 /**
- * One retrieval task for one word, in one of the five ladder modes.
+ * One retrieval task for one word (v7). What is asked on each rung is
+ * decided in lib/tasks.js; this draws it, takes the answer, and explains.
  *
- *   meaning  word + sound → pick the meaning (each option is a picture + 中文)
- *   listen   sound only   → pick the meaning
- *   recall   picture + 中文 → pick the English word among look-alikes
- *   spell    picture + 中文 + sound → build it from letter tiles
- *   cloze    a real sentence with the word missing → type it
+ * Three things here answer "四選一容易用猜的、答對了也不確定算不算會":
  *
- * One attempt, measured: the component reports { correct, elapsedMs, hinted }
- * and the parent turns that into a grade. After answering, the word is shown
- * whole — picture, chunks, sound, meaning — whether the answer was right or
- * wrong, because the moment after a retrieval attempt is when feedback sticks.
+ *   不知道     on every task. A miss for the schedule, but no rung is lost.
+ *   用猜的     a switch on every choice. A guess that lands is marked as a
+ *              guess — it does not climb — and one that misses costs nothing
+ *              more. A confident wrong answer is the one that costs a rung,
+ *              and it is told so: that is the error most worth correcting.
+ *   再試一次   a produced answer (tiles, typing) that is wrong gets a hint
+ *              and one more try before the answer is shown. The grade is
+ *              already decided by the first try; the second is for the
+ *              learner, who remembers a correction they made themselves.
+ *
+ * After the answer the sheet says why (lib/explain.js) and, for a miss, a
+ * teacher's three lines arrive a moment later (lib/tutor.js).
+ *
+ * `exam`: the weekend test. One attempt, no hint, no sheet — the answer is
+ * reported and the next item follows at once; explanations come after the
+ * whole paper.
  */
 const props = defineProps({
   word: { type: Object, required: true },
   mode: { type: String, required: true },
   pool: { type: Array, default: () => [] },
   seed: { type: Number, default: 1 },
+  /** how often the word has been reviewed: rotates its sentences and task variants */
+  turn: { type: Number, default: 0 },
+  variant: { type: String, default: '' },
   /** Allow the right-answer countdown (the setting still decides). */
-  autoNext: { type: Boolean, default: true }
+  autoNext: { type: Boolean, default: true },
+  exam: { type: Boolean, default: false },
+  /** practice items are not graded: no guess switch needed */
+  graded: { type: Boolean, default: true }
 })
 const emit = defineEmits(['answer', 'next'])
 
 const settings = useSettings()
 const wordsStore = useWords()
 const progressStore = useProgress()
-const shownAt = ref(Date.now())
-const settled = ref(false)
-const result = ref(null)          // { correct, hinted }
-const picked = ref(null)
 
-/* --- choice modes --- */
-const mOptions = computed(() => meaningOptions(props.word, props.pool, props.seed))
-const wOptions = computed(() => wordOptions(props.word, props.pool, props.seed))
+const task = computed(() => taskFor({
+  word: props.word, mode: props.mode, pool: props.pool, forms: wordsStore.forms, frames: wordsStore.frames,
+  seed: props.seed, turn: props.turn, variant: props.variant
+}))
+const s = computed(() => task.value.sentence)
+const isChoice = computed(() => !!task.value.options)
+const isZhChoice = computed(() => ['sense', 'word', 'listen'].includes(task.value.kind))
+const rung = computed(() => LADDER.find(l => l.key === task.value.mode) || LADDER[0])
+const produces = computed(() => rung.value.level >= PRODUCE_FROM)
+
+const shownAt = ref(Date.now())
+const phase = ref('ask')          // ask | retry | done
+const verdict = ref(null)         // first-attempt verdict (what is graded)
+const fixed = ref(false)          // the retry was right
+const picked = ref(null)
+const guessing = ref(false)
+const hinted = ref(false)
+const cueLen = ref(0)             // letters of the answer printed in the gap
+const nudge = ref('')             // "that is right too — not the word this asks for"
+const fb = ref(null)
+const note = ref(null)
+const noteLoading = ref(false)
 
 /* --- spell --- */
 const tiles = ref([])
-const slots = ref([])             // tile objects or null
-const hinted = ref(false)
-const target = computed(() => String(props.word.headword).toLowerCase())
-
-/* --- cloze --- */
-const cz = computed(() => clozeSentence(props.word))
+const slots = ref([])
+/* --- typed --- */
 const typed = ref('')
 const input = ref(null)
+const retryHint = ref('')
 
-const label = computed(() => LADDER.find(l => l.key === props.mode)?.label || '')
-const gloss = computed(() => glossOf(props.word))
-const pos = computed(() => props.word.meanings?.[0]?.pos || '')
-
-let timer = null
+const settled = computed(() => phase.value === 'done')
+const opts = { get rate () { return settings.state.ttsRate }, get voiceURI () { return settings.state.ttsVoiceURI }, get leadIn () { return settings.state.ttsLeadIn } }
+const say = (text, o = {}) => text && speak(text, { rate: o.slow ? 0.7 : opts.rate, voiceURI: opts.voiceURI, leadIn: opts.leadIn })
 
 function reset () {
-  clearTimeout(timer)
   shownAt.value = Date.now()
-  settled.value = false
-  result.value = null
-  if (typeof confused !== 'undefined') confused.value = null
-  picked.value = null
-  hinted.value = false
-  typed.value = ''
-  if (props.mode === 'spell') {
-    tiles.value = letterTiles(props.word.headword, props.seed)
-    slots.value = target.value.split('').map(() => null)
+  phase.value = 'ask'
+  verdict.value = null; fixed.value = false; picked.value = null
+  guessing.value = false; hinted.value = false
+  fb.value = null; note.value = null; noteLoading.value = false
+  typed.value = ''; retryHint.value = ''; nudge.value = ''
+  const t = task.value
+  cueLen.value = t.cue ? 1 : 0
+  if (t.kind === 'spell') {
+    tiles.value = [...t.tiles]
+    slots.value = t.target.split('').map(() => null)
   }
-  if (props.mode === 'listen' || props.mode === 'meaning') {
-    nextTick(() => say(props.word.headword))
-  }
-  if (props.mode === 'cloze') nextTick(() => input.value?.focus())
+  // have the audio ready before it is asked for: the word always (it is said
+  // at the reveal), the sentence where this task can play it
+  prefetch([t.headword, ['sense', 'listen', 'dictation'].includes(t.kind) ? s.value?.en : ''].filter(Boolean))
+  if (t.kind === 'listen') nextTick(() => say(t.headword))
+  else if (t.kind === 'dictation') nextTick(() => say(s.value.en))
+  else if ((t.kind === 'sense' || t.kind === 'word') && settings.state.autoPlayAudio) nextTick(() => say(t.headword))
+  if (['type', 'form', 'colloc', 'dictation'].includes(t.kind)) nextTick(() => input.value?.focus())
 }
 
-function say (text) {
-  if (!settings.state.autoPlayAudio && props.mode !== 'listen') return
-  speak(text, {
-    rate: settings.state.ttsRate,
-    voiceURI: settings.state.ttsVoiceURI,
-    leadIn: settings.state.ttsLeadIn
-  })
-}
+/* ---------------- the answer ---------------- */
 
-const given = ref('')
-const revealChars = computed(() => {
-  const m = props.word.meanings?.map(x => x.zh).join('').length || 0
-  return m + (result.value?.correct ? 0 : (props.word.examples?.[0]?.en?.length || 0))
-})
-
-/**
- * The other word, when a wrong answer was a real word: the distractor that
- * was picked, or what was typed. That pick is recorded as a confusion
- * (lib/confusion.js) — the notebook drills the pair head to head — and the
- * reveal sets the two words side by side instead of only striking one out.
- */
-const confused = ref(null)
-function otherWord (extra) {
-  let id = extra.givenId ?? null
-  if (!id && extra.given) id = wordsStore.lookup(String(extra.given))
+function otherWord (v) {
+  let id = v.givenId ?? null
+  if (!id && v.given && !isZhChoice.value) {
+    const hit = wordsStore.lookup(v.given)
+    // only a headword typed as itself: "arrived" is not the word arrive mistaken for another
+    if (hit && wordsStore.get(hit)?.headword.toLowerCase() === String(v.given).toLowerCase()) id = hit
+  }
   if (!id || id === props.word.id) return null
   const w = wordsStore.get(id)
   return w?.meanings?.length ? w : null
 }
-const short = w => (w?.meanings?.[0]?.zh || '').replace(/[（(][^）)]*[）)]/g, '').split(/[;；]/)[0].trim()
 
-function settle (correct, extra = {}) {
-  if (settled.value) return
-  settled.value = true
-  given.value = extra.given || ''
-  result.value = { correct, hinted: !!extra.hinted }
-  confused.value = correct ? null : otherWord(extra)
-  if (confused.value) progressStore.noteConfusion(props.word.id, confused.value.id)
-  sfx(correct ? 'good' : 'bad')
-  if (!correct) buzz(40)
+function finish (v) {
+  // `verdict` is the first attempt — the one that is graded
+  const first = verdict.value || v
+  verdict.value = first
+  phase.value = 'done'
+  const guessed = isChoice.value && guessing.value && !first.unknown
+  const other = otherWord(first)
+  const cause = feedbackFor({ task: task.value, verdict: first, word: props.word, forms: wordsStore.forms }).cause
+  if (other && !first.correct && !first.unknown) progressStore.noteConfusion(props.word.id, other.id)
+
   emit('answer', {
-    correct,
-    hinted: !!extra.hinted,
+    correct: first.correct,
+    hinted: first.hinted || hinted.value,
+    guessed,
+    unknown: first.unknown,
+    // a confident wrong answer costs a rung; a guess or 不知道 does not
+    keepRung: !first.correct && (first.unknown || guessed),
+    hold: first.correct && guessed,
     elapsedMs: Date.now() - shownAt.value,
-    mode: props.mode,
-    given: extra.given ?? null,
-    confusedWith: confused.value?.id ?? null
+    mode: task.value.mode,
+    kind: task.value.kind,
+    cause,
+    given: first.given || null,
+    confusedWith: other?.id ?? null
   })
-  // Hear the word once more on the reveal — sound + spelling + meaning together.
-  if (props.mode !== 'meaning' && props.mode !== 'listen') say(props.word.headword)
+
+  if (props.exam) { sfx('tap'); emit('next'); return }
+
+  sfx(first.correct ? 'good' : first.unknown ? 'soft' : 'bad')
+  if (!first.correct && !first.unknown) buzz(40)
+  // the card as it stands AFTER the parent graded it (the emit above is synchronous)
+  fb.value = feedbackFor({
+    task: task.value, verdict: first, word: props.word, other, forms: wordsStore.forms,
+    card: progressStore.cardOf(props.word.id), chunksOf: wordsStore.chunksOf, zhOf: wordsStore.zhOf
+  })
+  // sound, spelling and meaning together at the reveal (the sentence has its own button)
+  say(task.value.headword)
+
+  if (!first.correct) {
+    noteLoading.value = settings.hasGeminiKey
+    teacherNote({
+      wordId: props.word.id, kind: task.value.kind, headword: task.value.headword,
+      pos: task.value.pos, zh: task.value.fullGloss,
+      sentence: s.value ? `${s.value.before}_____${s.value.after}` : '', sentenceZh: s.value?.zh || '',
+      given: first.given || '', givenZh: other ? wordsStore.zhOf(other.headword) : '',
+      task: task.value.label, cause: fb.value.label
+    }).then(lines => { note.value = lines }).finally(() => { noteLoading.value = false })
+  }
 }
 
-function pickMeaning (o, i) {
-  if (settled.value) return
+function pick (i) {
+  if (phase.value !== 'ask') return
   picked.value = i
-  settle(o.correct, { given: o.zh, givenId: o.id })
+  finish(judge(task.value, { optionIndex: i }))
 }
-function pickWord (o, i) {
+function dontKnow () {
   if (settled.value) return
-  picked.value = i
-  settle(o.correct, { given: o.text, givenId: o.id })
+  // after a first wrong try the grade is already a miss: this just ends it
+  finish(verdict.value || judge(task.value, { unknown: true }))
+}
+
+/** A produced answer: wrong on the first try → a hint and one more try. */
+function produced (text) {
+  const v = judge(task.value, { text, hinted: hinted.value, cue: shownCue.value })
+  if (phase.value === 'retry') { fixed.value = v.correct; return finish(verdict.value) }
+  if (v.correct || props.exam) return finish(v)
+  // "classic example" where "typical example" was wanted: said once, not graded
+  if (v.also && !nudge.value) {
+    const c = task.value.colloc
+    nudge.value = `「${c.before}${v.given}${c.after}」也是對的說法。這一題要的是 ${shownCue.value} 開頭的那個字。`
+    sfx('tap')
+    return
+  }
+  verdict.value = v
+  phase.value = 'retry'
+  sfx('soft'); buzz(25)
+  retryHint.value = hintFor(v)
+}
+
+function hintFor (v) {
+  const t = task.value
+  if (s.value && t.posKey && (t.kind === 'type' || t.kind === 'form')) {
+    const r = slotReason(s.value.before, s.value.after, t.posKey)
+    // typed a relative, or the cue is plain: the part of speech is the hint
+    if (wordsStore.forms.related(t.headword, v.given) && v.given !== t.target) return r.why || `這一格要${POS_ZH[t.posKey] || ''}。`
+  }
+  const d = spellDiff(t.target, v.given)
+  const right = d.filter(x => x.ok).length
+  if (v.given && right >= Math.ceil(t.target.length * 0.5)) return `很接近了：${d.map(x => (x.ok ? x.ch : '＿')).join(' ')}`
+  return `${t.target.length} 個字母，開頭是 ${t.target[0]}`
 }
 
 /* spell */
+const target = computed(() => task.value.target)
 function place (tile) {
   if (settled.value) return
   sfx('tap')
@@ -166,7 +242,6 @@ function unplace (i) {
 function hint () {
   if (settled.value) return
   hinted.value = true
-  // Put the right letter in the first empty-or-wrong slot.
   for (let i = 0; i < target.value.length; i++) {
     const want = target.value[i]
     const have = slots.value[i]
@@ -181,142 +256,260 @@ function hint () {
   if (!slots.value.includes(null)) checkSpell()
 }
 function checkSpell () {
-  const spelled = slots.value.map(s => s?.ch || '').join('')
-  settle(spelled === target.value, { hinted: hinted.value, given: spelled })
+  const spelled = slots.value.map(x => x?.ch || '').join('')
+  const wasAsk = phase.value === 'ask'
+  produced(spelled)
+  if (wasAsk && phase.value === 'retry') {
+    // keep the letters that are in the right place; the rest go back
+    const back = []
+    slots.value = slots.value.map((x, i) => {
+      if (x && x.ch === target.value[i]) return { ...x, locked: true }
+      if (x) back.push(x)
+      return null
+    })
+    tiles.value = [...tiles.value, ...back]
+  }
 }
 
-/* cloze */
-const firstLetter = computed(() => cz.value?.answer?.[0] || '')
-function submitCloze () {
+/* typed */
+function submitTyped () {
   if (settled.value || !typed.value.trim()) return
   const t = typed.value.trim()
-  if (sameWord(t, cz.value.answer)) return settle(true, { given: t })
-  // Right word, wrong form (arrive for arrived): knew it, not the grammar — HARD.
-  if (sameWord(t, props.word.headword)) return settle(true, { hinted: true, given: t })
-  settle(false, { given: t })
+  const wasAsk = phase.value === 'ask'
+  const said = nudge.value
+  produced(t)
+  if ((wasAsk && phase.value === 'retry') || nudge.value !== said) { typed.value = ''; nextTick(() => input.value?.focus()) }
 }
-function giveUp () { settle(false, { given: '' }) }
+/** The letters of the answer printed in the gap, in the case the sentence writes them. */
+const shownCue = computed(() => {
+  const t = task.value
+  const answer = t.kind === 'colloc' ? t.colloc.answer : (s.value?.answer || t.target)
+  return String(answer).slice(0, cueLen.value)
+})
+const canCue = computed(() => cueLen.value < target.value.length - 1)
+/** One more letter, at the price of a 提示 (the word is then graded as helped). */
+function moreLetter () {
+  if (!canCue.value) return
+  hinted.value = true
+  cueLen.value++
+  nextTick(() => input.value?.focus())
+}
 
-function cont () { clearTimeout(timer); emit('next') }
+function cont () { emit('next') }
 
-watch(() => [props.word.id, props.mode, props.seed].join(':'), reset)
+/* ---------------- what the sheet says ---------------- */
+const title = computed(() => {
+  const v = verdict.value
+  if (!v) return ''
+  if (v.correct) {
+    if (v.formSlip) return '字對了，形還差一點'
+    if (isChoice.value && guessing.value) return '猜對了——先不升階'
+    if (v.hinted || hinted.value) return '對了，有用到提示'
+    return produces.value ? '答對了' : '認得'
+  }
+  if (v.unknown) return '現在把它學起來'
+  if (fixed.value) return '第二次自己改對了'
+  if (isChoice.value && !guessing.value) return '有把握卻答錯——這種最值得記'
+  return '再看一次'
+})
+const worth = computed(() => {
+  const v = verdict.value
+  if (!v?.correct || !props.graded) return ''
+  if (isChoice.value && guessing.value) return '用猜的不算數：這個字下次還是同一種考法。'
+  if (!produces.value) return '這是「認得」。拼得出、打得出才算會——它會一路考到那裡。'
+  return ''
+})
+const revealChars = computed(() => {
+  const f = fb.value
+  let n = (task.value.fullGloss || '').length + (s.value?.en?.length || 0) * 0.5
+  if (f?.cause) n += 60 + (f.why || '').length + (f.contrast ? 60 : 0)
+  return Math.round(n)
+})
+const bonus = computed(() => (verdict.value?.correct ? fb.value?.colloc?.[0] : null))
+
+/** the sentence with the word marked (sense) */
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+
+watch(() => [props.word.id, props.mode, props.seed, props.turn, props.variant].join(':'), reset)
 onMounted(reset)
-onUnmounted(() => clearTimeout(timer))
+onUnmounted(() => {})
 </script>
 
 <template>
-  <section class="wg" :class="[`wg--${mode}`, settled && (result.correct ? 'wg--right' : 'wg--wrong')]">
+  <section class="wg" :class="[`wg--${task.kind}`, settled && !exam && (verdict.correct ? 'wg--right' : 'wg--wrong')]">
     <div class="wg__tag">
-      <span class="chip chip--violet zh">{{ label }}</span>
+      <span class="chip chip--violet zh">{{ task.label }}</span>
+      <span v-if="!exam" class="wg__worth zh">{{ produces ? '答對＝會' + (rung.level === 4 ? '用' : '拼') : '答對＝認得' }}</span>
     </div>
 
     <!-- ===== prompt ===== -->
     <div class="wg__prompt card">
-      <template v-if="mode === 'meaning'">
-        <WordChunks :word="word.headword" />
-        <AudioButton :text="word.headword" size="lg" />
+      <template v-if="task.kind === 'sense'">
+        <p class="wg__sentence">
+          <span>{{ s.before }}</span><mark class="wg__mark">{{ s.answer }}</mark><span>{{ s.after }}</span>
+        </p>
+        <div class="wg__sounds">
+          <AudioButton :text="task.headword" size="md" />
+          <button class="wg__mini zh" @click="say(s.en)">聽整句</button>
+        </div>
+        <p class="wg__ask zh">標出來的字，在這一句是什麼意思？</p>
       </template>
 
-      <template v-else-if="mode === 'listen'">
-        <button class="wg__bigplay" aria-label="再聽一次" @click="speak(word.headword, { rate: settings.state.ttsRate, voiceURI: settings.state.ttsVoiceURI, leadIn: settings.state.ttsLeadIn })">
+      <template v-else-if="task.kind === 'word'">
+        <p class="wg__word">{{ task.headword }}</p>
+        <AudioButton :text="task.headword" size="lg" />
+      </template>
+
+      <template v-else-if="task.kind === 'listen'">
+        <button class="wg__bigplay" aria-label="再聽一次" @click="say(task.headword)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
         </button>
-        <p class="wg__hintline zh">聽聽看，這是什麼意思？</p>
-        <WordChunks v-if="settled" :word="word.headword" size="md" />
+        <div class="wg__sounds">
+          <button class="wg__mini zh" @click="say(task.headword, { slow: true })">放慢</button>
+          <button v-if="s" class="wg__mini zh" @click="say(s.en)">聽它在句子裡</button>
+        </div>
+        <p class="wg__ask zh">聽到的字是什麼意思？</p>
+        <p v-if="settled && !exam" class="wg__word wg__word--sm">{{ task.headword }}</p>
       </template>
 
-      <template v-else-if="mode === 'recall' || mode === 'spell'">
-        <PictureTile :word-id="word.id" :headword="word.headword" :size="104" />
-        <p class="wg__gloss zh"><span class="wg__pos">{{ pos }}</span>{{ gloss }}</p>
-        <AudioButton v-if="mode === 'spell'" :text="word.headword" size="md" />
-      </template>
-
-      <template v-else-if="mode === 'cloze' && cz">
+      <template v-else-if="task.kind === 'dictation'">
+        <button class="wg__bigplay" aria-label="再聽一次" @click="say(s.en)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+        </button>
+        <div class="wg__sounds"><button class="wg__mini zh" @click="say(s.en, { slow: true })">放慢再聽</button></div>
         <p class="wg__sentence">
-          <span>{{ cz.before }}</span>
-          <span class="wg__gap" :class="{ 'wg__gap--filled': settled }">{{ settled ? cz.answer : firstLetter + ' _ _ _' }}</span>
-          <span>{{ cz.after }}</span>
+          <span>{{ s.before }}</span>
+          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : shownCue + '＿＿＿' }}</span>
+          <span>{{ s.after }}</span>
         </p>
-        <p class="wg__zh zh">{{ cz.zh }}</p>
-        <p class="wg__hintline zh"><span class="wg__pos">{{ pos }}</span>{{ gloss }}</p>
+        <p class="wg__ask zh">把聽到的那個字打出來</p>
+      </template>
+
+      <template v-else-if="task.kind === 'gloss'">
+        <PictureTile :word-id="word.id" :headword="word.headword" :size="84" />
+        <p class="wg__gloss zh"><span class="wg__pos">{{ task.pos }}</span>{{ task.fullGloss }}</p>
+      </template>
+
+      <template v-else-if="task.kind === 'colloc'">
+        <p class="wg__ask zh">常見搭配</p>
+        <p class="wg__sentence">
+          <span>{{ task.colloc.before }}</span>
+          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? task.colloc.answer : shownCue + '＿＿＿' }}</span>
+          <span>{{ task.colloc.after }}</span>
+        </p>
+        <p class="wg__zh zh">{{ task.colloc.zh }}</p>
+      </template>
+
+      <template v-else>
+        <!-- pick / spell / type / form: the sentence with the word missing -->
+        <p v-if="task.kind === 'form'" class="wg__from zh">
+          把 <b class="en">{{ task.from.w }}</b><span class="wg__pos">（{{ POS_ZH[task.from.pos] }}）</span>換成這一句需要的詞性
+        </p>
+        <p v-if="s" class="wg__sentence">
+          <span>{{ s.before }}</span>
+          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : shownCue + '＿＿＿' }}</span>
+          <span>{{ s.after }}</span>
+        </p>
+        <p v-if="s" class="wg__zh zh">{{ s.zh }}</p>
+        <p v-if="task.kind !== 'pick' && task.kind !== 'form'" class="wg__hintline zh">
+          <span class="wg__pos">{{ task.pos }}</span>{{ task.fullGloss }}
+          <span v-if="task.kind === 'spell' && s && s.answer.toLowerCase() !== task.target" class="dim">（拼原形）</span>
+        </p>
       </template>
     </div>
 
     <!-- ===== answer area ===== -->
-    <div v-if="mode === 'meaning' || mode === 'listen'" class="wg__grid">
+    <div v-if="isZhChoice" class="wg__grid">
       <button
-        v-for="(o, i) in mOptions" :key="o.id"
+        v-for="(o, i) in task.options" :key="o.id"
         class="opt"
-        :class="{ 'opt--right': settled && o.correct, 'opt--wrong': settled && picked === i && !o.correct, 'opt--mute': settled && picked !== i && !o.correct }"
+        :class="!exam && { 'opt--right': settled && o.correct, 'opt--wrong': settled && picked === i && !o.correct, 'opt--mute': settled && picked !== i && !o.correct }"
         :disabled="settled"
-        @click="pickMeaning(o, i)"
+        @click="pick(i)"
       >
         <span v-if="o.pic" class="opt__pic" aria-hidden="true">{{ o.pic }}</span>
         <span class="opt__zh zh">{{ o.zh }}</span>
       </button>
     </div>
 
-    <div v-else-if="mode === 'recall'" class="wg__list">
+    <div v-else-if="isChoice" class="wg__list">
       <button
-        v-for="(o, i) in wOptions" :key="o.text"
+        v-for="(o, i) in task.options" :key="o.text"
         class="optw"
-        :class="{ 'opt--right': settled && o.correct, 'opt--wrong': settled && picked === i && !o.correct, 'opt--mute': settled && picked !== i && !o.correct }"
+        :class="!exam && { 'opt--right': settled && o.correct, 'opt--wrong': settled && picked === i && !o.correct, 'opt--mute': settled && picked !== i && !o.correct }"
         :disabled="settled"
-        @click="pickWord(o, i)"
+        @click="pick(i)"
       >{{ o.text }}</button>
     </div>
 
-    <div v-else-if="mode === 'spell'" class="wg__spell">
-      <div class="slots" :class="{ 'slots--shake': settled && !result.correct }">
+    <div v-else-if="task.kind === 'spell'" class="wg__spell">
+      <div class="slots" :class="{ 'slots--shake': phase === 'retry' }">
         <button
-          v-for="(s, i) in slots" :key="i"
+          v-for="(sl, i) in slots" :key="i"
           class="slot"
-          :class="{ 'slot--on': s, 'slot--lock': s?.locked, 'slot--bad': settled && !result.correct && s && s.ch !== target[i] }"
+          :class="{ 'slot--on': sl, 'slot--lock': sl?.locked, 'slot--bad': settled && !exam && !verdict.correct && sl && sl.ch !== target[i] }"
           @click="unplace(i)"
-        >{{ s?.ch || '' }}</button>
+        >{{ sl?.ch || '' }}</button>
       </div>
-      <p v-if="settled && !result.correct" class="wg__fix">{{ word.headword }}</p>
+      <p v-if="phase === 'retry'" class="wg__retry zh">綠色的位置對了，其他的再排一次。</p>
       <div v-if="!settled" class="tiles">
         <button v-for="t in tiles" :key="t.key" class="tile" @click="place(t)">{{ t.ch }}</button>
       </div>
-      <button v-if="!settled" class="btn btn--quiet btn--sm zh wg__hintbtn" @click="hint">提示一個字母</button>
     </div>
 
-    <form v-else-if="mode === 'cloze'" class="wg__cloze" @submit.prevent="submitCloze">
+    <form v-else class="wg__cloze" @submit.prevent="submitTyped">
+      <p v-if="phase === 'retry'" class="wg__retry zh"><b>再試一次</b>　{{ retryHint }}</p>
+      <p v-else-if="nudge" class="wg__retry wg__nudge zh">{{ nudge }}</p>
       <input
         ref="input"
         v-model="typed"
         class="input wg__input"
         :disabled="settled"
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"
-        :placeholder="`${firstLetter}…`"
+        :placeholder="phase === 'retry' ? '再打一次' : cueLen ? `打出整個字（${shownCue} 開頭）` : '打出這個字'"
         enterkeyhint="done"
       />
-      <div v-if="!settled" class="row row-2">
-        <button type="button" class="btn btn--quiet zh" @click="giveUp">不會</button>
-        <button type="submit" class="btn btn--primary grow zh" :disabled="!typed.trim()">確定</button>
-      </div>
+      <button v-if="!settled" type="submit" class="btn btn--primary btn--block zh" :disabled="!typed.trim()">確定</button>
     </form>
+
+    <!-- ===== honesty row: guess / don't know / hint ===== -->
+    <div v-if="!settled" class="wg__honest">
+      <button
+        v-if="isChoice && graded && !exam" class="wg__guess zh" :class="{ 'wg__guess--on': guessing }"
+        :aria-pressed="guessing" @click="guessing = !guessing"
+      >
+        <i aria-hidden="true" />{{ guessing ? '這題用猜的' : '不確定？先按這裡再選' }}
+      </button>
+      <button v-else-if="task.kind === 'spell' && !exam && phase === 'ask'" class="wg__guess zh" @click="hint">提示一個字母</button>
+      <button v-else-if="['type', 'form', 'colloc', 'dictation'].includes(task.kind) && !exam && phase === 'ask' && canCue" class="wg__guess zh" @click="moreLetter">{{ cueLen ? '再給一個字母' : '提示第一個字母' }}</button>
+      <span v-else />
+      <button class="wg__idk zh" @click="dontKnow">{{ exam ? '跳過' : phase === 'retry' ? '看答案' : '不知道' }}</button>
+    </div>
 
     <!-- ===== feedback: waits on a wrong answer, counts down on a right one ===== -->
     <AnswerSheet
-      v-if="settled"
-      :right="result.correct" :hinted="result.hinted"
-      :chars="revealChars" :no-auto="!autoNext"
+      v-if="settled && !exam && fb"
+      :right="verdict.correct" :hinted="verdict.hinted || hinted"
+      :title="title"
+      :chars="revealChars" :no-auto="!autoNext || (isChoice && guessing)"
       @next="cont"
     >
       <div class="reveal__top">
         <WordAnatomy :word="word.headword" size="sm" :legend="false" :explore="false" />
         <AudioButton :text="word.headword" size="md" />
       </div>
-      <p class="reveal__zh"><span class="wg__pos">{{ pos }}</span><span class="gloss">{{ word.meanings?.map(m => m.zh).join('；') }}</span></p>
-      <div v-if="!result.correct && confused" class="reveal__vs">
-        <span class="reveal__vs-t zh">你選的是另一個字</span>
-        <p><b>{{ confused.headword }}</b><span class="zh">{{ short(confused) }}</span></p>
-        <p><b>{{ word.headword }}</b><span class="zh">{{ short(word) }}</span></p>
-      </div>
-      <p v-else-if="!result.correct && given" class="reveal__given zh">你的答案：<s>{{ given }}</s></p>
-      <p v-if="!result.correct && word.examples?.[0]" class="reveal__ex">{{ word.examples[0].en }}<br><span class="zh dim">{{ word.examples[0].zh }}</span></p>
+      <p class="reveal__zh"><span v-for="(m, i) in word.meanings" :key="i" class="reveal__m"><span class="wg__pos">{{ m.pos }}</span><span class="gloss zh">{{ m.zh }}</span></span></p>
+      <p v-if="s" class="reveal__ex">
+        <!-- eslint-disable-next-line vue/no-v-html -->
+        <span v-html="`${esc(s.before)}<mark>${esc(s.answer)}</mark>${esc(s.after)}`" />
+        <AudioButton :text="s.en" size="sm" />
+        <br><span class="zh dim">{{ s.zh }}</span>
+      </p>
+
+      <WordWhy v-if="!verdict.correct || fb.cause" :fb="fb" :note="note" :note-loading="noteLoading" :usage="word.usage" />
+
+      <p v-if="bonus" class="reveal__bonus"><span class="zh dim">順便記</span><b class="en">{{ bonus.en }}</b><span class="zh dim">{{ bonus.zh }}</span></p>
+      <p v-if="worth" class="reveal__worth zh">{{ worth }}</p>
     </AnswerSheet>
   </section>
 </template>
@@ -324,46 +517,54 @@ onUnmounted(() => clearTimeout(timer))
 <style scoped>
 .wg { display: flex; flex-direction: column; gap: var(--sp-4); }
 .wg__tag { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
-.wg__verdict { font-size: var(--step--1); font-weight: 700; }
-.wg__verdict.ok { color: var(--jade); }
-.wg__verdict.no { color: var(--rose); }
+.wg__worth { font-size: var(--step--2); color: var(--ink-3); }
 
 .wg__prompt {
   padding: var(--sp-5) var(--sp-4);
   display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
   text-align: center;
-  border-top: 0;
-  min-height: 180px; justify-content: center;
+  min-height: 168px; justify-content: center;
 }
+.wg__word { font-family: var(--font-word); font-size: var(--step-5); font-weight: 700; line-height: 1.1; }
+.wg__word--sm { font-size: var(--step-3); }
+.wg__ask { font-size: var(--step--1); color: var(--ink-2); }
+.wg__sounds { display: flex; align-items: center; gap: var(--sp-2); }
+.wg__mini { min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface-2); font-size: var(--step--2); font-weight: 600; color: var(--ink-2); }
+.wg__mini:active { background: var(--surface-3); }
 
 .wg__bigplay {
-  width: 96px; height: 96px; border-radius: 50%;
+  width: 92px; height: 92px; border-radius: 50%;
   display: grid; place-items: center;
-  background: var(--violet-wash); color: var(--violet);
-  border: 2px solid var(--violet);
+  background: var(--pen-wash); color: var(--pen);
+  box-shadow: inset 0 0 0 1.5px var(--pen);
 }
-.wg__bigplay svg { width: 44px; height: 44px; }
-.wg__hintline { font-size: var(--step--1); color: var(--ink-2); }
+.wg__bigplay:active { transform: scale(0.95); }
+.wg__bigplay svg { width: 42px; height: 42px; }
+.wg__hintline { font-size: var(--step-0); color: var(--ink); font-weight: 600; }
 .wg__gloss { font-size: var(--step-2); font-weight: 600; }
-.wg__pos { font-family: var(--font-word); font-size: 0.7em; color: var(--ink-3); margin-right: 6px; font-weight: 400; }
+.wg__pos { font-family: var(--font-word); font-size: 0.72em; color: var(--ink-3); margin-right: 6px; font-weight: 400; }
+.wg__from { font-size: var(--step--1); color: var(--ink-2); }
+.wg__from b { font-size: var(--step-1); color: var(--ink); margin: 0 2px; }
+.en { font-family: var(--font-word); }
 
-.wg__sentence { font-family: var(--font-word); font-size: var(--step-2); line-height: 1.5; }
+.wg__sentence { font-family: var(--font-word); font-size: var(--step-2); line-height: 1.5; text-wrap: balance; }
+.wg__mark { background: var(--sun-wash); color: inherit; padding: 0 5px; border-radius: 6px; font-weight: 700; box-shadow: inset 0 -2px 0 var(--sun); }
 .wg__gap {
-  display: inline-block; min-width: 4.5em;
-  border-bottom: 2px solid var(--violet);
-  color: var(--violet); font-family: var(--font-word); font-size: 0.8em; padding: 0 4px;
+  display: inline-block; min-width: 3.6em; margin: 0 2px;
+  border-bottom: 2px solid var(--pen);
+  color: var(--pen); font-size: 0.8em; padding: 0 4px; letter-spacing: 0.1em;
 }
-.wg__gap--filled { color: var(--jade); border-color: var(--jade); font-family: var(--font-word); font-size: 1em; font-weight: 600; }
+.wg__gap--filled { color: var(--jade); border-color: var(--jade); font-size: 1em; font-weight: 700; letter-spacing: 0; }
 .wg__zh { font-size: var(--step--1); color: var(--ink-2); }
 
 /* meaning grid */
 .wg__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
-.opt { min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: var(--sp-2); }
-.opt__pic { font-size: 2.2rem; line-height: 1; }
+.opt { min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: var(--sp-2); }
+.opt__pic { font-size: 2rem; line-height: 1; }
 .opt__zh { font-size: var(--step-0); font-weight: 600; text-align: center; line-height: 1.3; }
 .opt--wrong { animation: shake 0.35s; }
 
-/* recall list */
+/* word list */
 .wg__list { display: flex; flex-direction: column; gap: var(--sp-2); }
 .optw { min-height: 54px; font-family: var(--font-word); font-size: var(--step-1); }
 
@@ -372,36 +573,42 @@ onUnmounted(() => clearTimeout(timer))
 .slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .slots--shake { animation: shake 0.35s; }
 .slot {
-  width: 40px; height: 48px;
+  width: 38px; height: 48px;
   border: 2px dashed var(--rule-strong); border-radius: 10px;
   font-family: var(--font-word); font-size: var(--step-2); font-weight: 600;
   display: grid; place-items: center;
 }
-.slot--on { border-style: solid; background: var(--t-base-bg); border-color: var(--t-base-edge); box-shadow: 0 3px 0 var(--t-base-edge); color: var(--ink); }
-.slot--lock { background: var(--t-root-bg); border-color: var(--t-root-edge); box-shadow: 0 3px 0 var(--t-root-edge); }
+.slot--on { border-style: solid; background: var(--surface-solid); border-color: var(--rule-strong); box-shadow: 0 3px 0 var(--rule-strong); color: var(--ink); }
+.slot--lock { background: var(--jade-wash); border-color: var(--jade-edge); box-shadow: 0 3px 0 var(--jade-edge); color: var(--jade-ink); }
 .slot--bad { background: var(--rose-wash); border-color: var(--rose); color: var(--rose); box-shadow: none; }
 .wg--right .slot--on { background: var(--jade-wash); border-color: var(--jade); box-shadow: 0 3px 0 var(--jade-edge); }
-.wg__fix { font-family: var(--font-word); font-size: var(--step-2); color: var(--jade); font-weight: 700; }
 .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 8px; max-width: 360px; }
-.tile { width: 48px; height: 52px; font-family: var(--font-word); font-size: var(--step-2); font-weight: 600; color: var(--ink); transition: transform 0.08s, box-shadow 0.08s; }
-.tile:active { transform: translateY(2px); }
-.wg__hintbtn { margin-top: -4px; }
+.tile { width: 48px; height: 52px; font-family: var(--font-word); font-size: var(--step-2); font-weight: 600; color: var(--ink); }
 
-/* cloze */
+/* typed */
 .wg__cloze { display: flex; flex-direction: column; gap: var(--sp-2); }
 .wg__input { font-family: var(--font-word); font-size: var(--step-2); text-align: center; }
+.wg__retry { padding: 9px 12px; border-radius: var(--r-inset); background: var(--amber-wash); font-size: var(--step--1); line-height: 1.55; text-align: left; }
+.wg__retry b { color: var(--amber); }
+.wg__nudge { background: var(--jade-wash); }
+
+/* honesty row */
+.wg__honest { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; }
+.wg__guess { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 999px; font-size: var(--step--1); font-weight: 600; color: var(--ink-2); background: var(--surface-2); transition: background 0.2s, color 0.2s; }
+.wg__guess i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--rule-strong); transition: background 0.2s, box-shadow 0.2s; }
+.wg__guess--on { background: var(--amber-wash); color: var(--amber); }
+.wg__guess--on i { background: var(--amber); box-shadow: inset 0 0 0 4px var(--amber-wash), 0 0 0 1.5px var(--amber); }
+.wg__idk { min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: var(--step--1); font-weight: 600; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.wg__idk:active, .wg__guess:active { transform: scale(0.96); }
 
 /* reveal */
 .reveal__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
-.reveal__zh { font-size: var(--step-1); color: var(--ink); }
-.reveal__given { font-size: var(--step--1); color: var(--ink-3); }
-.reveal__vs { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-inset); background: var(--amber-wash); }
-.reveal__vs-t { font-size: var(--step--2); font-weight: 700; color: var(--amber); }
-.reveal__vs p { display: flex; align-items: baseline; gap: 10px; font-size: var(--step--1); }
-.reveal__vs b { font-family: var(--font-word); font-size: var(--step-0); min-width: 5.5em; }
-.reveal__vs p:first-of-type b { color: var(--redpen); }
-.reveal__vs p:last-of-type b { color: var(--jade); }
-.reveal__given s { color: var(--redpen); font-family: var(--font-word); }
+.reveal__zh { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--step-1); color: var(--ink); }
+.reveal__m { display: inline-flex; align-items: baseline; }
 .reveal__ex { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.55; background: var(--surface-2); border-radius: var(--r-inset); padding: 10px 12px; }
-
+.reveal__ex :deep(mark) { background: var(--sun-wash); color: inherit; padding: 0 4px; border-radius: 5px; font-weight: 700; }
+.reveal__ex .audio { display: inline-grid; vertical-align: middle; margin-left: 6px; }
+.reveal__bonus { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--step--1); }
+.reveal__bonus b { font-size: var(--step-0); }
+.reveal__worth { font-size: var(--step--2); color: var(--ink-3); }
 </style>

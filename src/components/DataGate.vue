@@ -28,7 +28,8 @@ const ready = computed(() => props.ids.length > 0 && missing.value.length === 0)
 async function run () {
   if (!props.ids.length) return
   if (ready.value) { state.value = 'ready'; return }
-  if (!settings.hasGeminiKey) { state.value = 'nokey'; return }
+  // v7: the dictionary is bundled — nothing is generated and no key is needed
+  // here; the wait is the dictionary chunk loading, a moment on a cold start
 
   state.value = 'working'
   message.value = ''
@@ -56,10 +57,8 @@ const pct = computed(() => {
 
   <main v-else-if="state === 'working'" class="shell gate">
     <div class="gate__spinner" aria-hidden="true"><span /><span /><span /></div>
-    <h2 class="gate__title zh">正在準備今天的單字</h2>
-    <p class="gate__desc zh">
-      翻譯、音標、例句都是即時產生的，第一次會花幾秒。之後同一批字就不用再等了。
-    </p>
+    <h2 class="gate__title zh">正在打開字典</h2>
+    <p class="gate__desc zh">2801 個字的意思、例句與搭配詞都在 App 裡，只需要一下子。</p>
     <div class="gate__bar">
       <div class="gate__fill" :style="{ width: pct + '%' }" />
     </div>

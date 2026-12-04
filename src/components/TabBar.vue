@@ -39,8 +39,8 @@ const isActive = t => t.to === '/' ? route.path === '/' : t.match.some(m => rout
 </template>
 
 <style scoped>
-/* A floating glass capsule. The selected tab sits in a lens: a brighter pane
-   of the same glass, lit from where the light is. */
+/* A floating glass capsule; the selected tab sits in a lens of white glass.
+   The two learners and the cat stand on its top edge (PixelScene.vue). */
 .tabbar {
   position: fixed; z-index: 200;
   left: max(14px, calc(50% - 290px)); right: max(14px, calc(50% - 290px));
@@ -48,27 +48,24 @@ const isActive = t => t.to === '/' ? route.path === '/' : t.match.some(m => rout
   display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 5px;
   border-radius: 999px;
-  background: var(--glass-solid);
-  box-shadow: var(--glass-rim), var(--shadow-2);
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.8), rgba(255, 251, 244, 0.58));
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: var(--glass-rim), inset 0 -12px 16px -14px rgba(58, 46, 38, 0.18), 0 14px 28px -14px rgba(58, 46, 38, 0.45), 0 3px 6px -2px rgba(58, 46, 38, 0.1);
 }
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .tabbar { background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(150%); backdrop-filter: blur(26px) saturate(150%); }
-}
-@media (prefers-reduced-transparency: reduce) { .tabbar { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .tab {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  min-height: 54px; padding: 4px 2px; border-radius: 999px; color: var(--ink-2);
-  transition: color 0.2s, background 0.25s, box-shadow 0.25s, transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+  min-height: 54px; padding: 4px 2px; border-radius: 999px; color: var(--ink-3);
+  transition: color 0.2s, background 0.25s, box-shadow 0.25s, transform 0.45s var(--spring);
 }
 .tab:active { transform: scale(0.92); }
 .tab__icon { width: 26px; height: 26px; display: grid; place-items: center; }
 .tab__icon svg { width: 23px; height: 23px; stroke-width: 1.8; }
 .tab--on {
-  color: var(--pen);
-  background: radial-gradient(120% 100% at 50% 0, var(--sheen), transparent 75%), var(--surface);
-  box-shadow: var(--rim), 0 6px 14px -8px rgba(30, 44, 70, 0.35);
+  color: var(--ink);
+  background: linear-gradient(180deg, #fff, rgba(255, 252, 246, 0.86));
+  box-shadow: inset 0 1.5px 0 0 #fff, inset -1px -1px 0 0 rgba(192, 150, 63, 0.4), 0 0 0 0.5px var(--edge), 0 6px 14px -8px rgba(58, 46, 38, 0.45);
 }
 .tab--on .tab__icon svg { stroke-width: 2.1; }
-.tab__label { font-size: 10.5px; font-weight: 600; font-family: var(--font-zh); letter-spacing: 0.02em; }
+.tab__label { font-size: 10.5px; font-weight: 700; font-family: var(--font-zh); letter-spacing: 0.02em; }
 .tab__badge { position: absolute; top: 3px; left: 50%; margin-left: 7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red-fill); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; box-shadow: 0 0 0 2px var(--glass-solid); }
 </style>

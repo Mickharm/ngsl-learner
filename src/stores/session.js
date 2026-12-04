@@ -11,6 +11,7 @@ import { STATE } from '@/lib/srs'
 import { paceToday } from '@/lib/pacing'
 import { listenTargets } from '@/lib/listening'
 import { scoped, adopt } from '@/lib/userScope'
+import { examState, isFriday, pullForward } from '@/lib/exam'
 
 /**
  * The day's quest. Seven phases, each unlocked by the one before it, so the
@@ -43,6 +44,9 @@ export const TRACK = Object.freeze({ BOTH: 'both', A: 'A', B: 'B' })
  * about to be forgotten. Reading is now the bundled Story Time (levelled and
  * coverage-checked); the AI article stays reachable from inside it.
  */
+/** v7: the whole of a weekend day (lib/exam.js). Done once, it is done for both days. */
+export const EXAM_PHASE = Object.freeze({ key: 'exam', label: '週末測驗', route: '/exam', minutes: 25, track: 'both' })
+
 export const PHASES = [
   { key: 'review',     label: '複習挑戰',   route: '/review',          minutes: 15, track: TRACK.BOTH },
   { key: 'learn',      label: '新單字',     route: '/learn',           minutes: 15, track: TRACK.BOTH },
@@ -195,13 +199,36 @@ export const useSession = defineStore('session', () => {
     save()
   })
 
-  /** Cards due for review, capped, weakest first. Learning-step cards always come. */
+  /** v7: where the learner stands with this weekend's paper. */
+  const exam = computed(() => examState({
+    now: progress.now, exams: settings.state.exams || [], enabled: settings.state.weekendExam !== false
+  }))
+  /** A weekend day with the paper switched on: no timetable. */
+  const examDay = computed(() => exam.value.enabled && exam.value.weekend)
+
+  /**
+   * Cards due for review, capped, weakest first. Learning-step cards always come.
+   *
+   * v7: on a Friday, young cards that would fall due on Saturday or Sunday
+   * are brought in after the due ones (lib/exam.js `pullForward`) — the
+   * weekend has no review to catch them, and a three-day-old memory does not
+   * wait until Monday. They ride on up to a quarter over the cap.
+   */
   const reviewCards = computed(() => {
     const cap = settings.state.reviewCap
     const due = progress.dueCards
     const urgent = due.filter(c => c.state === STATE.LEARNING || c.state === STATE.RELEARNING)
     const rest = due.filter(c => c.state !== STATE.LEARNING && c.state !== STATE.RELEARNING)
-    return [...urgent, ...rest.slice(0, Math.max(0, cap - urgent.length))]
+    const out = [...urgent, ...rest.slice(0, Math.max(0, cap - urgent.length))]
+    if (exam.value.enabled && isFriday(progress.now)) {
+      const room = Math.max(0, Math.ceil(cap * 1.25) - out.length)
+      const ahead = [...progress.cards.values()]
+        .filter(c => pullForward(c, progress.now))
+        .sort((a, b) => a.dueAt - b.dueAt)
+        .slice(0, room)
+      out.push(...ahead)
+    }
+    return out
   })
 
   const reviewIds = computed(() => reviewCards.value.map(c => c.wordId))
@@ -211,10 +238,12 @@ export const useSession = defineStore('session', () => {
 
   /** Today's track, and the phases that belong to it. */
   const track = computed(() => { rollIfNewDay(); return trackFor(phase.value.day) })
-  const todayPhases = computed(() =>
-    PHASES.filter(p => p.track === TRACK.BOTH || p.track === track.value)
+  const todayPhases = computed(() => {
+    // v7: a weekend day is one paper and nothing else
+    if (examDay.value) return [{ ...EXAM_PHASE, label: exam.value.monthly ? '月考' : EXAM_PHASE.label }]
+    return PHASES.filter(p => p.track === TRACK.BOTH || p.track === track.value)
       .map(p => p.key === 'play' ? { ...p, route: `/games/${questGame(phase.value.day)}?phase=1`, game: questGame(phase.value.day) } : p)
-  )
+  })
   function runsToday (key) {
     return todayPhases.value.some(p => p.key === key)
   }
@@ -274,6 +303,7 @@ export const useSession = defineStore('session', () => {
   }))
 
   const plan = computed(() => ({
+    examDay: examDay.value,
     newCount: newIds.value.length,
     reviewCount: reviewCards.value.length,
     grammar: grammarPoint.value,
@@ -283,7 +313,7 @@ export const useSession = defineStore('session', () => {
     part2Count: part2Count.value,
     pace: pace.value,
     track: track.value,
-    estimatedMinutes: Math.round(fixedMinutes.value + listenMinutes.value)
+    estimatedMinutes: examDay.value ? EXAM_PHASE.minutes : Math.round(fixedMinutes.value + listenMinutes.value)
   }))
 
   /* ---------------- phase gating ---------------- */
@@ -330,14 +360,18 @@ export const useSession = defineStore('session', () => {
       listen: listenWordIds.value.length < 2 && (progress.stats.seen || 0) < 30,
       write: false,
       read: false,
-      summary: false
+      summary: false,
+      // nothing learned yet → nothing to examine
+      exam: (progress.stats.seen || 0) < 6
     }
+    // the paper is done for the WEEK, whichever weekend day it was taken on
+    const doneNow = key => !!phase.value.done[key] || (key === 'exam' && !!exam.value.done)
 
     let chainOpen = true
     let currentTaken = false
 
     return todayPhases.value.map(p => {
-      const done = !!phase.value.done[p.key]
+      const done = doneNow(p.key)
       const unlocked = chainOpen
       // An empty phase (nothing due, no grammar left) counts as satisfied and
       // does not block the phases behind it.
@@ -421,6 +455,7 @@ export const useSession = defineStore('session', () => {
 
   return {
     PHASES, TRACK, phase, newIds, reviewCards, reviewIds, dayWordIds, grammarPoint, essentialUnit, partsUnit, plan,
+    exam, examDay,
     learnStarted, newCountLocked, track, todayPhases, runsToday, nextRoute,
     phaseStatus, currentPhase, completedCount, allDone, minutesToday,
     fixedMinutes, listenMinutes, listenCount, part2Count, listenWordIds, pace, listenResult, setListenResult,

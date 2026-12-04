@@ -259,6 +259,9 @@ async function send () {
     // take the message back so it can be sent again unchanged
     messages.value = messages.value.filter(m => m.id !== me.id)
     draft.value = text
+    // v7: and offer a way on — with the AI unreachable this period could
+    // not be finished, and everything after it in the day stayed locked
+    aiFails.value++
     toast.error(e?.message || '沒有連上 AI，再送一次')
   } finally {
     sending.value = false
@@ -266,6 +269,7 @@ async function send () {
   }
 }
 
+const aiFails = ref(0)
 function endNow () {
   if (!canEnd.value) return
   ended.value = true
@@ -475,6 +479,7 @@ onUnmounted(() => { session.stopClock(); stopSpeaking() })
               @click="insert(w.headword)"
             >{{ w.headword }}</button>
             <button v-if="canEnd" class="pill pill--end zh" @click="endNow">結束對話</button>
+            <button v-else-if="aiFails" class="pill pill--end zh" @click="skip">AI 連不上，今天先跳過這一節</button>
           </div>
           <div class="comp__row">
             <textarea
@@ -514,6 +519,7 @@ onUnmounted(() => { session.stopClock(); stopSpeaking() })
         <section v-else-if="reportError" class="wait card">
           <p class="zh">{{ reportError }}</p>
           <button class="btn btn--primary zh" @click="makeReport">再試一次</button>
+          <button class="btn btn--quiet zh" @click="done">不等評分，先完成這一節</button>
         </section>
 
         <!-- AI report -->

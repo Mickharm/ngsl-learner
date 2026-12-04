@@ -4,6 +4,8 @@ import { useProgress, todayKey } from '@/stores/progress'
 import { useWords } from '@/stores/words'
 import { GRAMMAR_BY_ID } from '@/data/grammar'
 import { modeFor } from '@/lib/wordsrs'
+import { summarize, LEECH_AT } from '@/lib/explain'
+import { clozeVariants } from '@/lib/tasks'
 import { contrastRound } from '@/lib/confusion'
 import { layoutPart2 } from '@/lib/part2'
 import { KIND_LABEL } from '@/data/part2'
@@ -59,14 +61,49 @@ const pool = computed(() => words.getMany([...progress.cards.keys()].slice(-400)
  * shown. So the drill uses the same games, at the word's own rung (recall at
  * least), and a correct answer only clears the word's open mistakes.
  */
-function startDrill () {
-  queue.value = trouble.value.slice(0, 20).map(t => {
-    const m = modeFor(progress.cardOf(t.word.id), t.word)
-    return { word: t.word, mode: !m || m === 'meaning' || m === 'listen' ? 'recall' : m }
-  }).filter(q => q.word.meanings?.length)
+function run (list, title) {
+  queue.value = list.filter(q => q.word?.meanings?.length)
+  drillTitle.value = title
   step.value = 0
   fixed.value = 0
   drilling.value = queue.value.length > 0
+}
+const drillTitle = ref('錯題強化')
+function startDrill () {
+  run(trouble.value.slice(0, 20).map(t => {
+    const m = modeFor(progress.cardOf(t.word.id), t.word)
+    return { word: t.word, mode: !m || m === 'meaning' || m === 'listen' ? 'recall' : m }
+  }), '錯題強化')
+}
+
+/* ---------------- v7 診斷: what KIND of mistake, and a drill for that kind ----------------
+ *
+ * "常錯的題目就是那幾個，又不知道訣竅." A list of missed words says which
+ * words; it does not say that eight of the twelve were the same mistake.
+ * Every miss is logged with its cause (lib/explain.js), so the notebook can
+ * open on the pattern — and the drill for a cause asks the words that were
+ * missed that way, in the task that trains exactly that.
+ */
+const dx = computed(() => summarize(progress.missLog, { now: progress.now }))
+const spellable = w => /^[a-z]+$/i.test(w?.headword || '')
+/** The task that trains a cause, for one word: [{ word, mode, variant }] */
+function cureFor (key, w) {
+  const top = clozeVariants(w, words.forms)
+  if (key === 'family') return top.includes('form') ? [{ word: w, mode: 'cloze', variant: 'form' }] : [{ word: w, mode: 'recall' }]
+  if (key === 'spelling' || key === 'recall' || key === 'form') return [{ word: w, mode: spellable(w) ? 'spell' : 'recall' }]
+  if (key === 'listening') return [{ word: w, mode: 'listen' }, { word: w, mode: 'dictation' }]
+  if (key === 'unknown') return [{ word: w, mode: 'meaning' }, { word: w, mode: spellable(w) ? 'spell' : 'recall' }]
+  return [{ word: w, mode: 'recall' }]           // lookalike, meaning: pick it out of a sentence
+}
+function drillCause (c) {
+  run(words.getMany(c.wordIds.slice(0, 10)).flatMap(w => cureFor(c.key, w)), `針對練習：${c.label}`)
+}
+/** Leeches: three different tasks in a row for each — recognise it, pick it, build it. */
+const leeches = computed(() => progress.leeches.map(c => ({ card: c, word: words.get(c.wordId) })).filter(x => x.word?.meanings?.length))
+function drillLeeches () {
+  run(leeches.value.slice(0, 6).flatMap(x => [
+    { word: x.word, mode: 'meaning' }, { word: x.word, mode: 'recall' }, { word: x.word, mode: spellable(x.word) ? 'spell' : 'recall' }
+  ]), '頑固字特訓')
 }
 function onAnswer (a) {
   if (a.correct) { progress.clearWordErrors(current.value.word.id); fixed.value++ }
@@ -147,7 +184,7 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
     <!-- drill mode -->
     <template v-if="drilling && current">
       <header class="row between">
-        <span class="eyebrow">錯題強化 {{ step + 1 }}/{{ queue.length }}</span>
+        <span class="eyebrow">{{ drillTitle }} {{ step + 1 }}/{{ queue.length }}</span>
         <button class="btn btn--quiet btn--sm zh" @click="drilling = false">結束</button>
       </header>
 
@@ -155,8 +192,11 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
         :key="step + ':' + current.word.id"
         :word="current.word"
         :mode="current.mode"
+        :variant="current.variant || ''"
         :pool="pool"
         :seed="current.word.id * 17 + step"
+        :turn="step"
+        :graded="false"
         @answer="onAnswer"
         @next="next"
       />
@@ -224,6 +264,31 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
           每一種錯都有地方放，也都有離開這裡的方法：答對、分清楚、聽懂，或是把單元重新上過。
         </p>
       </header>
+
+      <!-- v7 診斷: the pattern before the list -->
+      <section v-if="dx.total" class="dx card">
+        <div class="dx__head">
+          <h2 class="dx__t zh">診斷</h2>
+          <span class="zh dim">最近 30 天，單字錯了 <b class="num">{{ dx.total }}</b> 次</span>
+        </div>
+        <div v-for="c in dx.causes" :key="c.key" class="dx__row">
+          <span class="dx__l zh">{{ c.label }}</span>
+          <span class="dx__bar"><i :style="{ width: Math.max(4, c.share * 100) + '%' }" /></span>
+          <span class="dx__n num">{{ c.n }}</span>
+          <button class="dx__go zh" :disabled="!c.wordIds.length" @click="drillCause(c)">練這一類</button>
+        </div>
+        <p class="dx__tip zh"><b>{{ dx.causes[0].label }}</b>最多：{{ dx.causes[0].tip }}</p>
+      </section>
+
+      <section v-if="leeches.length" class="lee card">
+        <div class="dx__head">
+          <h2 class="dx__t zh">頑固字</h2>
+          <span class="zh dim">錯過 {{ LEECH_AT }} 次以上、還沒記牢</span>
+        </div>
+        <p class="lee__words"><span v-for="x in leeches" :key="x.word.id" class="lee__w">{{ x.word.headword }}<i class="num">×{{ x.card.lapses }}</i></span></p>
+        <p class="zh dim lee__note">一直用同一種方式複習它，已經失敗三次了。特訓會讓每個字連續用三種方式出現：認、選、拼。</p>
+        <button class="btn btn--ghost btn--block zh" @click="drillLeeches">頑固字特訓</button>
+      </section>
 
       <div class="seg seg--4">
         <button class="seg__btn zh" :class="{ 'seg__btn--on': tab === 'words' }" @click="tab = 'words'">
@@ -457,4 +522,23 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
 .vsend__t { font-size: var(--step-3); font-weight: 700; letter-spacing: 0.03em; }
 .vsend__n { font-size: var(--step-0); color: var(--ink-2); }
 .vsend__n b { font-size: var(--step-2); color: var(--ink); margin: 0 2px; }
+
+/* v7 診斷 */
+.dx, .lee { display: flex; flex-direction: column; gap: 10px; padding: var(--sp-4); }
+.dx__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); font-size: var(--step--2); }
+.dx__t { font-size: var(--step-1); font-weight: 700; }
+.dx__row { display: grid; grid-template-columns: 4.6em 1fr 1.8em auto; align-items: center; gap: 10px; font-size: var(--step--1); }
+.dx__l { font-weight: 600; }
+.dx__bar { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.dx__bar i { display: block; height: 100%; border-radius: 4px; background: var(--amber-edge); }
+.dx__row:first-of-type .dx__bar i { background: var(--amber); }
+.dx__n { text-align: right; color: var(--ink-2); }
+.dx__go { min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: var(--step--2); font-weight: 600; color: var(--pen); background: var(--pen-wash); }
+.dx__go:disabled { opacity: 0.35; }
+.dx__tip { font-size: var(--step--1); line-height: 1.6; color: var(--ink-2); padding-top: 6px; box-shadow: inset 0 1px 0 var(--rule); }
+.dx__tip b { color: var(--amber); margin-right: 2px; }
+.lee__words { display: flex; flex-wrap: wrap; gap: 6px; }
+.lee__w { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 11px; border-radius: 999px; background: var(--rose-wash); color: var(--redpen); font-family: var(--font-word); font-size: var(--step--1); }
+.lee__w i { font-style: normal; font-size: var(--step--2); opacity: 0.75; }
+.lee__note { font-size: var(--step--2); line-height: 1.6; }
 </style>
