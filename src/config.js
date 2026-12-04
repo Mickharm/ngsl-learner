@@ -19,14 +19,16 @@ export const SUPABASE_KEY =
  * The people this instance is for. Public signup is turned off in
  * Supabase, so the login screen can present names instead of asking anyone to
  * remember an email address — the address is an implementation detail.
+ *
+ * v7: two learners. `avatar` is the pixel character drawn for them (the same
+ * two people, and their cat, as in the household's finance app); `accent`
+ * keeps the names v6 used, so nothing stored per accent has to move.
+ * The third profile added in v4 was removed at the owner's request; her
+ * account and data in Supabase are left as they are.
  */
 export const PROFILES = Object.freeze([
-  { name: 'Dai', email: 'dai@ngsl.app', accent: 'pink' },
-  { name: 'Xin', email: 'xin@ngsl.app', accent: 'blue' },
-  // Added in v4. `firstUse` shows the one-time "set a password" link on her
-  // book — the only sign-up path in the app. It needs Supabase sign-up to be
-  // enabled at that moment; turn it off again once her account exists.
-  { name: '玟廷', email: 'wenting@ngsl.app', accent: 'yellow', firstUse: true }
+  { name: 'Dai', email: 'dai@ngsl.app', accent: 'blue', avatar: 'him' },
+  { name: 'Xin', email: 'xin@ngsl.app', accent: 'pink', avatar: 'her' }
 ])
 
 export const APP_NAME = 'NGSL Learner'
@@ -94,5 +96,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dailyMinutes: DEFAULT_DAILY_MINUTES,
   // Highest NGSL rank this phase covers. 0 means "no ceiling", which is what
   // an account that has not been placed yet gets.
-  targetWords: 0
+  targetWords: 0,
+  // v7: Saturday and Sunday have no timetable, only one paper for the weekend
+  // (lib/exam.js). Off = seven ordinary days a week, as before.
+  weekendExam: true,
+  // results of past papers, newest last (lib/exam.js addExam); synced with the
+  // rest of the settings so the growth chart is the same on every device
+  exams: []
 })

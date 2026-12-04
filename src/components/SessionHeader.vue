@@ -86,8 +86,7 @@ const pct = computed(() => props.total ? Math.min(100, (props.current / props.to
 .shead__fill {
   position: absolute; left: 22px; bottom: 5px; height: 3px; border-radius: 2px;
   max-width: calc(100% - 44px);
-  background: linear-gradient(90deg, var(--pen), var(--pen-hi));
-  box-shadow: 0 0 10px var(--pen-glow);
+  background: linear-gradient(90deg, var(--gold-fill), var(--gold));
   transition: width 0.45s cubic-bezier(0.3, 1, 0.4, 1);
 }
 </style>

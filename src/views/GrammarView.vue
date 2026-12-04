@@ -93,7 +93,8 @@ const mixByPoint = computed(() => {
 function startTeach () { stage.value = 'teach' }
 
 function startPractice () {
-  items.value = practiceRound(point.value, STUDIO, daySeed.value, isNew.value ? 7 : 5)
+  // v7: 14 more drills a point → a longer, more varied round
+  items.value = practiceRound(point.value, STUDIO, daySeed.value, isNew.value ? 9 : 7)
   idx.value = 0
   stage.value = 'practice'
 }
@@ -102,7 +103,7 @@ function startMix () {
   const pool = [...grammar.learned]
   if (!pool.some(p => p.id === point.value.id)) pool.push(point.value)
   if (pool.length < 2) return finish()
-  items.value = mixRound(pool, point.value.id, STUDIO, { seed: daySeed.value + 101, n: 8, weakness: grammar.weakness })
+  items.value = mixRound(pool, point.value.id, STUDIO, { seed: daySeed.value + 101, n: 10, weakness: grammar.weakness })
   idx.value = 0
   stage.value = 'mix'
 }

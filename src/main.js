@@ -8,6 +8,7 @@ import './styles/main.css'
 import base from './data/words.base.json'
 import { setHeadwords, setKeyProvider } from './lib/audioTts'
 import { setFallbackNotifier } from './lib/tts'
+import { setTutorKey } from './lib/tutor'
 import { useSettings } from './stores/settings'
 import { useToast } from './stores/toast'
 
@@ -18,6 +19,7 @@ app.use(router)
 // v6.2.0: audio-file speech for devices whose Web Speech is silent (iOS 27)
 setHeadwords(base.map(w => w.h))
 setKeyProvider(() => useSettings().state.geminiKey)
+setTutorKey(() => useSettings().state.geminiKey)
 const FALLBACK = {
   nokey: '句子發音需要 Gemini API Key（設定頁），先改用系統語音',
   quota: 'Gemini 語音暫時超過用量上限，這句先改用系統語音',

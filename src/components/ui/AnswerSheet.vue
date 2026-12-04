@@ -124,7 +124,7 @@ onUnmounted(() => {
   max-width: 600px; margin: 0 auto;
   border-radius: 32px;
   padding: var(--sp-4) var(--sp-4) var(--sp-4);
-  max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain;
+  max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain;
   background: var(--glass-solid);
   box-shadow: var(--glass-rim), var(--shadow-3);
   animation: sheet-up 0.42s cubic-bezier(0.2, 1.05, 0.3, 1);
@@ -146,13 +146,13 @@ onUnmounted(() => {
 .as__body:empty { display: none; }
 .as__next {
   position: relative; overflow: hidden;
-  min-height: 52px; border-radius: 999px;
-  background: linear-gradient(180deg, var(--pen-hi), var(--pen) 62%); color: var(--pen-ink); font-weight: 600; font-size: var(--step-0);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 24px -12px var(--pen-glow);
-  transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+  min-height: 54px; border-radius: 999px;
+  background: var(--lacquer); color: var(--gold-ink); font-weight: 700; font-size: var(--step-0);
+  box-shadow: var(--lacquer-rim);
+  transition: transform 0.45s var(--spring);
 }
 .as__next:active { transform: scale(0.97); }
-.as__bar { position: absolute; inset: 0; background: rgba(255, 255, 255, 0.24); transform-origin: left; }
+.as__bar { position: absolute; inset: 0; background: rgba(246, 227, 176, 0.2); transform-origin: left; }
 .as__label { position: relative; }
 @media (prefers-reduced-motion: reduce) { .as { animation: none; } }
 </style>

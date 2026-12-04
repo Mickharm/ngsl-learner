@@ -1,40 +1,42 @@
 /* ==========================================================================
-   NGSL Learner v6 — 一日山水: one landscape, one light
+   NGSL Learner v7 — 京都・秋：真實材質的學習物件，前面；很淡的像素京都，後面
 
-   v5 was frosted glass over a pale field: tasteful, and almost nothing to
-   look at. Glass is seen by what is behind it and by the light on it, and
-   there was neither. v6 puts a place behind the app and a light in it.
+   Borrowed, on the owner's request, from the household's finance app (its
+   4.0「京都・秋」), so the two apps on the same phone are one family:
 
-   The scene (src/lib/scene.js, painted by Backdrop.vue): five ridgelines in a
-   sea of cloud under a sky. The sun — the moon, in the dark theme — travels
-   an arc across it, one station for each period of the day's timetable:
-   dawn with nothing done, a gold dusk when the last period is finished; at
-   night a crescent that waxes to full. The picture is the progress bar.
+     · the page is 生成 paper — a warm white with fibre in it;
+     · behind everything, a pixel-art Kyoto in autumn (清水寺, the three-storey
+       pagoda, maples and ginkgo, two deer from Nara), washed very pale and
+       fading to bare paper a third of the way down. It follows the real hour:
+       dusk at dusk, lit windows and fireflies at night. Drawn by
+       src/components/PixelScene.vue with the engine in src/lib/pixelWorld.js;
+     · on the home screens, at the very bottom, a strip of moss where the two
+       learners and their cat live as pixel characters;
+     · in front, the things you actually touch are REAL materials: warm white
+       glass cards with a white light on the top-left edge and a line of gold
+       on the bottom-right, tea-coloured shadows, a black-lacquer button with
+       gold lettering, a glass bowl of matcha that fills as the day's lessons
+       are done, a vermilion seal for a finished paper.
 
-   Everything in front of it is one material, glass, lit from that light:
-   --lx is where the light is across the screen (Backdrop publishes it), and
-   every panel carries a wash of light on its top edge at that position. So
-   as the day goes on the highlights on the panels move with the sun.
+   The pixels are the place; the glass, lacquer and seal are the work. The
+   scenery never competes with a word being learned: inside a lesson there is
+   no stage and the picture stands still.
 
-   Where it is quiet on purpose: inside a lesson the range recedes to a pale
-   band behind the header and text rests on plain paper. The scene is for
-   arriving and for finishing; the work in between gets an even field.
+   Colour roles (和色):
+     墨 #2B2622   text, the primary button      金 #C0963F  the edge of a card, a record
+     藍 #4C607D   links, selection              抹茶 #697C43 right (text) / #86A552 (fill)
+     朱 #AC4D39   wrong, remove, the seal       柿 #9B5832  caution, "why it was wrong"
+     山吹 #D2A03F the word being learned        紅梅 #D58A90 the other learner
 
-   Colour roles (和色, unchanged since v5.1 so nothing has to be relearned):
-     藍 #165e83   action           茜 #b7282e   wrong / remove
-     千歳緑 #316745 right (text)    青磁 #7ebea5 right (fill, muted)
-     芥子 #d0af4c  highlight        琥珀 #bf783a caution
-   Learners: Dai 灰桜, Xin 秘色, 玟廷 芥子 — each tints their own sky and
-   has their own mountain range.
+   Light only, like the finance app: paper is not a night colour, and the
+   scene behind it already goes to night by itself.
 
-   Type: 明朝 for titles (Songti TC on Apple, Noto Serif TC elsewhere) with
-   Newsreader as its Latin and figures, so "Mick" and "8/8" in a title are
-   set in a face drawn for them; the system sans for UI; Andika for the
-   English being learned (single-storey a and g).
+   Type: the system sans for everything Chinese and for UI; SF Pro Rounded for
+   figures; Andika for the English being learned (single-storey a and g).
 
-   A lite mode (設定 › 玻璃效果, :root[data-glass="lite"]) and
-   prefers-reduced-transparency drop the blur for solid fills; the scene
-   stays, since it costs one paint.
+   Class and token names are v6's (--pen, --jade, .card, .opt …): every scoped
+   style in the app resolves against them, so the whole app changed material
+   by changing what the names mean.
    ========================================================================== */
 
 @font-face {
@@ -51,26 +53,16 @@
   font-display: swap;
   src: url('../assets/fonts/andika-latin-700-normal.woff2') format('woff2');
 }
-/* The Latin half of the title face. Restricted to Latin so CJK falls through
-   to 明朝; the optical-size axis gives large sizes their display cut. */
-@font-face {
-  font-family: 'Newsreader';
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('../assets/fonts/newsreader-latin-opsz-normal.woff2') format('woff2-variations');
-  unicode-range: U+0020-007E, U+00A0-00FF, U+2010-2015, U+2018-201D, U+2026;
-}
 
 :root {
   --font-sys: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --font-word: 'Andika', -apple-system, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
   --font-ui: var(--font-sys);
   --font-zh: var(--font-sys);
-  /* titles: 明朝, Latin and figures from Newsreader. The name --font-kai is
-     kept from v4 so every heading follows. */
-  --font-kai: 'Newsreader', 'Songti TC', 'Noto Serif TC', 'Source Han Serif TC', 'PMingLiU', serif;
-  --font-fig: 'Newsreader', 'Songti TC', 'Noto Serif TC', serif;
+  /* titles are the system sans, heavy (the name is v4's) */
+  --font-kai: var(--font-sys);
+  /* figures: SF Pro Rounded, tabular */
+  --font-fig: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'PingFang TC', system-ui, sans-serif;
   --font-mono: var(--font-sys);
 
   --step--2: 0.75rem;
@@ -87,180 +79,122 @@
   --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
 
   --radius-sm: 10px;
-  --radius: 12px;
-  --radius-lg: 22px;
+  --radius: 14px;
+  --radius-lg: 24px;
   --radius-xl: 28px;
   --radius-pill: 999px;
-  --r-panel: 22px;
-  --r-control: 15px;
+  --r-panel: 24px;
+  --r-control: 16px;
   --r-inset: 12px;
 
-  /* where the light is (Backdrop.vue keeps these current) */
   --lx: 22%;
   --ly: 240px;
 
-  /* the paper the content rests on; the sky above it is painted */
-  --bg:        #f0eee9;
+  /* 生成: the paper */
+  --paper-1:     #FBF6EC;
+  --paper-2:     #F2E9DA;
+  --bg:          #F6F0E4;
+  --paper:       #F6F0E4;
 
-  /* labels: 墨, a little toward 藍 so it sits in the scene's air */
-  --ink:         #1c2229;
-  --ink-2:       #4d555e;
-  --ink-3:       #838a92;
-  --rule:        rgba(28, 40, 58, 0.11);
-  --rule-strong: rgba(28, 40, 58, 0.22);
+  /* 墨 */
+  --ink:         #2B2622;
+  --ink-2:       rgba(58, 46, 38, 0.74);
+  --ink-3:       rgba(58, 46, 38, 0.52);
+  --rule:        rgba(58, 46, 38, 0.1);
+  --rule-strong: rgba(58, 46, 38, 0.24);
+  --edge:        rgba(58, 46, 38, 0.2);
+  --hi:          rgba(255, 255, 255, 0.98);
 
-  /* glass, content weight: thin, blurred, lit from the light */
-  --paper:       #f4f3ef;
-  --surface:     rgba(255, 255, 255, 0.54);
-  --surface-solid: #f8f7f4;
-  --surface-2:   rgba(28, 40, 58, 0.06);
-  --surface-3:   rgba(28, 40, 58, 0.12);
-  --sheen:       rgba(255, 255, 255, 0.6);
-  --rim:         inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 0.5px rgba(255, 255, 255, 0.6), 0 0 0 0.5px rgba(28, 40, 58, 0.07);
+  /* warm white glass */
+  --surface:       rgba(255, 252, 247, 0.84);
+  --surface-solid: #FDFAF4;
+  --surface-2:     rgba(58, 46, 38, 0.055);
+  --surface-3:     rgba(58, 46, 38, 0.11);
+  --sheen:         rgba(255, 255, 255, 0.6);
+  /* the edge of a card: white light top-left, a line of gold bottom-right */
+  --rim:
+    inset 1.5px 1.5px 0 0 var(--hi),
+    inset -1.2px -1.2px 0 0 rgba(192, 150, 63, 0.5),
+    inset 0 0 0 4px rgba(255, 255, 255, 0.14),
+    0 0 0 0.5px var(--edge);
 
-  /* glass, control weight: tab bar, headers, sheets */
-  --glass:       rgba(255, 255, 255, 0.46);
-  --glass-thick: rgba(250, 250, 248, 0.8);
-  --glass-solid: #f6f5f1;
-  --glass-rim:   inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.25), inset 0 0 0 0.5px rgba(255, 255, 255, 0.65), 0 0 0 0.5px rgba(28, 40, 58, 0.09);
+  /* floating glass: tab bar, headers, sheets */
+  --glass:       rgba(255, 252, 246, 0.66);
+  --glass-thick: rgba(253, 250, 244, 0.92);
+  --glass-solid: #FBF7EF;
+  --glass-rim:   inset 0 1.5px 0 0 var(--hi), inset 0 -1.5px 0 0 rgba(255, 255, 255, 0.7), inset 0 0 14px 0 rgba(255, 255, 255, 0.4), 0 0 0 0.5px var(--edge);
   --nav-bg:      var(--glass);
 
   /* staff ruling */
-  --line:        rgba(22, 94, 131, 0.24);
-  --line-base:   rgba(183, 40, 46, 0.5);
+  --line:        rgba(76, 96, 125, 0.26);
+  --line-base:   rgba(172, 77, 57, 0.5);
 
-  /* tint & semantic colours */
-  --pen:         #165e83;   /* 藍 */
-  --pen-hi:      #2a7aa3;   /* the lit top of a 藍 control */
+  /* 藍: links, selection */
+  --pen:         #4C607D;
+  --pen-hi:      #5B7BA8;
   --pen-ink:     #ffffff;
-  --pen-wash:    rgba(22, 94, 131, 0.1);
-  --pen-glow:    rgba(22, 94, 131, 0.42);
-  --redpen:      #b7282e;   /* 茜 */
-  --redpen-wash: rgba(183, 40, 46, 0.08);
-  --red-fill:    #b5463f;
-  --jade:        #316745;   /* 千歳緑 */
-  --jade-ink:    #2a5a3c;
-  --jade-wash:   rgba(126, 190, 165, 0.22);
-  --jade-edge:   rgba(49, 103, 69, 0.32);
-  --green:       #6f9e86;   /* 青磁, deepened for fills */
-  --amber:       #92602a;   /* 琥珀, text-safe */
-  --amber-wash:  rgba(191, 120, 58, 0.12);
-  --amber-edge:  rgba(191, 120, 58, 0.34);
-  --rose:        #b7282e;
-  --rose-wash:   rgba(183, 40, 46, 0.08);
-  --rose-edge:   rgba(183, 40, 46, 0.28);
-  /* v5.2: no second accent — the old violet role is the 藍 action colour */
+  --pen-wash:    rgba(91, 123, 168, 0.13);
+  --pen-glow:    rgba(76, 96, 125, 0.4);
+  /* 朱: wrong */
+  --redpen:      #AC4D39;
+  --redpen-wash: rgba(196, 84, 61, 0.1);
+  --red-fill:    #C4543D;
+  --rose:        #AC4D39;
+  --rose-wash:   rgba(196, 84, 61, 0.1);
+  --rose-edge:   rgba(196, 84, 61, 0.36);
+  --seal:        #C4543D;
+  /* 抹茶: right */
+  --jade:        #5A683B;
+  --jade-ink:    #4D5534;
+  --jade-wash:   rgba(134, 165, 82, 0.2);
+  --jade-edge:   rgba(119, 145, 74, 0.5);
+  --green:       #86A552;
+  /* 柿: caution, explanation */
+  --amber:       #9B5832;
+  --amber-wash:  rgba(208, 112, 58, 0.12);
+  --amber-edge:  rgba(208, 112, 58, 0.42);
   --violet:      var(--pen);
   --violet-wash: var(--pen-wash);
-  /* gold of the light itself: the level, the streak, a record */
-  --gold:        #a9781f;
-  --gold-fill:   #e2bd62;
-  --gold-wash:   rgba(226, 189, 98, 0.24);
+  /* 金 */
+  --gold:        #C0963F;
+  --gold-ink:    #F6E3B0;
+  --gold-fill:   #D2A03F;
+  --gold-wash:   rgba(210, 160, 63, 0.18);
 
-  /* word-part marks: 鴇 / 芥子 / 秘色 */
-  --hl-yellow:   rgba(208, 175, 76, 0.36);
-  --hl-pink:     rgba(214, 140, 150, 0.32);
-  --hl-blue:     rgba(110, 160, 182, 0.3);
-  --hl-green:    rgba(126, 190, 165, 0.34);
-  --sun:         #e2bd62;
-  --sun-edge:    #b99b45;
-  --sun-ink:     #282725;
-  --sun-wash:    rgba(208, 175, 76, 0.26);
+  /* word-part marks: 紅梅 / 山吹 / 藍 / 抹茶 */
+  --hl-yellow:   rgba(210, 160, 63, 0.34);
+  --hl-pink:     rgba(213, 138, 144, 0.32);
+  --hl-blue:     rgba(91, 123, 168, 0.24);
+  --hl-green:    rgba(134, 165, 82, 0.3);
+  --sun:         #D2A03F;
+  --sun-edge:    #B78C3A;
+  --sun-ink:     #2B2622;
+  --sun-wash:    rgba(210, 160, 63, 0.26);
 
-  --t-prefix: #1c2229; --t-prefix-bg: var(--hl-pink);   --t-prefix-edge: rgba(190, 110, 120, 0.6);
-  --t-root:   #1c2229; --t-root-bg:   var(--hl-yellow); --t-root-edge:   rgba(176, 145, 60, 0.7);
-  --t-suffix: #1c2229; --t-suffix-bg: var(--hl-blue);   --t-suffix-edge: rgba(80, 130, 155, 0.6);
-  --t-base:   #1c2229; --t-base-bg:   transparent;      --t-base-edge:   var(--rule-strong);
+  --t-prefix: #2B2622; --t-prefix-bg: var(--hl-pink);   --t-prefix-edge: rgba(186, 122, 126, 0.7);
+  --t-root:   #2B2622; --t-root-bg:   var(--hl-yellow); --t-root-edge:   rgba(183, 140, 58, 0.75);
+  --t-suffix: #2B2622; --t-suffix-bg: var(--hl-blue);   --t-suffix-edge: rgba(83, 109, 147, 0.65);
+  --t-base:   #2B2622; --t-base-bg:   transparent;      --t-base-edge:   var(--rule-strong);
 
-  --slab:        rgba(24, 32, 44, 0.9);    /* 墨 panel */
-  --slab-ink:    #f1f0ec;
+  /* 漆: the black-lacquer button */
+  --lacquer:     linear-gradient(180deg, #4A433D 0%, #2E2925 55%, #1D1A17 100%);
+  --lacquer-rim: inset 0 1.5px 0 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 0 rgba(255, 255, 255, 0.1), 0 0 0 0.5px rgba(12, 11, 10, 0.7), 0 12px 22px -12px rgba(29, 26, 23, 0.62), 0 3px 6px -2px rgba(29, 26, 23, 0.26);
+  --slab:        #2E2925;
+  --slab-ink:    #F6E3B0;
 
-  /* shadows take the colour of the range, not of soot */
-  --shadow-1: 0 1px 2px rgba(30, 44, 70, 0.05), 0 14px 30px -18px rgba(30, 44, 70, 0.3);
-  --shadow-2: 0 2px 6px rgba(30, 44, 70, 0.06), 0 22px 44px -20px rgba(30, 44, 70, 0.38);
-  --shadow-3: 0 30px 64px -24px rgba(30, 44, 70, 0.45);
+  /* shadows are tea-coloured */
+  --shadow-1: 0 1px 1.5px rgba(58, 46, 38, 0.07), 0 20px 36px -24px rgba(58, 46, 38, 0.4), 0 8px 16px -10px rgba(58, 46, 38, 0.1);
+  --shadow-2: 0 2px 5px rgba(58, 46, 38, 0.08), 0 26px 46px -24px rgba(58, 46, 38, 0.46);
+  --shadow-3: 0 30px 60px -24px rgba(58, 46, 38, 0.5);
 
-  --focus: #165e83;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --focus: #5B7BA8;
   color-scheme: light;
 }
 
-/* Learners keep their colour for small marks; the sky and range are tinted
-   in scene.js. */
-:root                         { --a1: #c4979b; --a2: #8fadb9; --a3: #c4a862; }
-:root[data-learner="pink"]    { --a1: #c98f9c; --a2: #e6cdd3; --a3: #a892b0; }
-:root[data-learner="blue"]    { --a1: #5f97a8; --a2: #c2dbe0; --a3: #86ab9c; }
-:root[data-learner="yellow"]  { --a1: #c39f4c; --a2: #ecdfba; --a3: #b59f7c; }
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-/* 月夜: night blue, not soot. Glass is thin and cool; the moon lights it. */
-    --bg: #0c1118;
-    --ink: #e9edf4; --ink-2: rgba(233, 237, 244, 0.72); --ink-3: rgba(233, 237, 244, 0.46);
-    --rule: rgba(200, 216, 246, 0.1); --rule-strong: rgba(200, 216, 246, 0.2);
-    --paper: #0c1118; --surface: rgba(44, 58, 84, 0.42); --surface-solid: #18202d;
-    --surface-2: rgba(200, 216, 246, 0.07); --surface-3: rgba(200, 216, 246, 0.14);
-    --sheen: rgba(170, 196, 242, 0.13);
-    --rim: inset 0 1px 0 rgba(214, 228, 255, 0.16), inset 0 0 0 0.5px rgba(214, 228, 255, 0.08);
-    --glass: rgba(34, 46, 68, 0.5); --glass-thick: rgba(21, 28, 41, 0.84); --glass-solid: #161d29;
-    --glass-rim: inset 0 1px 0 rgba(214, 228, 255, 0.18), inset 0 0 0 0.5px rgba(214, 228, 255, 0.1);
-    --line: rgba(143, 180, 214, 0.28); --line-base: rgba(214, 110, 110, 0.5);
-    --pen: #3f7ea3; --pen-hi: #4a8ab0; --pen-ink: #ffffff; --pen-wash: rgba(110, 165, 205, 0.17); --pen-glow: rgba(70, 140, 190, 0.5);
-    --redpen: #de8a80; --redpen-wash: rgba(222, 138, 128, 0.14); --red-fill: #a9524a;
-    --jade: #93c8ac; --jade-ink: #a8d4bd; --jade-wash: rgba(126, 190, 165, 0.15); --jade-edge: rgba(126, 190, 165, 0.38);
-    --green: #5e8a74;
-    --amber: #d8aa6e; --amber-wash: rgba(216, 170, 110, 0.14); --amber-edge: rgba(216, 170, 110, 0.36);
-    --rose: #de8a80; --rose-wash: rgba(222, 138, 128, 0.14); --rose-edge: rgba(222, 138, 128, 0.36);
-    --violet: var(--pen); --violet-wash: var(--pen-wash);
-    --gold: #e3c57c; --gold-fill: #cfae5a; --gold-wash: rgba(226, 189, 98, 0.16);
-    --hl-yellow: rgba(208, 175, 76, 0.3); --hl-pink: rgba(214, 140, 150, 0.3);
-    --hl-blue: rgba(110, 160, 182, 0.32); --hl-green: rgba(126, 190, 165, 0.28);
-    --sun: #cfae5a; --sun-edge: #a68c40; --sun-ink: #16181c; --sun-wash: rgba(208, 175, 76, 0.22);
-    --t-prefix: #e9edf4; --t-prefix-edge: rgba(214, 140, 150, 0.7);
-    --t-root: #e9edf4; --t-root-edge: rgba(208, 175, 76, 0.7);
-    --t-suffix: #e9edf4; --t-suffix-edge: rgba(110, 160, 182, 0.7);
-    --t-base: #e9edf4; --t-base-edge: var(--rule-strong);
-    --slab: rgba(52, 66, 94, 0.62); --slab-ink: #e9edf4;
-    --shadow-1: 0 1px 2px rgba(0, 4, 12, 0.3), 0 14px 32px -16px rgba(0, 4, 12, 0.7);
-    --shadow-2: 0 20px 44px -18px rgba(0, 4, 12, 0.78);
-    --shadow-3: 0 30px 64px -24px rgba(0, 4, 12, 0.86);
-    --focus: #7fb2d6;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-/* 月夜: night blue, not soot. Glass is thin and cool; the moon lights it. */
-  --bg: #0c1118;
-  --ink: #e9edf4; --ink-2: rgba(233, 237, 244, 0.72); --ink-3: rgba(233, 237, 244, 0.46);
-  --rule: rgba(200, 216, 246, 0.1); --rule-strong: rgba(200, 216, 246, 0.2);
-  --paper: #0c1118; --surface: rgba(44, 58, 84, 0.42); --surface-solid: #18202d;
-  --surface-2: rgba(200, 216, 246, 0.07); --surface-3: rgba(200, 216, 246, 0.14);
-  --sheen: rgba(170, 196, 242, 0.13);
-  --rim: inset 0 1px 0 rgba(214, 228, 255, 0.16), inset 0 0 0 0.5px rgba(214, 228, 255, 0.08);
-  --glass: rgba(34, 46, 68, 0.5); --glass-thick: rgba(21, 28, 41, 0.84); --glass-solid: #161d29;
-  --glass-rim: inset 0 1px 0 rgba(214, 228, 255, 0.18), inset 0 0 0 0.5px rgba(214, 228, 255, 0.1);
-  --line: rgba(143, 180, 214, 0.28); --line-base: rgba(214, 110, 110, 0.5);
-  --pen: #3f7ea3; --pen-hi: #4a8ab0; --pen-ink: #ffffff; --pen-wash: rgba(110, 165, 205, 0.17); --pen-glow: rgba(70, 140, 190, 0.5);
-  --redpen: #de8a80; --redpen-wash: rgba(222, 138, 128, 0.14); --red-fill: #a9524a;
-  --jade: #93c8ac; --jade-ink: #a8d4bd; --jade-wash: rgba(126, 190, 165, 0.15); --jade-edge: rgba(126, 190, 165, 0.38);
-  --green: #5e8a74;
-  --amber: #d8aa6e; --amber-wash: rgba(216, 170, 110, 0.14); --amber-edge: rgba(216, 170, 110, 0.36);
-  --rose: #de8a80; --rose-wash: rgba(222, 138, 128, 0.14); --rose-edge: rgba(222, 138, 128, 0.36);
-  --violet: var(--pen); --violet-wash: var(--pen-wash);
-  --gold: #e3c57c; --gold-fill: #cfae5a; --gold-wash: rgba(226, 189, 98, 0.16);
-  --hl-yellow: rgba(208, 175, 76, 0.3); --hl-pink: rgba(214, 140, 150, 0.3);
-  --hl-blue: rgba(110, 160, 182, 0.32); --hl-green: rgba(126, 190, 165, 0.28);
-  --sun: #cfae5a; --sun-edge: #a68c40; --sun-ink: #16181c; --sun-wash: rgba(208, 175, 76, 0.22);
-  --t-prefix: #e9edf4; --t-prefix-edge: rgba(214, 140, 150, 0.7);
-  --t-root: #e9edf4; --t-root-edge: rgba(208, 175, 76, 0.7);
-  --t-suffix: #e9edf4; --t-suffix-edge: rgba(110, 160, 182, 0.7);
-  --t-base: #e9edf4; --t-base-edge: var(--rule-strong);
-  --slab: rgba(52, 66, 94, 0.62); --slab-ink: #e9edf4;
-  --shadow-1: 0 1px 2px rgba(0, 4, 12, 0.3), 0 14px 32px -16px rgba(0, 4, 12, 0.7);
-  --shadow-2: 0 20px 44px -18px rgba(0, 4, 12, 0.78);
-  --shadow-3: 0 30px 64px -24px rgba(0, 4, 12, 0.86);
-  --focus: #7fb2d6;
-  color-scheme: dark;
-}
+/* each learner keeps a colour for small marks: 藍 (Dai), 紅梅 (Xin) */
+:root                       { --a1: #5B7BA8; --a2: #C7D1DD; --a3: #86A552; }
+:root[data-learner="pink"]  { --a1: #D58A90; --a2: #F1D6D5; --a3: #D2A03F; }
 
 /* ---------- reset ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -270,7 +204,7 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   font-family: var(--font-ui);
-  background-color: var(--bg);
+  background: linear-gradient(180deg, var(--paper-1), var(--paper-2)) fixed, var(--bg);
   color: var(--ink);
   line-height: 1.55;
   letter-spacing: -0.003em;
@@ -287,7 +221,7 @@ a { color: inherit; text-decoration: none; }
 ul, ol { list-style: none; }
 img, svg { display: block; max-width: 100%; }
 
-/* The scene behind every page is Backdrop.vue (fixed, static). */
+/* The scene behind every page is PixelScene.vue (fixed). */
 
 :focus-visible {
   outline: 2.5px solid var(--focus);
@@ -317,6 +251,8 @@ img, svg { display: block; max-width: 100%; }
     calc(env(safe-area-inset-bottom) + 108px);
 }
 .shell--flush { padding-left: 0; padding-right: 0; }
+/* a home screen has the stage at the bottom: leave the characters their strip */
+:root[data-stage="on"] .shell { padding-bottom: calc(env(safe-area-inset-bottom) + 200px); }
 
 /* ---------- typography utilities ---------- */
 /* A small sentence-case label. No caps, no tracking: it names what follows. */
@@ -329,13 +265,13 @@ img, svg { display: block; max-width: 100%; }
 .page-title {
   font-family: var(--font-kai);
   font-size: var(--step-4);
-  font-weight: 700;
-  letter-spacing: 0.015em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   line-height: 1.14;
   text-wrap: balance;
 }
 /* a figure set as display: the level, a score, the day's count */
-.fig { font-family: var(--font-fig); font-variant-numeric: lining-nums tabular-nums; font-weight: 500; letter-spacing: -0.01em; }
+.fig { font-family: var(--font-fig); font-variant-numeric: lining-nums tabular-nums; font-weight: 700; letter-spacing: -0.01em; }
 .section-title {
   font-family: var(--font-kai);
   font-size: var(--step-1);
@@ -345,65 +281,43 @@ img, svg { display: block; max-width: 100%; }
 .kai { font-family: var(--font-kai); }
 .muted { color: var(--ink-2); }
 .dim   { color: var(--ink-3); }
-.num   { font-family: var(--font-ui); font-variant-numeric: tabular-nums; font-weight: 600; }
+.num   { font-family: var(--font-fig); font-variant-numeric: tabular-nums; font-weight: 600; }
 .zh    { font-family: var(--font-zh); }
 /* a title stays 明朝 even where the markup also says .zh */
 .page-title.zh, .section-title.zh { font-family: var(--font-kai); }
 
-/* ---------- surfaces ---------- */
 /* ---------- materials ----------
-   Content panels get real blur. They are listed by class here, so the scoped
-   components keep their own layout and only the material is decided in one
-   place. Per-row items (word lists, Wordle cells, tiles) are left out on
-   purpose: dozens of blurred rows would cost every scroll frame.
-   Safari ignores custom properties inside -webkit-backdrop-filter, so the
-   values are literal. */
-.card {
-  background: radial-gradient(130% 110px at var(--lx) 0, var(--sheen), transparent 70%), var(--surface);
+   A content panel is warm white glass. Its quality is all at the edge: white
+   light along the top and left, a line of gold along the bottom and right,
+   a soft band of light inside (thickness), a tea-coloured shadow under it.
+   Panels are NOT blurred: the scene behind them is nearly bare paper by the
+   time it reaches them, and it moves — re-blurring twenty panels every frame
+   is the one thing that would make the page stutter. Only what floats over
+   content (tab bar, header, sheet, toast) is real glass.
+   Listed by class, so the scoped components keep their own layout and the
+   material is decided in one place. */
+.card, .qbox, .wcard, .missbox, .ask, .gs__missed, .reader, .rq, .prac, .quest, .pl, .titem, .qitem, .game, .fam, .me__card, .probe__card, .book, .sum__verdict, .report, .sum__cell, .grp, .scene, .now {
+  background:
+    radial-gradient(120% 90px at 0% 0%, rgba(255, 255, 255, 0.5), transparent 60%),
+    linear-gradient(162deg, rgba(255, 253, 249, 0.94) 0%, rgba(255, 252, 246, 0.84) 42%, rgba(255, 251, 244, 0.8) 70%, rgba(255, 252, 247, 0.88) 100%);
   border: 0;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--rim), var(--shadow-1);
+  border-radius: var(--r-panel);
+  box-shadow: var(--rim), inset 0 -20px 26px -24px rgba(58, 46, 38, 0.12), var(--shadow-1);
 }
 .card--pad { padding: var(--sp-4); }
 .card--flat { box-shadow: var(--rim); }
 
-/* ==========================================================================
-   Component layer — one material, one shape language, one set of states.
-
-   v5.1 still carried each screen's own idea of a card and an answer button
-   (bordered here, shadowed there, green fill in one game, outlined green in
-   the next). The scoped styles now keep only layout; what a panel, a choice
-   and a state look like is decided here, once.
-
-     panel    radius 20 · thin glass fill · light along the top edge
-     choice   radius 14 · same fill, lighter shadow · press = scale .97
-     inset    radius 12 · a tint inside a panel, no shadow
-     chrome   capsules (tab bar, header) and the 28px sheet
-
-   States are the same everywhere: selected = 藍 outline, right = 青磁 wash +
-   千歳緑 text, wrong = 茜 wash + strike, mute = 40%.
-   ========================================================================== */
-.card, .qbox, .wcard, .missbox, .ask, .gs__missed, .reader, .rq, .prac, .quest, .pl, .titem, .qitem, .game, .fam, .me__card, .probe__card, .book, .sum__verdict, .report, .sum__cell, .grp, .scene {
-  /* the wash of light along the top edge sits where the light is (--lx) */
-  background: radial-gradient(130% 110px at var(--lx) 0, var(--sheen), transparent 70%), var(--surface);
-  border: 0;
-  border-radius: var(--r-panel);
-  box-shadow: var(--rim), var(--shadow-1);
-}
+/* a choice: the same glass, smaller, with a lighter shadow; a press sinks it */
 .opt, .optw, .gopt, .popt, .qopt, .dopt, .quiz__opt, .mcard, .opt-card, .zone, .tile, .topic, .seqcard {
-  background: var(--surface);
+  background: linear-gradient(180deg, rgba(255, 254, 251, 0.96), rgba(255, 251, 244, 0.84));
   border: 0;
   border-radius: var(--r-control);
-  box-shadow: var(--rim), 0 1px 2px rgba(30, 44, 70, 0.05), 0 8px 18px -12px rgba(30, 44, 70, 0.3);
+  box-shadow: inset 0 1.5px 0 0 var(--hi), inset -1px -1px 0 0 rgba(192, 150, 63, 0.34), 0 0 0 0.5px var(--edge), 0 1px 1.5px rgba(58, 46, 38, 0.07), 0 10px 18px -12px rgba(58, 46, 38, 0.36);
   color: var(--ink);
-  transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.2s, box-shadow 0.2s, opacity 0.2s, color 0.2s;
+  transition: transform 0.4s var(--spring), background 0.2s, box-shadow 0.2s, opacity 0.2s, color 0.2s;
 }
-.opt:active:not(:disabled), .optw:active:not(:disabled), .gopt:active:not(:disabled), .popt:active:not(:disabled), .qopt:active:not(:disabled), .dopt:active:not(:disabled), .quiz__opt:active:not(:disabled), .mcard:active:not(:disabled), .opt-card:active:not(:disabled), .zone:active:not(:disabled), .tile:active:not(:disabled), .topic:active:not(:disabled), .seqcard:active:not(:disabled) { transform: scale(0.97); transition-duration: 0.08s; }
+.opt:active:not(:disabled), .optw:active:not(:disabled), .gopt:active:not(:disabled), .popt:active:not(:disabled), .qopt:active:not(:disabled), .dopt:active:not(:disabled), .quiz__opt:active:not(:disabled), .mcard:active:not(:disabled), .opt-card:active:not(:disabled), .zone:active:not(:disabled), .tile:active:not(:disabled), .topic:active:not(:disabled), .seqcard:active:not(:disabled) { transform: scale(0.965) translateY(1px); transition-duration: 0.08s; }
 .opt:disabled, .optw:disabled, .gopt:disabled, .popt:disabled, .qopt:disabled, .dopt:disabled, .quiz__opt:disabled, .mcard:disabled, .opt-card:disabled, .zone:disabled, .tile:disabled, .topic:disabled, .seqcard:disabled { cursor: default; }
-.card, .qbox, .wcard, .missbox, .ask, .gs__missed, .reader, .rq, .prac, .quest, .pl, .game, .fam, .me__card, .probe__card, .book, .sum__verdict, .report, .sum__cell, .grp, .scene, .opt, .optw, .gopt, .popt, .qopt, .dopt, .quiz__opt, .opt-card, .zone {
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  backdrop-filter: blur(22px) saturate(140%);
-}
 
 /* states */
 .opt--sel, .optw--sel, .gopt--sel, .popt--sel, .qopt--sel, .dopt--sel, .quiz__opt--sel, .mcard--sel, .opt-card--sel, .zone--sel, .tile--sel, .topic--sel, .seqcard--sel, .ask--sel, .topic--on {
@@ -421,7 +335,7 @@ img, svg { display: block; max-width: 100%; }
 /* word tiles you pick up and place: one look in every drill and game */
 .wtile, .tok, .tapw {
   background: var(--surface-solid); border: 0; border-radius: 10px;
-  box-shadow: var(--rim), 0 1px 2px rgba(30, 44, 70, 0.07), 0 5px 12px -8px rgba(30, 44, 70, 0.3);
+  box-shadow: inset 0 1.5px 0 0 var(--hi), inset -1px -1px 0 0 rgba(192, 150, 63, 0.3), 0 0 0 0.5px var(--edge), 0 5px 12px -8px rgba(58, 46, 38, 0.4);
   color: var(--ink);
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.2s, box-shadow 0.2s;
 }
@@ -431,40 +345,27 @@ img, svg { display: block; max-width: 100%; }
 .tapw--miss { background: var(--amber-wash); box-shadow: inset 0 0 0 1.5px var(--amber-edge); }
 /* where tiles go: an inset well with a dashed edge, the one place dashes mean "empty" */
 .build, .built { background: var(--surface-2); border: 1.5px dashed var(--rule-strong); border-radius: var(--r-control); }
-:root[data-theme="dark"] .wtile, :root[data-theme="dark"] .tok, :root[data-theme="dark"] .tapw { background: var(--surface-3); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.wtile, .tok, .tapw) { background: var(--surface-3); } }
-
 /* section headings (H2): 明朝 is for page and section titles only */
 .sec__t, .quest__title, .sec, .grp__title, .chart__title, .section-title {
-  font-family: var(--font-kai); font-size: 1.25rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.3; color: var(--ink);
+  font-family: var(--font-kai); font-size: 1.2rem; font-weight: 800; letter-spacing: -0.005em; line-height: 1.3; color: var(--ink);
 }
 
 /* content pictures (emoji) muted to sit with the palette */
-.pic__emoji, .opt__pic, .mcard__pic, .scene, .gg__scene, .rec__cover, .book__cover, .res__cover { filter: saturate(0.72) contrast(0.97); }
+.pic__emoji, .opt__pic, .mcard__pic, .scene, .gg__scene, .rec__cover, .book__cover, .res__cover { filter: saturate(0.78) sepia(0.08); }
 
-/* control glass: thicker, floating over everything */
+/* floating glass: the only blurred surfaces */
 .glass {
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(28px) saturate(145%);
-  backdrop-filter: blur(28px) saturate(145%);
-  box-shadow: var(--glass-rim), var(--shadow-2);
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.8), rgba(255, 251, 244, 0.58));
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: var(--glass-rim), inset 0 -12px 16px -14px rgba(58, 46, 38, 0.18), 0 14px 28px -14px rgba(58, 46, 38, 0.45), 0 3px 6px -2px rgba(58, 46, 38, 0.1);
 }
 .glass--thick { background: var(--glass-thick); }
-
-/* without blur (old browsers, 設定 › 玻璃效果 › 簡化, reduce transparency),
-   every material turns into a near-solid fill: legible first */
-@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  :root { --surface: rgba(251, 251, 249, 0.9); --glass: rgba(248, 247, 244, 0.95); --glass-thick: rgba(248, 247, 244, 0.97); }
-}
-:root[data-glass="lite"] { --surface: rgba(251, 251, 249, 0.9); --glass: rgba(248, 247, 244, 0.95); --glass-thick: rgba(248, 247, 244, 0.97); }
-:root[data-glass="lite"][data-theme="dark"] { --surface: rgba(26, 34, 48, 0.93); --glass: rgba(22, 29, 41, 0.95); --glass-thick: rgba(22, 29, 41, 0.97); }
-@media (prefers-color-scheme: dark) {
-  :root[data-glass="lite"]:not([data-theme="light"]) { --surface: rgba(26, 34, 48, 0.93); --glass: rgba(22, 29, 41, 0.95); --glass-thick: rgba(22, 29, 41, 0.97); }
-}
+/* 設定 › 玻璃效果 › 簡化, or reduce transparency: no blur, near-solid fills */
+:root[data-glass="lite"] { --glass: rgba(251, 247, 239, 0.96); --glass-thick: rgba(251, 247, 239, 0.98); }
 :root[data-glass="lite"] *, :root[data-glass="lite"] *::before, :root[data-glass="lite"] *::after {
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
-/* prefers-reduced-transparency sets data-glass="lite" from settings.applyTheme (so dark mode gets its own fills) */
 @media (prefers-contrast: more) {
   .glass, .card { box-shadow: inset 0 0 0 1.5px var(--rule-strong), var(--shadow-1); }
 }
@@ -495,21 +396,26 @@ img, svg { display: block; max-width: 100%; }
   font-size: var(--step-0);
   letter-spacing: -0.01em;
   border: 0;
-  transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.15s ease, opacity 0.15s, box-shadow 0.15s;
-  user-select: none;
+  transition: transform 0.45s var(--spring), background 0.15s ease, opacity 0.15s, box-shadow 0.15s;
+  user-select: none; -webkit-user-select: none;
 }
 .btn:active:not(:disabled) { transform: scale(0.96); transition-duration: 0.08s; }
 .btn:disabled { opacity: 0.38; cursor: not-allowed; }
 
-/* the one filled control on a screen: 藍, lit from above, with its own
-   colour in the shadow under it */
+/* the one filled control on a screen: black lacquer, gold lettering */
 .btn--primary {
-  background: linear-gradient(180deg, var(--pen-hi), var(--pen) 62%); color: var(--pen-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 12px 24px -12px var(--pen-glow);
+  position: relative; background: var(--lacquer); color: var(--gold-ink); font-weight: 700;
+  box-shadow: var(--lacquer-rim);
 }
+.btn--primary::after {
+  content: ''; position: absolute; inset: 1.5px 12% auto 12%; height: 42%; border-radius: 999px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+}
+.btn--primary:disabled { background: var(--surface-3); color: var(--ink-3); box-shadow: inset 0 1px 2.5px rgba(58, 46, 38, 0.12); opacity: 1; }
+.btn--primary:disabled::after { display: none; }
 .btn--ink { background: var(--pen-wash); color: var(--pen); }
 
-.btn--ghost { background: var(--surface); color: var(--ink); box-shadow: var(--rim), var(--shadow-1); }
+.btn--ghost { background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 252, 246, 0.7)); color: var(--ink); box-shadow: inset 0 1.5px 0 0 #fff, 0 0 0 0.5px var(--edge), 0 8px 16px -10px rgba(58, 46, 38, 0.4); }
 .btn--ghost:active:not(:disabled) { background: var(--surface-2); }
 .btn--quiet { background: transparent; color: var(--pen); }
 .btn--quiet:active:not(:disabled) { background: var(--surface-2); }
@@ -550,15 +456,15 @@ img, svg { display: block; max-width: 100%; }
   width: 100%;
   min-height: 50px;
   padding: 0 var(--sp-4);
-  background: var(--surface);
+  background: rgba(255, 253, 249, 0.9);
   border: 0;
   border-radius: var(--radius);
-  box-shadow: var(--rim), inset 0 0 0 1px var(--rule);
+  box-shadow: inset 0 1.5px 3px rgba(58, 46, 38, 0.1), inset 0 0 0 1px var(--rule-strong), 0 1px 0 rgba(255, 255, 255, 0.8);
   color: var(--ink);
   font-size: var(--step-0);
   transition: box-shadow 0.15s;
 }
-.input:focus { outline: none; box-shadow: var(--rim), inset 0 0 0 1.5px var(--focus), 0 0 0 4px var(--pen-wash); }
+.input:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--focus), 0 0 0 4px var(--pen-wash); }
 .input--mono { font-family: var(--font-mono); font-size: var(--step--1); }
 textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-height: 1.6; }
 
@@ -589,7 +495,7 @@ textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-
 
 /* ---------- progress ---------- */
 .bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.bar__fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--green), var(--jade)); transition: width 0.5s cubic-bezier(0.3, 1, 0.4, 1); }
+.bar__fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #a3ba7a, var(--green)); transition: width 0.5s cubic-bezier(0.3, 1, 0.4, 1); }
 .bar__fill--amber { background: var(--amber); }
 
 /* ---------- divider ---------- */
@@ -630,7 +536,7 @@ textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-
   pointer-events: none;
 }
 .toast {
-  background: rgba(22, 30, 42, 0.84); color: #f1f0ec;
+  background: rgba(46, 41, 37, 0.9); color: var(--gold-ink);
   -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   padding: var(--sp-3) var(--sp-5); border-radius: var(--radius-pill);
   font-size: var(--step--1); font-weight: 500;
@@ -638,30 +544,20 @@ textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-
   display: flex; align-items: center; justify-content: center; gap: var(--sp-2);
   animation: toast-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1);
 }
-.toast--err { background: rgba(150, 44, 40, 0.9); color: #fff; }
+.toast--err { background: rgba(160, 71, 63, 0.94); color: #fff; }
 @keyframes toast-in { from { transform: translateY(16px) scale(0.92); opacity: 0; } }
 
 /* ---------- sentence roles (Grammar Studio) ----------
    One colour per job in the sentence, used for slot frames and placed blocks.
    Loosely after the Montessori grammar symbols: the verb is always red. */
 :root {
-  --role-s: #2563eb; --role-s-wash: rgba(37, 99, 235, 0.10);
-  --role-v: #dc2626; --role-v-wash: rgba(220, 38, 38, 0.10);
-  --role-o: #15803d; --role-o-wash: rgba(21, 128, 61, 0.10);
-  --role-c: #7c3aed; --role-c-wash: rgba(124, 58, 237, 0.10);
-  --role-p: #b45309; --role-p-wash: rgba(180, 83, 9, 0.10);
-  --role-t: #0e7490; --role-t-wash: rgba(14, 116, 144, 0.10);
-  --role-x: #6b7280; --role-x-wash: rgba(107, 114, 128, 0.10);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --role-s: #7aa7ff; --role-v: #ff7b7b; --role-o: #5fd38a; --role-c: #b79cff;
-    --role-p: #f5b143; --role-t: #4fd1e8; --role-x: #a3a9b4;
-  }
-}
-:root[data-theme="dark"] {
-  --role-s: #7aa7ff; --role-v: #ff7b7b; --role-o: #5fd38a; --role-c: #b79cff;
-  --role-p: #f5b143; --role-t: #4fd1e8; --role-x: #a3a9b4;
+  --role-s: #4C607D; --role-s-wash: rgba(91, 123, 168, 0.14);
+  --role-v: #AC4D39; --role-v-wash: rgba(196, 84, 61, 0.12);
+  --role-o: #697C43; --role-o-wash: rgba(134, 165, 82, 0.16);
+  --role-c: #6D607C; --role-c-wash: rgba(140, 123, 166, 0.14);
+  --role-p: #9B5832; --role-p-wash: rgba(208, 112, 58, 0.12);
+  --role-t: #597B7A; --role-t-wash: rgba(111, 163, 164, 0.16);
+  --role-x: #6E655C; --role-x-wash: rgba(110, 101, 92, 0.1);
 }
 .role--S { --rc: var(--role-s); --rw: var(--role-s-wash); }
 .role--V { --rc: var(--role-v); --rw: var(--role-v-wash); }
@@ -704,10 +600,10 @@ textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-
 
 /* a piece you can pick up (games, build): a glass tile with the mark on it */
 button.lt, .lt--piece {
-  background: var(--surface);
+  background: linear-gradient(180deg, rgba(255, 254, 251, 0.96), rgba(255, 251, 244, 0.84));
   border: 0;
   border-radius: 12px;
-  box-shadow: var(--rim), var(--shadow-1);
+  box-shadow: inset 0 1.5px 0 0 var(--hi), inset -1px -1px 0 0 rgba(192, 150, 63, 0.34), 0 0 0 0.5px var(--edge), 0 8px 16px -10px rgba(58, 46, 38, 0.36);
   padding: 0.3em 0.6em;
   cursor: pointer;
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 0.15s ease, opacity 0.15s;

@@ -25,7 +25,9 @@ import { inlineMd } from '@/lib/format'
 const props = defineProps({
   item: { type: Object, required: true },
   seed: { type: Number, default: 1 },
-  showPoint: { type: Boolean, default: true }
+  showPoint: { type: Boolean, default: true },
+  /** the weekend paper: one attempt, no feedback — it comes after the whole paper */
+  exam: { type: Boolean, default: false }
 })
 const emit = defineEmits(['answer', 'next'])
 
@@ -68,6 +70,12 @@ function reset () {
 
 function settle (ok) {
   if (settled.value) return
+  if (props.exam) {
+    sfx('tap')
+    emit('answer', { correct: ok, pointId: props.item.pointId, type: props.item.type, picked: picked.value })
+    emit('next')
+    return
+  }
   settled.value = true
   correct.value = ok
   if (props.item.type !== 'sort') sfx(ok ? 'good' : 'bad')
@@ -136,6 +144,22 @@ const explain = computed(() => {
   const it = props.item
   if (it.type === 'sort') return `${sortRight.value} / ${it.cards.length} 判斷正確。`
   return it.explain || ''
+})
+/**
+ * v7: why the option that was PICKED is wrong. Telling a learner the right
+ * answer leaves the idea that produced the wrong one untouched; each
+ * distractor of the new drills is a named misconception, and this is where
+ * it is named.
+ */
+const whyPicked = computed(() => {
+  const it = props.item
+  if (correct.value || !settled.value || it.type !== 'choice' || !Array.isArray(it.why) || picked.value == null) return null
+  const text = it.why[picked.value]
+  return text ? { option: it.options[picked.value], text } : null
+})
+const filled = computed(() => {
+  const it = props.item
+  return it.type === 'choice' && it.q ? it.q.replace('_____', it.options[it.answer]) : ''
 })
 
 watch(() => props.item, reset)
@@ -261,6 +285,8 @@ onMounted(reset)
     <!-- ===== feedback ===== -->
     <AnswerSheet v-if="settled" :right="correct" :title="correct ? '答對了' : '差一點'" :chars="(explain || '').length" @next="emit('next')">
       <span v-if="showPoint && point" class="fb__point zh">這題考：{{ point.title.split('：')[0] }}</span>
+      <p v-if="filled && !correct" class="fb__ans">{{ filled }}<span v-if="item.zh" class="fb__zh zh">{{ item.zh }}</span></p>
+      <p v-if="whyPicked" class="fb__why zh"><b class="en">{{ whyPicked.option }}</b> 為什麼不行：{{ whyPicked.text }}</p>
       <p v-if="item.type === 'order' && !correct" class="fb__ans">{{ item.answer }}</p>
       <p v-if="item.type === 'tap'" class="fb__ans">{{ item.answer }}</p>
       <p v-if="item.type === 'blocks' && !correct" class="fb__ans">{{ item.blocks.map(b => b[0]).join(' ') }}</p>
@@ -316,6 +342,9 @@ onMounted(reset)
 .fb__point { align-self: flex-start; font-size: var(--step--2); color: var(--ink-2); background: var(--sun-wash); padding: 2px 10px; border-radius: 999px; }
 .fb__ans { font-family: var(--font-word); font-size: var(--step-1); color: var(--jade-ink); }
 .fb__ex { font-size: var(--step-0); color: var(--ink-2); line-height: 1.65; }
+.fb__zh { display: block; font-size: var(--step--1); color: var(--ink-2); font-family: var(--font-zh); }
+.fb__why { padding: 9px 12px; border-radius: var(--r-inset); background: var(--amber-wash); font-size: var(--step--1); line-height: 1.6; }
+.fb__why b { font-family: var(--font-word); font-size: var(--step-0); color: var(--redpen); margin-right: 2px; }
 
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 </style>

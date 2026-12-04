@@ -10,6 +10,7 @@ import {
 import { measuredRetention } from '@/lib/pacing'
 import { recordConfusion, topConfusions, settleConfusion, pruneConfusions, contrastRound, isRealConfusion } from '@/lib/confusion'
 import { recordPart2, missedPart2 } from '@/lib/part2'
+import { streakWithRest } from '@/lib/exam'
 import PART2 from '@/data/part2'
 import { useWords } from './words'
 import { STAGE_SIZE, STAGE_UNLOCK_RATIO } from '@/config'
@@ -92,6 +93,13 @@ export const useProgress = defineStore('progress', () => {
 
   /** Graded reviews of the last 30 days: what retention is measured on. */
   const reviews = ref([])
+  /**
+   * v7: every word / listening miss of the last 30 days, resolved or not —
+   * what the notebook's diagnosis counts by cause (lib/explain.js). `errors`
+   * holds only the open ones, and a miss that has since been put right is
+   * still evidence of what kind of mistake the learner makes.
+   */
+  const missLog = ref([])
   /** target|chosen → { n, last, clean } (lib/confusion.js); this device, this learner. */
   const confusions = ref({})
   /** 應答聽力 record: item id → { right, wrong, last, lastRight } */
@@ -307,6 +315,18 @@ export const useProgress = defineStore('progress', () => {
     const pending = errors.value.filter(e =>
       String(e.id).startsWith('local-') && !onServer.has(`${e.kind}|${e.ref_id}|${Date.parse(e.created_at)}`))
     errors.value = [...pending, ...rows.filter(e => !gone.has(e.id))]
+
+    // the 30-day picture, for the diagnosis (best effort: the page works without it)
+    try {
+      const since = new Date(Date.now() - 30 * 86400000).toISOString()
+      const { data: hist } = await supabase
+        .from('error_log').select('kind, ref_id, payload, created_at')
+        .eq('user_id', auth.userId).in('kind', ['word', 'listen'])
+        .gte('created_at', since).order('created_at', { ascending: false }).limit(800)
+      const seen = new Set((hist || []).map(e => `${e.kind}|${e.ref_id}|${Date.parse(e.created_at)}`))
+      const local = missLog.value.filter(e => e.local && !seen.has(`${e.kind}|${e.ref_id}|${Date.parse(e.created_at)}`))
+      missLog.value = [...local, ...(hist || [])]
+    } catch { /* offline */ }
   }
 
   /* ------------------------------------------------------------------ *
@@ -522,13 +542,15 @@ export const useProgress = defineStore('progress', () => {
    * Call this once per word per sitting — repeats inside a sitting are
    * practice and must not reach the scheduler.
    */
-  function gradeCard (wordId, grade, { mode = 'card', elapsedMs = null, level } = {}) {
+  function gradeCard (wordId, grade, { mode = 'card', elapsedMs = null, level, keepRung = false, hold = false, cause = '', given = '', confusedWith = null } = {}) {
     const existing = cards.value.get(wordId) || newCard(wordId)
     // The word has had today's review already: this answer is practice. It
     // changes nothing in the schedule and nothing in the day's counts.
     if (reviewedToday(existing)) return existing
     const wasNew = existing.state === STATE.NEW
-    const updated = scheduleWord(existing, grade, Date.now(), { level })
+    // v7: 不知道 / a marked guess keeps the rung on a miss; a guess that
+    // lands does not climb (lib/wordsrs.js)
+    const updated = scheduleWord(existing, grade, Date.now(), { level, keepRung, hold })
 
     const next = new Map(cards.value)
     next.set(wordId, updated)
@@ -548,7 +570,12 @@ export const useProgress = defineStore('progress', () => {
     })
 
     if (grade === GRADE.AGAIN) {
-      logError('word', String(wordId), { mode })
+      // v7: the cause is what the notebook's 診斷 tab counts (lib/explain.js)
+      const payload = { mode }
+      if (cause) payload.cause = cause
+      if (given) payload.given = String(given).slice(0, 40)
+      if (confusedWith) payload.other = confusedWith
+      logError('word', String(wordId), payload)
     }
     return updated
   }
@@ -610,6 +637,7 @@ export const useProgress = defineStore('progress', () => {
   function logError (kind, refId, payload = {}) {
     const row = { kind, ref_id: String(refId), payload, created_at: new Date().toISOString() }
     errors.value = [{ ...row, id: `local-${Date.now()}-${Math.random()}` }, ...errors.value]
+    if (kind === 'word' || kind === 'listen') missLog.value = [{ ...row, local: true }, ...missLog.value]
     enqueue({ kind: 'error', row })
   }
 
@@ -722,6 +750,18 @@ export const useProgress = defineStore('progress', () => {
     return out.sort((a, b) => (b.lapses - a.lapses) || (hardness(b) - hardness(a))).slice(0, 60)
   })
 
+  /**
+   * v7 — leeches: words missed three times or more that are still not
+   * holding. Reviewing them again the same way is what has already failed
+   * three times; the notebook gives them a different treatment.
+   */
+  const leeches = computed(() =>
+    [...cards.value.values()]
+      .filter(c => (c.lapses || 0) >= 3 && !isMasteredV2(c))
+      .sort((a, b) => b.lapses - a.lapses)
+      .slice(0, 20)
+  )
+
   /** FSRS difficulty, whichever format the card is in. */
   function hardness (c) {
     if (!c || c.state === STATE.NEW) return 0
@@ -784,18 +824,10 @@ export const useProgress = defineStore('progress', () => {
   const streak = computed(() => {
     const done = new Set(history.value.filter(h => h.total_count > 0).map(h => h.day))
     if (today.value.total_count > 0) done.add(today.value.day)
-    let n = 0
-    let cursor = todayKey()
-    // Today not started yet should not break yesterday's streak.
-    if (!done.has(cursor)) {
-      cursor = todayKey(new Date(Date.now() - 86400000))
-      if (!done.has(cursor)) return 0
-    }
-    while (done.has(cursor)) {
-      n++
-      cursor = todayKey(new Date(new Date(cursor + 'T00:00:00').getTime() - 86400000))
-    }
-    return n
+    // v7: with the weekend paper on, Saturday and Sunday are rest days — a
+    // weekend with nothing done neither counts nor breaks the streak; the day
+    // the paper is taken counts like any other.
+    return streakWithRest(done, now.value, { rest: settings.state.weekendExam !== false })
   })
 
   const dayAccuracy = computed(() => {
@@ -815,6 +847,7 @@ export const useProgress = defineStore('progress', () => {
     history.value = []
     errors.value = []
     reviews.value = []
+    missLog.value = []
     confusions.value = {}
     part2Log.value = {}
     outbox = outbox.filter(i => !mine(i))
@@ -829,6 +862,7 @@ export const useProgress = defineStore('progress', () => {
     now, dayKey, tick, wake, refresh,
     reviews, retention30, retention7, weakestIds,
     listenErrors, unitErrors, resolveErrorsFor, clearListenErrors,
+    missLog, leeches,
     confusions, confusedPairs, drillablePairs, noteConfusion, settlePair, part2Log, part2Missed, notePart2,
     seenIds, dueCards, learningCards, stats, unlockedStage, streak, dayAccuracy,
     troubleWords, troubleWordIds, questionErrors, mistakeCount, clearWordErrors,

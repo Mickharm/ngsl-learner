@@ -50,13 +50,30 @@ import { GRADE, STATE } from './srs.js'
 export const V2_BASE = 100
 export const LADDER_TOP = 4
 
+/**
+ * v7: the rungs keep their keys and their stored levels (a card written by v6
+ * reads the same here, and the other way round), but three of the tasks
+ * changed — see lib/tasks.js for what each one now asks:
+ *
+ *   meaning  the word IN a sentence → pick the meaning       (was: the bare word)
+ *   recall   a sentence with a gap → pick the word, its own
+ *            family among the options                          (was: a gloss → pick a word)
+ *   cloze    type it with no first letter; or change its part
+ *            of speech; or complete its collocation            (was: type it, first letter given)
+ *
+ * `known` is what the learner is told a pass on that rung is worth: the first
+ * three are recognition, and the screen says so.
+ */
 export const LADDER = Object.freeze([
-  { level: 0, key: 'meaning', label: '看字選義', short: '認得' },
-  { level: 1, key: 'listen', label: '聽音選義', short: '聽得懂' },
-  { level: 2, key: 'recall', label: '看中文選字', short: '想得起' },
-  { level: 3, key: 'spell', label: '拼出來', short: '拼得出' },
-  { level: 4, key: 'cloze', label: '句中使用', short: '用得出' }
+  { level: 0, key: 'meaning', label: '看句選義', short: '認得', known: '認得' },
+  { level: 1, key: 'listen', label: '聽音選義', short: '聽得懂', known: '認得' },
+  { level: 2, key: 'recall', label: '句中選字', short: '選得出', known: '認得' },
+  { level: 3, key: 'spell', label: '拼出來', short: '拼得出', known: '會拼' },
+  { level: 4, key: 'cloze', label: '打出來', short: '用得出', known: '會用' }
 ])
+
+/** From this rung up the learner PRODUCES the word; below it they only recognise it. */
+export const PRODUCE_FROM = 3
 
 /**
  * Longest gap allowed before the next review, by ladder level.
@@ -68,7 +85,7 @@ export const LADDER = Object.freeze([
  * FSRS value; only the due date is held in, so the word climbs the ladder
  * before it earns long gaps.
  */
-export const LADDER_CAP_DAYS = Object.freeze([3, 7, 14, 30, 365])
+export const LADDER_CAP_DAYS = Object.freeze([2, 4, 8, 21, 365])
 
 /**
  * After a miss, the word is checked again within this many days whatever FSRS
@@ -200,14 +217,29 @@ function toFsrsCard (card, now) {
  * @param {object} [opt]
  * @param {number} [opt.level]  ladder level the answer was given at; defaults
  *                              to the card's current level
+ * @param {boolean} [opt.keepRung]  v7: the learner said 「不知道」 or marked
+ *                              the answer as a guess. A miss is still a miss
+ *                              for the memory model (AGAIN, back within two
+ *                              days), but the rung is kept: a confident wrong
+ *                              answer costs a rung, an honest one does not —
+ *                              so there is never a reason to gamble on a
+ *                              1-in-4.
+ * @param {boolean} [opt.hold]  v7: right, but marked as a guess. Graded HARD
+ *                              by the caller and the rung is not climbed: a
+ *                              lucky pick must not look like knowledge
+ *                              (confidence-weighted testing: Sparck, Bjork &
+ *                              Bjork 2016).
  */
-export function scheduleWord (card, grade, now = Date.now(), { level } = {}) {
+export function scheduleWord (card, grade, now = Date.now(), { level, keepRung = false, hold = false } = {}) {
   const base = migrateLegacy(card)
   const fc = toFsrsCard(base, now)
   const { card: nx } = scheduler.next(fc, new Date(now), GRADE_TO_RATING[grade] ?? Rating.Again)
 
   const at = clampLevel(level ?? ladderOf(base))
-  const nextLevel = grade === GRADE.AGAIN ? Math.max(0, at - 1) : Math.min(LADDER_TOP, at + 1)
+  // `hold`: right, but the learner said it was a guess — the rung is not earned
+  const nextLevel = grade === GRADE.AGAIN
+    ? (keepRung ? at : Math.max(0, at - 1))
+    : (hold ? at : Math.min(LADDER_TOP, at + 1))
 
   const fsrsDue = nx.due.getTime()
   const capDays = grade === GRADE.AGAIN ? Math.min(LAPSE_CAP_DAYS, LADDER_CAP_DAYS[nextLevel]) : LADDER_CAP_DAYS[nextLevel]
@@ -256,9 +288,9 @@ export function isMasteredV2 (card) {
  * @param {boolean} [a.hinted]     the learner asked for a letter / the answer
  * @param {string}  [a.mode]       ladder key, for the slow threshold
  */
-export function gradeFromAnswer ({ correct, elapsedMs = 0, hinted = false, mode = 'meaning' }) {
+export function gradeFromAnswer ({ correct, elapsedMs = 0, hinted = false, guessed = false, mode = 'meaning' }) {
   if (!correct) return GRADE.AGAIN
-  if (hinted) return GRADE.HARD
+  if (hinted || guessed) return GRADE.HARD
   if (elapsedMs > (SLOW_MS[mode] ?? 10000)) return GRADE.HARD
   return GRADE.GOOD
 }
@@ -280,25 +312,38 @@ export function modeFor (card, word) {
 }
 
 /**
- * An example sentence that contains the word in a form the learner can type.
- * Returns { before, answer, after, zh } or null.
+ * Every example sentence that contains the word in a form the learner can
+ * type, cut at the word: [{ before, answer, after, zh, en }].
+ *
+ * v7 returns all of them: a word reviewed five times used to be shown its
+ * first sentence five times, and "I know this card" is not "I know this
+ * word". The caller rotates through them (lib/tasks.js).
  */
-export function clozeSentence (word) {
+export function clozeSentences (word) {
   const head = String(word?.headword || '').toLowerCase()
-  if (!head) return null
+  if (!head) return []
   const forms = new Set([head, ...(word.family || []).map(f => String(f).toLowerCase())])
+  const out = []
   for (const ex of word.examples || []) {
     if (!ex?.en) continue
     const m = [...ex.en.matchAll(/[A-Za-z']+/g)].find(t => forms.has(t[0].toLowerCase()) && t[0].length >= 2)
     if (!m) continue
-    return {
+    out.push({
       before: ex.en.slice(0, m.index),
       answer: m[0],
       after: ex.en.slice(m.index + m[0].length),
-      zh: ex.zh || ''
-    }
+      zh: ex.zh || '',
+      en: ex.en,
+      // which of the word's meanings this sentence uses (0 = the first)
+      m: Number.isInteger(ex.m) ? ex.m : 0
+    })
   }
-  return null
+  return out
+}
+
+/** The first such sentence, or null (kept for the callers that want one). */
+export function clozeSentence (word) {
+  return clozeSentences(word)[0] || null
 }
 
 /** Two instants on the same calendar day, in the learner's own time zone. */

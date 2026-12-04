@@ -114,14 +114,111 @@ export async function resolveModel (key, preferred) {
   return best.name
 }
 
-async function callGemini ({ key, model, systemInstruction, prompt, schema, temperature = 0.7, signal, _retriedModel = false }) {
-  if (!key) throw new GeminiError('尚未設定 Gemini API Key，請到「設定」頁面填入。')
+/* ------------------------------------------------------------------ *
+ * Speed (v7)
+ *
+ * Measured on the owner's key, 2026-12-04, one batch of eight words' data /
+ * one three-line explanation:
+ *
+ *   gemini-3.8-flash, as the API runs it by default   36.0 s / 5.4 s
+ *   gemini-3.8-flash, thinking switched off           16.0 s / 2.1 s
+ *   gemini-3.5-flash-lite                               4.0 s / 0.6 s
+ *
+ * The model picker above prefers the newest flash, which since 3.x "thinks"
+ * before it answers unless told not to — and until now nothing told it not
+ * to. Every call the learner waits on therefore took the top row.
+ *
+ * Two tiers now:
+ *
+ *   fast   the newest flash-lite the key can call. Word data, look-ups,
+ *          explanations, practice items, conversation turns, the article —
+ *          everything the learner is waiting for, or that is prepared ahead.
+ *   smart  the model from Settings, with thinking off. Only where a wrong
+ *          verdict costs more than a second: grading a learner's sentence.
+ *
+ * Every call is timed (`aiPerf`), so "is it slow today" has an answer.
+ * ------------------------------------------------------------------ */
 
-  const generationConfig = { temperature, maxOutputTokens: 8192 }
+const FAST_KEY = 'ngsl.geminiFast'
+const FAST_TTL = 7 * 86400000
+let fastModel = null
+/** models that reject thinkingConfig (the lite tier does not think at all) */
+const noThinkCfg = new Set()
+
+/** Rank for the fast tier: flash-lite only, newest first. Exported for tests. */
+export function scoreFast (name) {
+  const n = String(name).toLowerCase()
+  if (!n.includes('flash') || !n.includes('lite')) return -1
+  if (/embedding|aqa|imagen|veo|tts|image|audio|live|native|transcribe/.test(n)) return -1
+  let score = 10
+  const v = n.match(/gemini-(\d+)(?:\.(\d+))?/)
+  if (v) score += Number(v[1]) * 10 + (v[2] ? Number(v[2]) : 0)
+  if (/preview|exp/.test(n)) score -= 15
+  if (n.includes('latest')) score += 1      // an alias with no version: usable, not preferred
+  return score
+}
+
+/**
+ * The fast model for this key: remembered for a week, then asked for again.
+ * Never the reason a call fails: if the list cannot be read, or has no lite
+ * tier, the call goes ahead on `fallback` (the model from Settings).
+ */
+export async function resolveFast (key, fallback = '') {
+  if (fastModel) return fastModel
+  try {
+    const saved = JSON.parse(localStorage.getItem(FAST_KEY) || 'null')
+    if (saved?.model && Date.now() - saved.at < FAST_TTL) return (fastModel = saved.model)
+  } catch { /* no storage (Node tests) */ }
+  let best = null
+  try {
+    const available = await listModels(key)
+    best = available.map(name => ({ name, score: scoreFast(name) })).filter(m => m.score > 0).sort((a, b) => b.score - a.score)[0]
+  } catch { /* offline, or a key that cannot list: use the fallback, ask again next time */ }
+  if (!best) return fallback || DEFAULT_MODEL
+  fastModel = best.name
+  try { localStorage.setItem(FAST_KEY, JSON.stringify({ model: fastModel, at: Date.now() })) } catch { /* ignore */ }
+  return fastModel
+}
+function forgetFast () {
+  fastModel = null
+  try { localStorage.removeItem(FAST_KEY) } catch { /* ignore */ }
+}
+export function getFastModel () { return fastModel }
+
+const PERF_KEY = 'ngsl.aiPerf'
+let perf = null
+function notePerf (kind, model, ms, ok) {
+  if (!kind) return
+  if (!perf) { try { perf = JSON.parse(localStorage.getItem(PERF_KEY) || '[]') } catch { perf = [] } }
+  perf.push({ kind, model, ms: Math.round(ms), ok, at: Date.now() })
+  if (perf.length > 120) perf = perf.slice(-120)
+  try { localStorage.setItem(PERF_KEY, JSON.stringify(perf)) } catch { /* no storage */ }
+}
+/** Recent calls by kind: [{ kind, n, median, worst, model, failed }], slowest first. */
+export function aiPerf () {
+  let rows = []
+  try { rows = perf || JSON.parse(localStorage.getItem(PERF_KEY) || '[]') } catch { rows = perf || [] }
+  const by = new Map()
+  for (const r of rows) { if (!by.has(r.kind)) by.set(r.kind, []); by.get(r.kind).push(r) }
+  return [...by.entries()].map(([kind, list]) => {
+    const ok = list.filter(r => r.ok).map(r => r.ms).sort((a, b) => a - b)
+    return { kind, n: list.length, median: ok.length ? ok[Math.floor(ok.length / 2)] : null, worst: ok.length ? ok[ok.length - 1] : null, model: list[list.length - 1].model, failed: list.length - ok.length }
+  }).sort((a, b) => (b.median || 0) - (a.median || 0))
+}
+
+async function callGemini ({ key, model, tier = 'fast', kind = '', systemInstruction, prompt, schema, temperature = 0.7, maxTokens = 8192, signal, _retriedModel = false, _retriedSmart = false }) {
+  if (!key) throw new GeminiError('尚未設定 Gemini API Key，請到「設定」頁面填入。')
+  if (tier === 'fast') model = await resolveFast(key, model)
+
+  const generationConfig = { temperature, maxOutputTokens: maxTokens }
   if (schema) {
     generationConfig.responseMimeType = 'application/json'
     generationConfig.responseSchema = schema
   }
+  // a model that thinks does it before every answer unless told not to; the
+  // lite tier has no such setting and rejects the field
+  const quiet = !/lite/i.test(model) && !noThinkCfg.has(model)
+  if (quiet) generationConfig.thinkingConfig = { thinkingBudget: 0 }
 
   const body = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -132,6 +229,9 @@ async function callGemini ({ key, model, systemInstruction, prompt, schema, temp
   }
 
   const url = `${ENDPOINT}/${encodeURIComponent(model)}:generateContent`
+  const started = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  const took = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started
+  const again = extra => callGemini({ key, model, tier, kind, systemInstruction, prompt, schema, temperature, maxTokens, signal, _retriedModel, _retriedSmart, ...extra })
   let res
   try {
     res = await fetch(url, {
@@ -142,24 +242,31 @@ async function callGemini ({ key, model, systemInstruction, prompt, schema, temp
     })
   } catch (err) {
     if (err?.name === 'AbortError') throw err
+    notePerf(kind, model, took(), false)
     throw new GeminiError('無法連線到 Gemini（網路問題或被瀏覽器阻擋）', { retryable: true })
   }
 
   if (!res.ok) {
     const text = await res.text().catch(() => '')
 
-    // A renamed or retired model is recoverable without bothering the learner:
-    // ask what this key can call, switch to it, and run the request again.
-    if (res.status === 404 && !_retriedModel) {
-      const next = await resolveModel(key, null).catch(() => null)
-      if (next && next !== model) {
-        return callGemini({
-          key, model: next, systemInstruction, prompt, schema, temperature, signal,
-          _retriedModel: true
-        })
+    // this model does not take the thinking setting: remember, ask again without it
+    if (res.status === 400 && quiet) {
+      noThinkCfg.add(model)
+      return again({})
+    }
+
+    // A renamed or retired model is recoverable without bothering the learner.
+    // Fast tier: forget the remembered one and read the list again, once. Then
+    // (or for the smart tier) ask what this key can call and switch to it.
+    if (res.status === 404) {
+      if (tier === 'fast' && !_retriedModel) { forgetFast(); return again({ _retriedModel: true }) }
+      if (!_retriedSmart) {
+        const next = await resolveModel(key, null).catch(() => null)
+        if (next && next !== model) return again({ tier: 'smart', model: next, _retriedModel: true, _retriedSmart: true })
       }
     }
 
+    notePerf(kind, model, took(), false)
     throw new GeminiError(describeStatus(res.status, text), {
       status: res.status,
       retryable: res.status === 429 || res.status >= 500
@@ -167,9 +274,10 @@ async function callGemini ({ key, model, systemInstruction, prompt, schema, temp
   }
 
   const json = await res.json()
+  notePerf(kind, model, took(), true)
   const cand = json?.candidates?.[0]
   if (!cand) throw new GeminiError('Gemini 沒有回傳內容（可能被安全過濾器擋下）')
-  if (cand.finishReason === 'MAX_TOKENS') {
+  if (cand.finishReason === 'MAX_TOKENS' && schema) {
     throw new GeminiError('回應被截斷，請縮小批次大小後重試', { retryable: true })
   }
 
@@ -214,6 +322,16 @@ async function withRetry (fn, { attempts = 3, baseDelay = 1200 } = {}) {
  * 1. Word enrichment
  * ------------------------------------------------------------------ */
 
+const PAIR = { type: 'OBJECT', properties: { en: { type: 'STRING' }, zh: { type: 'STRING' } }, required: ['en', 'zh'] }
+const FAMILY = {
+  type: 'ARRAY',
+  items: {
+    type: 'OBJECT',
+    properties: { word: { type: 'STRING' }, pos: { type: 'STRING', description: 'n. / v. / adj. / adv.' }, zh: { type: 'STRING' } },
+    required: ['word', 'pos', 'zh']
+  }
+}
+
 const WORD_SCHEMA = {
   type: 'ARRAY',
   items: {
@@ -236,13 +354,13 @@ const WORD_SCHEMA = {
         type: 'ARRAY',
         items: {
           type: 'OBJECT',
-          properties: {
-            en: { type: 'STRING' },
-            zh: { type: 'STRING' }
-          },
-          required: ['en', 'zh']
+          properties: { en: { type: 'STRING' }, zh: { type: 'STRING' }, sense: { type: 'INTEGER', description: '1-based index of the meaning this sentence uses' } },
+          required: ['en', 'zh', 'sense']
         }
       },
+      collocations: { type: 'ARRAY', items: PAIR },
+      family: FAMILY,
+      usage: { type: 'STRING', description: 'One usage warning for Mandarin speakers, Traditional Chinese; empty if none' },
       confusables: {
         type: 'ARRAY',
         items: {
@@ -256,34 +374,147 @@ const WORD_SCHEMA = {
       },
       mnemonic: { type: 'STRING', description: 'Traditional Chinese memory hook, may be empty' }
     },
-    required: ['headword', 'ipa', 'meanings', 'examples']
+    required: ['headword', 'ipa', 'meanings', 'examples', 'collocations', 'family', 'usage', 'mnemonic']
   }
 }
 
-const WORD_SYSTEM = `你是一位專為台灣工程師設計英文教材的教學設計師。學習者字彙量約 400-500 字、無文法基礎，目標是 TOEIC 600 與旅遊會話。
+const WORD_SYSTEM = `你是一位專為台灣成人設計英文教材的教學設計師。學習者程度 CEFR A2–B1，目標是 TOEIC 600 與旅遊會話。
 
 規則：
-1. 所有中文一律使用「繁體中文」，禁止簡體字。
-2. 例句難度限制在 CEFR A2-B1，句長 6-14 字，只使用高頻字彙。
-3. 例句必須是日常、旅遊或職場能真的用到的句子，不要教科書式的抽象句。
-4. meanings 最多 3 個，依常用度排序，只收學習者這個階段真的用得到的義項。
-5. examples 提供 2 句，展示該字最典型的兩種用法。
-6. confusables 只在真的容易混淆時填寫（拼字相近、意思相近、中文翻譯相同），最多 2 個；沒有就給空陣列。
-7. ipa 使用美式發音，含前後斜線，例如 /əˈtʃiːv/。
-8. mnemonic 只在有真正好記的聯想時填寫，否則留空字串。不要硬湊。`
+1. 所有中文一律使用「繁體中文」（台灣用語），絕對不可以出現簡體字。
+2. meanings 最多 3 個，依常用度排序，只收這個階段真的用得到的義項；pos 用 n. / v. / adj. / adv. / prep. / conj. / pron. / det.。每個 zh 只寫 1–2 個最常用的中文說法。
+3. examples 提供 3 句，每句 6–12 個字，只用高頻字，是日常、旅遊或職場真的會說的自然句子。
+   - 每一句都必須包含這個字本身（可以是變化形：複數、過去式、-ing）。
+   - sense 填這一句用的是 meanings 的第幾個義項（從 1 算起）。第 1 句必須用第 1 個義項。
+   - 三句的情境要不同。
+   - 句子要看得出這個字的詞性：它的前後要有冠詞、助動詞、be 動詞這類線索（例如 make a choice、will choose）。
+4. collocations 提供 3 個最常見、最值得背的搭配（2–4 個字的片語，必須包含這個字本身），附中文。例如 choice：make a choice（做選擇）。
+5. family 列出「不同詞性」的同家族常用字，最多 3 個（例如 choice → choose v. 選擇）；沒有就給空陣列。不要列變化形（複數、過去式、-ing）。
+6. usage：台灣學習者用這個字「最常犯的一個錯」或最需要知道的一個用法，一句話、30 字以內（例如 discuss：後面直接接受詞，不加 about）。沒有特別需要提醒的就留空字串。
+7. confusables 只在真的容易混淆時填寫（拼字相近而意思不同，例如 quite / quiet），最多 2 個；沒有就給空陣列。
+8. ipa 使用美式發音，含前後斜線，例如 /əˈtʃiːv/。
+9. mnemonic：一句好記的聯想，30 字以內。優先用「字的零件」（真的存在的字首、字根、字尾）或「一個具體的畫面」。不要用諧音，不要編造字根。想不到自然又正確的就留空字串——留空比硬湊好。`
+
+const LINK_SCHEMA = {
+  type: 'ARRAY',
+  items: {
+    type: 'OBJECT',
+    properties: {
+      headword: { type: 'STRING' },
+      examples: { type: 'ARRAY', items: PAIR },
+      collocations: { type: 'ARRAY', items: PAIR },
+      family: FAMILY,
+      mnemonic: { type: 'STRING' }
+    },
+    required: ['headword', 'examples', 'collocations', 'family']
+  }
+}
+
+const POS_OK = /^(n|v|adj|adv|prep|conj|pron|det|aux|num|int|art)\.?$/i
+const clean = t => String(t ?? '').replace(/\s+/g, ' ').trim()
+const hasZh = t => /[一-鿿]/.test(String(t || ''))
 
 /**
- * @param {string[]} headwords  batch of NGSL headwords (keep ≤ 25 per call)
- * @returns {Promise<Object[]>} enriched entries, keyed back by headword
+ * Check and tidy one entry the model returned. Pure — exported for the tests.
+ *
+ * The model is good, not reliable: now and then an example leaves the word
+ * out, a "collocation" is the bare word, a family member is the plural. Every
+ * task that uses this data assumes it is what it says it is — a cloze cuts
+ * the example AT the word — so anything that does not hold is dropped here
+ * rather than shown.
+ *
+ * @param {object} entry  what the model returned
+ * @param {{ h:string, f?:string[] }} base  the headword and its inflections
+ * @returns {{ ipa, meanings, examples, confusables, mnemonic }} in the stored
+ *   shape: collocations and family ride in `confusables` with a `kind`.
  */
-export async function enrichWords (headwords, { key, model = DEFAULT_MODEL, signal } = {}) {
+export function normalizeWord (entry, base) {
+  const head = String(base.h).toLowerCase()
+  const forms = new Set([head, ...(base.f || []).map(f => String(f).toLowerCase())])
+  const has = text => (String(text).toLowerCase().match(/[a-z']+/g) || []).some(t => forms.has(t))
+
+  const meanings = []
+  for (const m of entry?.meanings || []) {
+    const zh = clean(m?.zh); let pos = clean(m?.pos).toLowerCase()
+    if (!zh || !hasZh(zh)) continue
+    if (pos && !pos.endsWith('.')) pos += '.'
+    if (!POS_OK.test(pos)) pos = ''
+    if (!meanings.some(x => x.zh === zh)) meanings.push({ pos, zh })
+    if (meanings.length >= 3) break
+  }
+
+  const examples = []
+  for (const e of entry?.examples || []) {
+    const en = clean(e?.en); const zh = clean(e?.zh)
+    if (!en || !hasZh(zh) || !has(en)) continue
+    const n = (en.match(/[A-Za-z']+/g) || []).length
+    if (n < 3 || n > 18) continue
+    if (examples.some(x => x.en.toLowerCase() === en.toLowerCase())) continue
+    // which meaning the sentence uses (1-based from the model, 0-based here)
+    const k = Number.isInteger(e?.sense) && e.sense >= 1 && e.sense <= meanings.length ? e.sense - 1 : 0
+    examples.push(k ? { en, zh, m: k } : { en, zh })
+    if (examples.length >= 4) break
+  }
+
+  const links = []
+  let c = 0
+  for (const x of entry?.collocations || []) {
+    const en = clean(x?.en).replace(/[.!?…\s]+$/, ''); const zh = clean(x?.zh)
+    const n = (en.match(/[A-Za-z']+/g) || []).length
+    if (!hasZh(zh) || n < 2 || n > 5 || !has(en)) continue
+    if (links.some(l => l.word.toLowerCase() === en.toLowerCase())) continue
+    links.push({ word: en, diff: zh, kind: 'colloc' })
+    if (++c >= 3) break
+  }
+  let f = 0
+  for (const x of entry?.family || []) {
+    const w = clean(x?.word).toLowerCase(); const zh = clean(x?.zh)
+    let pos = clean(x?.pos).toLowerCase().replace(/\.$/, '')
+    if (!/^[a-z]+$/.test(w) || forms.has(w) || !hasZh(zh)) continue
+    if (!['n', 'v', 'adj', 'adv'].includes(pos)) continue
+    if (links.some(l => l.kind === 'family' && l.word === w)) continue
+    links.push({ word: w, diff: `${pos}. ${zh}`, kind: 'family' })
+    if (++f >= 3) break
+  }
+
+  const confusables = []
+  for (const x of entry?.confusables || []) {
+    const w = clean(x?.word).toLowerCase(); const diff = clean(x?.diff)
+    if (!/^[a-z' -]+$/.test(w) || forms.has(w) || !diff) continue
+    if (links.some(l => l.word === w)) continue
+    confusables.push({ word: w, diff })
+    if (confusables.length >= 2) break
+  }
+
+  const mnemonic = clean(entry?.mnemonic)
+  const usage = clean(entry?.usage)
+  return {
+    ipa: /^\/.+\/$/.test(clean(entry?.ipa)) ? clean(entry.ipa) : '',
+    meanings, examples,
+    confusables: [...confusables, ...links],
+    mnemonic: mnemonic.length <= 90 && hasZh(mnemonic) ? mnemonic : '',
+    usage: usage.length <= 80 && hasZh(usage) ? usage : ''
+  }
+}
+
+/** Has this stored word been through the v7 enrichment (collocations, family)? */
+export function isLinked (w) {
+  return !!w && (w.source === 'gemini-v2' || (w.confusables || []).some(c => c?.kind === 'colloc' || c?.kind === 'family') || (w.examples || []).length >= 3)
+}
+
+/**
+ * @param {string[]} headwords  batch of NGSL headwords (keep ≤ 12 per call)
+ * @returns {Promise<Object[]>} raw entries in the order asked, null where the
+ *   model skipped one. Pass each through normalizeWord before storing.
+ */
+export async function enrichWords (headwords, { key, signal, model = '' } = {}) {
   const list = headwords.map((w, i) => `${i + 1}. ${w}`).join('\n')
   const prompt = `為以下 ${headwords.length} 個英文單字產生學習資料。務必依照原順序輸出同樣數量的項目，headword 必須與輸入完全一致。
 
 ${list}`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, signal, tier: model ? 'smart' : 'fast', model, kind: '單字資料',
     systemInstruction: WORD_SYSTEM,
     prompt,
     schema: WORD_SCHEMA,
@@ -298,6 +529,63 @@ ${list}`
     if (entry?.headword) byWord.set(String(entry.headword).toLowerCase().trim(), entry)
   }
   return headwords.map(w => byWord.get(w.toLowerCase().trim()) || null)
+}
+
+/**
+ * v7: add what the first enrichment did not ask for — collocations, the
+ * family in other parts of speech, two more sentences, a hook — to words that
+ * already have their meanings. The meanings are sent along so the new
+ * sentences stay with the senses the learner has been taught.
+ *
+ * @param {Array<{ headword:string, meanings:Array<{pos:string, zh:string}> }>} items  ≤ 12
+ */
+export async function linkWords (items, { key, signal } = {}) {
+  const list = items.map((w, i) => `${i + 1}. ${w.headword}（${(w.meanings || []).slice(0, 2).map(m => `${m.pos} ${m.zh}`).join('；')}）`).join('\n')
+  const prompt = `以下 ${items.length} 個單字已經有中文意思（括號內）。請為每個字補上：
+- examples：2 句「新的」例句（6–12 個字、只用高頻字、必須包含這個字本身、句子要看得出它的詞性），附中文。
+- collocations：3 個最常見的搭配（2–4 個字、必須包含這個字本身），附中文。
+- family：不同詞性的同家族常用字，最多 3 個；沒有就空陣列。不要列變化形。
+- mnemonic：一句好記的聯想（優先用字的零件或一個具體畫面；想不到自然的就留空字串）。
+依照原順序輸出同樣數量的項目，headword 必須與輸入完全一致。
+
+${list}`
+  const text = await withRetry(() => callGemini({
+    key, signal, tier: 'fast', kind: '單字連結',
+    systemInstruction: WORD_SYSTEM.split('\n')[0] + '\n所有中文一律使用繁體中文（台灣用語）。',
+    prompt,
+    schema: LINK_SCHEMA,
+    temperature: 0.4
+  }))
+  const parsed = parseJson(text)
+  if (!Array.isArray(parsed)) throw new GeminiError('單字資料格式不正確')
+  const byWord = new Map()
+  for (const entry of parsed) if (entry?.headword) byWord.set(String(entry.headword).toLowerCase().trim(), entry)
+  return items.map(w => byWord.get(String(w.headword).toLowerCase().trim()) || null)
+}
+
+/**
+ * v7: a teacher's three lines on one wrong answer — why it was wrong, how
+ * the two differ, how to tell next time. Plain text, three short lines.
+ *
+ * The sheet has already shown what the app can work out by itself
+ * (lib/explain.js); this is the part only a teacher who reads the sentence
+ * can add. Measured at about 0.6 s on the fast tier, so it is asked for the
+ * moment the miss happens and simply appears.
+ */
+export async function explainMiss ({ headword, pos = '', zh = '', sentence = '', sentenceZh = '', given = '', givenZh = '', task = '', cause = '', key, signal } = {}) {
+  const what = given
+    ? `學生的答案：${given}${givenZh ? `（${givenZh}）` : ''}`
+    : '學生答不出來（按了不知道）'
+  const prompt = `一位台灣成人學英文（A2–B1）答錯了一題${task ? `「${task}」` : ''}。
+正確答案：${headword}${pos ? `（${pos}` : ''}${zh ? `${pos ? ' ' : '（'}${zh}）` : pos ? '）' : ''}
+${sentence ? `句子：${sentence}${sentenceZh ? `（${sentenceZh}）` : ''}\n` : ''}${what}
+${cause ? `初步判斷的原因：${cause}\n` : ''}
+用繁體中文寫三行，每行不超過 32 個字，不要編號、不要客套話、不要重複題目：
+第一行：為什麼不對（或這個字的重點）。
+第二行：${given ? '兩者的差別' : '一個最常見的用法'}，可以夾一個很短的英文例子。
+第三行：下次怎麼判斷或怎麼記的訣竅。`
+  const text = await callGemini({ key, signal, tier: 'fast', kind: '答錯講解', prompt, temperature: 0.3, maxTokens: 400 })
+  return String(text).split('\n').map(l => l.replace(/^\s*(?:[-•*]|\d+[.、)]|第[一二三]行[:：]?)\s*/, '').trim()).filter(Boolean).slice(0, 3)
 }
 
 /* ------------------------------------------------------------------ *
@@ -370,7 +658,7 @@ ${wordList}
 - 選項不要有明顯的長度或格式線索。${grammarLine}`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, model, signal, tier: 'fast', kind: '短文',
     systemInstruction: WORD_SYSTEM,
     prompt,
     schema: ARTICLE_SCHEMA,
@@ -453,7 +741,7 @@ export async function lookupWord (surface, { context = '', key, model = DEFAULT_
 - examples 給 1 句 CEFR A2 的實用例句與繁體中文翻譯。`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, model, signal, tier: 'fast', kind: '查字',
     systemInstruction: WORD_SYSTEM,
     prompt,
     schema: GLOSS_SCHEMA,
@@ -528,7 +816,7 @@ ${weak.length ? `這位學習者特別容易錯的地方，請多考：${weak.jo
 直接輸出題目陣列。`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, model, signal, tier: 'fast', kind: '出題',
     systemInstruction: DRILL_SYSTEM,
     prompt,
     schema: DRILL_SCHEMA,
@@ -656,7 +944,7 @@ turns_left：${turnsLeft}
 以 ${topic.partner.name} 的身分回應，並依 schema 回傳。goals_done 要有 ${topic.goals.length} 個值。`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, model, signal, tier: 'fast', kind: '對話回應',
     systemInstruction: TALK_SYSTEM,
     prompt,
     schema: TALK_TURN_SCHEMA,
@@ -747,7 +1035,7 @@ ${transcript}
 依量表評這位學生（只評「學生」說的話）。`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, model, signal, tier: 'smart', kind: '對話講評',
     systemInstruction: TALK_REPORT_SYSTEM,
     prompt,
     schema: TALK_REPORT_SCHEMA,
@@ -798,7 +1086,7 @@ export async function buildTalkTopic ({ idea, key, model = DEFAULT_MODEL, signal
 - frames 是學生可以用的句子開頭，不是完整句子。
 - 情境要安全、日常；如果描述不適合或看不懂，就改成最接近的日常情境。`
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, model, signal, tier: 'fast', kind: '自訂情境',
     systemInstruction: '你是為台灣英文初學者設計會話練習情境的老師。英文限 CEFR A1-A2，所有中文用繁體中文。',
     prompt,
     schema: TALK_TOPIC_SCHEMA,
@@ -877,7 +1165,7 @@ ${targetError ? `原句（含錯誤）：${targetError}\n` : ''}參考答案：$
 判斷學生的答案是否正確。`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, model, signal, tier: 'smart', kind: '句子批改',
     systemInstruction: JUDGE_SYSTEM,
     prompt,
     schema: JUDGE_SCHEMA,
@@ -932,7 +1220,7 @@ export async function generateDialogue ({ sceneKey, sceneLabel, words = [], key,
 - key_phrases 挑出 5 個這個場景最該記住的句型或片語。${wordHint}`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal,
+    key, model, signal, tier: 'fast', kind: '旅遊對話',
     systemInstruction: WORD_SYSTEM,
     prompt,
     schema: DIALOGUE_SCHEMA,
@@ -950,14 +1238,20 @@ export async function testConnection ({ key, model = DEFAULT_MODEL } = {}) {
   // Settle on a model this key can call before timing anything, so the result
   // reports the model that will actually be used day to day.
   const chosen = await resolveModel(key, model)
+  // v7: what the learner waits on runs on the fast tier — time that one
+  forgetFast()
+  const fast = await resolveFast(key, chosen)
+  const t1 = performance.now()
   const text = await callGemini({
-    key, model: chosen,
+    key, tier: 'fast', kind: '連線測試',
     prompt: 'Reply with exactly: OK',
     temperature: 0
   })
+  const fastMs = Math.round(performance.now() - t1)
   return {
     ok: /ok/i.test(text),
     ms: Math.round(performance.now() - started),
+    fastMs, fast,
     model: chosen,
     switched: chosen !== model,
     raw: text.trim().slice(0, 80)
