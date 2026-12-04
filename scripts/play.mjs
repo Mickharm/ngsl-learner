@@ -94,8 +94,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[extname(p)] || 'application/octet-stream' }); res.end(buf)
   } catch { res.writeHead(404); res.end() }
 })
-await new Promise(r => server.listen(PORT, r))
-const URL0 = `http://localhost:${PORT}${BASE}`
+// this machine only: without a host Node listens on every interface, which
+// puts the app on whatever network the laptop happens to be on
+await new Promise(r => server.listen(PORT, '127.0.0.1', r))
+const URL0 = `http://127.0.0.1:${PORT}${BASE}`
 
 /* ---------------- the learner the run starts with ---------------- */
 const USER_ID = '11111111-2222-3333-4444-555555555555'
@@ -244,7 +246,7 @@ async function shot (name) {
   if (wide > 1) check(`no horizontal overflow on ${name}`, false, `${wide}px wider than the screen`)
   if (!SHOTS || seenShots.has(name)) return
   seenShots.add(name)
-  await page.screenshot({ path: join(SHOTS, `${String(seenShots.size).padStart(2, '0')}-${name}.png`) })
+  await page.screenshot({ path: join(SHOTS, `${String(seenShots.size).padStart(2, '0')}-${String(name).replace(/[\\/]/g, '-')}.png`) })
 }
 const vis = async sel => page.locator(sel).first().isVisible().catch(() => false)
 const tap = async (sel, o = {}) => { const l = page.locator(sel).first(); if (await l.isVisible().catch(() => false)) { await l.click({ timeout: 2000, ...o }).catch(() => {}); return true } return false }
@@ -275,7 +277,7 @@ async function readTask () {
       en: [...g.querySelectorAll('.wg__list .optw')].map(e => e.textContent.trim()),
       tiles: [...g.querySelectorAll('.tiles .tile')].map(e => e.textContent.trim()),
       slots: g.querySelectorAll('.slots .slot').length,
-      retry: !!g.querySelector('.wg__retry'), exam: !g.querySelector('.wg__worth'),
+      retry: !!g.querySelector('.wg__retry:not(.wg__nudge)'), exam: !g.querySelector('.wg__worth'),
       spoken: (window.__tts?.spoken || []).slice(-3)
     }
   })
@@ -307,7 +309,9 @@ async function playWord () {
   if (t.kind === 'type' || t.kind === 'colloc') check('a typed gap prints the first letter of its word', t.cue.length === 1 && (!hit || hit.answer.startsWith(t.cue)), `${t.kind} ${hit?.head}: gap shows "${t.cue}"`)
   if (t.kind === 'colloc' && !hit) check('the collocation on screen is in the dictionary', false, `${t.before}＿${t.after} ${t.askZh}`)
   if (stats.kinds[t.kind] === 1) await shot(`word-${t.kind}`)
-  const miss = !hit || chance(WRONG)
+  // the two cards put in the deck for it are answered the way they were put there for, once
+  const special = !!hit && !t.exam && ((hit.alts?.length && stats.also === 0) || (hit.twins?.length && stats.twin === 0))
+  const miss = !hit || (!special && chance(WRONG))
   let expect = !miss
   const settle = async () => { await page.waitForTimeout(90) }
 
@@ -333,6 +337,12 @@ async function playWord () {
     }
   } else if (t.tiles.length) {
     const spell = async word => {
+      // a letter already on the board that is not locked there goes back first
+      for (let k = 0; k < 12; k++) {
+        const placed = page.locator('.slots .slot.slot--on:not(.slot--lock)').first()
+        if (!(await placed.isVisible().catch(() => false))) break
+        await placed.click({ timeout: 1000 }).catch(() => {})
+      }
       for (const ch of word) {
         const btn = page.locator('.tiles .tile', { hasText: new RegExp(`^${ch}$`) }).first()
         // the tiles of a new word are a frame behind the word itself
@@ -422,7 +432,15 @@ const PRESS = [
   '.abc__btn:not([disabled])', '.pill:not([disabled]):not(.pill--used)', '.unit--next', '.book', '.tick'
 ]
 const FORWARD = ['button:has-text("不等評分")', '.btn--primary:not([disabled])', '.btn--ink:not([disabled])', 'button:has-text("看答案")', '.guess__skip', '.review__skip', '.lab__skip', '.lis__skip', 'button:has-text("跳過這個階段")', 'button:has-text("跳過")', 'button:has-text("下一")', 'button:has-text("繼續")', 'button:has-text("完成")', 'button:has-text("我不想猜")']
+let lastClickError = ''
 async function thumb () {
+  // A word on the screen belongs to the vocabulary player. The thumb only
+  // closes its answer sheet: a sheet that closes by itself between two looks
+  // used to leave the thumb pressing the NEXT word's letter tiles.
+  if (await vis('.wg')) {
+    if (await vis('.as')) { await tap('.as__next'); return '.as__next' }
+    return 'word: wait'
+  }
   // the conversation: say something, and end it as soon as the screen lets us
   if (await vis('.comp__box')) {
     if (await tap('.pill--end')) return 'talk: end'
@@ -475,7 +493,7 @@ async function thumb () {
     const n = await l.count().catch(() => 0)
     if (!n) continue
     const el = l.nth(Math.floor(rand() * n))
-    if (await el.isVisible().catch(() => false)) { await el.click({ timeout: 1500 }).catch(() => {}); return sel }
+    if (await el.isVisible().catch(() => false)) { lastClickError = ''; await el.click({ timeout: 1500 }).catch(e => { lastClickError = String(e?.message || e).split('\n').slice(0, 6).join(' / ').slice(0, 400) }); return sel }
   }
   for (const sel of FORWARD) if (await tap(sel)) return sel
   return null
@@ -490,7 +508,14 @@ async function playPhase (label) {
     if (r === '/') return true
     const sig = r + '|' + await page.evaluate(() => (document.querySelector('main')?.innerText.slice(0, 160) || '') + '|' + document.querySelectorAll('[class*="--done"], [class*="--found"], [class*="--open"], [class*="--on"], [class*="--right"]').length)
     idle = sig === last ? idle + 1 : 0; last = sig
-    if (idle > 40) { await shot(`stuck-${label}`); check(`${label}: the screen keeps responding`, false, `no way forward on ${r}: ${sig.slice(0, 120).replace(/\n/g, ' ')}`); await page.goto(URL0 + '#/'); return false }
+    if (idle > 40) {
+      await shot(`stuck-${label}`)
+      // what a tap in the middle of the screen would actually land on
+      const under = await page.evaluate(() => [0.25, 0.4, 0.55, 0.7].map(f => { const e = document.elementFromPoint(innerWidth / 2, innerHeight * f); return e ? `${e.tagName.toLowerCase()}.${String(e.className).split(' ').slice(0, 2).join('.')}` : 'nothing' }).join(' | ')).catch(() => '')
+      const t0 = Date.now(); await page.evaluate(() => 1).catch(() => {})
+      check(`${label}: the screen keeps responding`, false, `no way forward on ${r}: ${sig.slice(0, 120).replace(/\n/g, ' ')} — a tap lands on: ${under} — the page answers in ${Date.now() - t0} ms — last press: ${lastClickError || 'went through'}`)
+      await page.goto(URL0 + '#/'); return false
+    }
     if (step % 12 === 0) await shot(`${r.slice(1) || 'home'}-${(await page.evaluate(() => document.querySelector('main')?.className.split(' ').pop() + '-' + (document.querySelector('.chip, .step, .phase__t, h1, h2')?.textContent || '').trim().slice(0, 8))).replace(/[^\w\u4e00-\u9fff-]/g, '')}`)
     if (await vis('.wg') && !(await vis('.as'))) { if (await playWord()) continue }
     const pressed = await thumb()

@@ -43,6 +43,21 @@
 import { clozeSentences } from './wordsrs.js'
 import { meaningOptions, wordOptions, pickOptions, letterTiles, glossOf, posOf, hashSeed } from './game.js'
 import { normPos, POS_TAG } from './forms.js'
+import { slotReason } from './slot.js'
+
+/**
+ * Does the sentence itself contradict the part of speech its sense is listed
+ * with? ("There was a long _____ between sentences." for pause, v.) The
+ * dictionary's sentences were written by a model and a few use the word in a
+ * part of speech the entry does not list. When the words around the gap do
+ * not show the stated part of speech and DO show another, the task claims
+ * none: no relatives among the options, no "this gap needs a verb".
+ */
+function posContradicted (s, pk) {
+  if (!s || !pk || pk === 'adv') return false
+  if (slotReason(s.before, s.after, pk).found) return false
+  return ['n', 'v', 'adj'].some(p => p !== pk && slotReason(s.before, s.after, p).found)
+}
 
 /** First gloss of up to two senses: "正確的；右邊". One sense is not the word. */
 export function fullGloss (word) {
@@ -178,13 +193,15 @@ export function taskFor ({ word, mode, pool = [], forms = null, frames = null, s
   // the sentence may use the word's second sense (a live concert): what it
   // means and what part of speech it is are that sense's, not the first's
   const sense = (s && word.meanings?.[s.m]) || word.meanings?.[0] || null
-  const pk = normPos(sense?.pos) || (s?.m ? '' : forms?.posOf?.(head) || '')
+  const pk0 = normPos(sense?.pos) || (s?.m ? '' : forms?.posOf?.(head) || '')
+  const posUnsure = posContradicted(s, pk0)
+  const pk = posUnsure ? '' : pk0
   const related = forms ? forms.related : () => false
   const senseGloss = firstGloss(sense?.zh) || glossOf(word)
   const base = {
     mode, wordId: word.id, headword: head,
     gloss: s ? senseGloss : glossOf(word), fullGloss: s ? senseGloss : fullGloss(word),
-    pos: POS_TAG[pk] || String(sense?.pos || ''), posKey: pk,
+    pos: POS_TAG[pk] || String(sense?.pos || ''), posKey: pk, posUnsure,
     sentence: s, options: null, target: head, accept: [head], tiles: null, from: null, colloc: null,
     cue: '', alsoOk: []
   }

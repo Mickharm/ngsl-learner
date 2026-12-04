@@ -148,7 +148,8 @@ export function feedbackFor ({ task, verdict, word, other = null, forms = null, 
   const C = cause ? CAUSES[cause] : null
   const head = lc(word.headword)
   const links = linksOf(word, forms, zhOf)
-  const pk = task.posKey || posKey(word, forms)
+  // a sentence that contradicts its listed part of speech is explained without one
+  const pk = task.posUnsure ? '' : (task.posKey || posKey(word, forms))
   const s = task.sentence
   const out = {
     cause, label: C?.label || '', tone: C?.tone || 'jade', headline: '', why: '', cueFound: false, formTable: null,

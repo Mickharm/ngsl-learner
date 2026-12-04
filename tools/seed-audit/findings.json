@@ -1,0 +1,2212 @@
+{
+ "issues": [
+  {
+   "headword": "people",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule stating that 'peoples' can never be written contradicts the entry's own example 'native peoples'."
+  },
+  {
+   "headword": "back",
+   "field": "example",
+   "text": "\"When will you come back to office?\" = 你什麼時候會回到辦公室？",
+   "problem": "Missing the definite article 'the' before 'office' when referring to a physical workplace."
+  },
+  {
+   "headword": "may",
+   "field": "example",
+   "text": "\"It may rain this afternoon, take umbrellas.\" = 今天下午可能會下雨，帶把傘吧。",
+   "problem": "Contains a comma splice, and the plural 'umbrellas' contradicts the singular Chinese translation '帶把傘'."
+  },
+  {
+   "headword": "last",
+   "field": "example",
+   "text": "\"This is the last bus to airport.\" = 這是去機場的末班公車。",
+   "problem": "Missing the definite article 'the' before 'airport'."
+  },
+  {
+   "headword": "just",
+   "field": "example",
+   "text": "\"The train has just arrived at station.\" = 火車剛剛抵達車站。",
+   "problem": "The English sentence is ungrammatical because it is missing the article 'the' before 'station'."
+  },
+  {
+   "headword": "come",
+   "field": "usage",
+   "text": "向說話者靠近用 come；遠離說話者走向對方則用 go。",
+   "problem": "The rule is misleading because moving towards the listener is also typically expressed with 'come' (e.g., 'I am coming'), not 'go'."
+  },
+  {
+   "headword": "work",
+   "field": "example",
+   "text": "\"She will work late tonight at office.\" = 她今晚會在辦公室加班工作。",
+   "problem": "The English sentence is ungrammatical because it is missing the article 'the' before 'office'."
+  },
+  {
+   "headword": "than",
+   "field": "usage",
+   "text": "than 前面一定要搭配比較級（如 bigger、more），勿漏掉比較級。",
+   "problem": "This rule contradicts the entry's own collocation 'rather than', which does not use a comparative adjective."
+  },
+  {
+   "headword": "only",
+   "field": "usage",
+   "text": "only 當形容詞表示「唯一」時，前面通常一定要加定冠詞 the。",
+   "problem": "This rule is false because 'only' can also be preceded by possessives (e.g., 'my only') or indefinite articles (e.g., 'an only child')."
+  },
+  {
+   "headword": "look",
+   "field": "usage",
+   "text": "接對象時一定要加介系詞 at（例如 look at me），不能直接加受詞。",
+   "problem": "This rule contradicts the entry's own collocation 'look for', which takes a different preposition."
+  },
+  {
+   "headword": "be",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule is false because adjectives can also follow other linking verbs (e.g., feel, look, seem), not just 'be' verbs."
+  },
+  {
+   "headword": "it",
+   "field": "example",
+   "text": "Take this seat, it is quite comfortable.",
+   "problem": "This sentence is a comma splice; the two independent clauses should be separated by a semicolon, period, or conjunction."
+  },
+  {
+   "headword": "for",
+   "field": "example",
+   "text": "Is this seat free for me?",
+   "problem": "The English word \"free\" means unoccupied or free of charge, which does not match the Chinese translation \"留給我的\" (reserved/saved for me)."
+  },
+  {
+   "headword": "at",
+   "field": "usage",
+   "text": "接特定精確時間或小地點用 at，不可用 in。",
+   "problem": "The rule is false; 'in' is frequently used for small places (e.g., in a room, in a car, in a box)."
+  },
+  {
+   "headword": "say",
+   "field": "example",
+   "text": "\"The sign says no parking here anymore.\" = 標誌上寫著這裡不再允許停車。",
+   "problem": "Unnatural English; it awkwardly mixes direct and indirect speech (a sign wouldn't say 'here anymore')."
+  },
+  {
+   "headword": "all",
+   "field": "example",
+   "text": "\"All passengers must show their boarding pass.\" = 所有乘客都必須出示登機證。",
+   "problem": "Number agreement error; 'boarding pass' should be plural 'boarding passes' to agree with 'All passengers'."
+  },
+  {
+   "headword": "know",
+   "field": "example",
+   "text": "\"She knows my manager very well from college.\" = 她從大學時代就非常認識我的主管。",
+   "problem": "The Chinese translation is unnatural; 'knows very well' should be translated as '非常熟' or '很了解', not '非常認識'."
+  },
+  {
+   "headword": "every",
+   "field": "usage",
+   "text": "後面接「單數名詞」，作主詞時動詞也用單數形。",
+   "problem": "The rule contradicts the entry's own example \"every ten minutes\", as \"every\" can be followed by a plural noun in expressions of frequency."
+  },
+  {
+   "headword": "tell",
+   "field": "usage",
+   "text": "",
+   "problem": "tell 若先接事物作為受詞，後面可以加 to 再接對象（如 tell a story to me），因此「不可加 to」的規則是錯誤的。"
+  },
+  {
+   "headword": "company",
+   "field": "collocation",
+   "text": "\"joint company\" = 合資公司",
+   "problem": "「合資公司」正確且自然的英文搭配是 joint venture，joint company 並非標準用法。"
+  },
+  {
+   "headword": "place",
+   "field": "example",
+   "text": "\"This is a great place for business lunch.\" = 這是個適合商業午餐的好地方。",
+   "problem": "business lunch 作為具體的餐會時為可數名詞，前面應加冠詞寫成 for a business lunch。"
+  },
+  {
+   "headword": "great",
+   "field": "collocation",
+   "text": "\"great deal of\" = 大量的",
+   "problem": "The correct phrase is 'a great deal of'; it requires the article 'a'."
+  },
+  {
+   "headword": "another",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule is false because 'another' can be followed by a plural noun if preceded by a number or 'few' (e.g., 'another three days', 'another few weeks')."
+  },
+  {
+   "headword": "old",
+   "field": "usage",
+   "text": "",
+   "problem": "The English word 'direct' is a typo for the Chinese word '直接' (zhíjiē)."
+  },
+  {
+   "headword": "might",
+   "field": "collocation",
+   "text": "\"with all might\"",
+   "problem": "This idiom requires a possessive pronoun to be natural, e.g., 'with all one's might'."
+  },
+  {
+   "headword": "friend",
+   "field": "example",
+   "text": "\"She is travel planning with her best friend.\" = 她正和最好的朋友一起規劃旅遊。",
+   "problem": "\"Travel planning\" is a noun phrase and cannot be used as a continuous verb; it should be \"planning a trip\" or \"doing travel planning\"."
+  },
+  {
+   "headword": "open",
+   "field": "collocation",
+   "text": "\"open hours\" = 營業時間",
+   "problem": "The standard and natural English collocation for 營業時間 is \"opening hours\" (or \"business hours\")."
+  },
+  {
+   "headword": "big",
+   "field": "example",
+   "text": "She made a big decision about career.",
+   "problem": "The singular countable noun 'career' requires a determiner, such as 'her career' or 'a career'."
+  },
+  {
+   "headword": "small",
+   "field": "example",
+   "text": "This is a small hotel near station.",
+   "problem": "The singular countable noun 'station' requires a determiner, such as 'the station'."
+  },
+  {
+   "headword": "important",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The root 'port' in 'important' comes from Latin 'portare' (to carry), not 'portus' (harbor)."
+  },
+  {
+   "headword": "hand",
+   "field": "usage",
+   "text": "",
+   "problem": "The phrase 'give a hand' uses the indefinite article 'a', which means 'hand' is a singular countable noun here, not uncountable."
+  },
+  {
+   "headword": "state",
+   "field": "example",
+   "text": "The machine is in poor state right now.",
+   "problem": "The noun 'state' in this context is countable and requires an article, as in 'in a poor state'."
+  },
+  {
+   "headword": "against",
+   "field": "mnemonic",
+   "text": "字首 a-（朝向）加上 again（反覆），有迎面相撞的感覺。",
+   "problem": "against 是由 again 加上 -st 組成，拆成 a- 加上 again 是錯誤的拼字與字源分析（會多出一個 a）。"
+  },
+  {
+   "headword": "increase",
+   "field": "mnemonic",
+   "text": "in-（朝內）+ crease（生長），朝裡面不斷生長增加。",
+   "problem": "英文單字 crease 的意思是「皺褶」，並無「生長」之意，此為捏造的錯誤字根解釋。"
+  },
+  {
+   "headword": "experience",
+   "field": "mnemonic",
+   "text": "字根 peri 表「嘗試」，經由實際嘗試獲得體驗。",
+   "problem": "The actual root meaning 'to try or risk' is 'per', whereas 'peri' is a Greek prefix meaning 'around', making this a false etymology."
+  },
+  {
+   "headword": "night",
+   "field": "usage",
+   "text": "表示「在夜間」用介系詞 at night，不說 in the night。",
+   "problem": "The rule is false because 'in the night' is a correct and common English phrase (e.g., 'I woke up in the night')."
+  },
+  {
+   "headword": "although",
+   "field": "collocation",
+   "text": "\"even although\" = 即便（較少用，多作 even though）",
+   "problem": "\"even although\" is ungrammatical and not a standard English phrase; the correct expression is \"even though\"."
+  },
+  {
+   "headword": "understand",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "understand 的 under 字源上意為「在…之間」而非「在…之下」，此口訣為錯誤字源且解釋牽強。"
+  },
+  {
+   "headword": "public",
+   "field": "example",
+   "text": "\"The museum is open to public.\" = 這間博物館對大眾開放。",
+   "problem": "The phrase must include the definite article: \"open to the public\"."
+  },
+  {
+   "headword": "train",
+   "field": "example",
+   "text": "\"The train leaves on platform two.\" = 這班火車將在第二月台發車。",
+   "problem": "The correct preposition for departing is \"from\" (leaves from platform two), not \"on\"."
+  },
+  {
+   "headword": "nothing",
+   "field": "example",
+   "text": "\"Do not worry, it is a nothing.\" = 別擔心，這只是一件微不足道的小事。",
+   "problem": "\"it is a nothing\" is unnatural; the standard and correct phrasing is \"it is nothing\"."
+  },
+  {
+   "headword": "note",
+   "field": "usage",
+   "text": "「做筆記」慣用複數 take notes，不說 make notes。",
+   "problem": "The rule is false; \"make notes\" is a perfectly valid and common English collocation."
+  },
+  {
+   "headword": "receive",
+   "field": "usage",
+   "text": "及物動詞，後面直接接受詞，不加 from 或 to。",
+   "problem": "This rule is false and contradicts the entry's own example, as \"receive\" frequently takes \"from\" to indicate the source."
+  },
+  {
+   "headword": "policy",
+   "field": "example",
+   "text": "She bought an travel insurance policy yesterday.",
+   "problem": "The article \"an\" is ungrammatical here; it should be \"a\" before the consonant sound in \"travel\"."
+  },
+  {
+   "headword": "whole",
+   "field": "usage",
+   "text": "",
+   "problem": "The correct phrase is 'all day', not 'all the day', which is archaic or unnatural in modern English."
+  },
+  {
+   "headword": "fall",
+   "field": "example",
+   "text": "Prices will fall next month significantly.",
+   "problem": "The adverb order is unnatural; the adverb of manner should precede the adverb of time ('fall significantly next month')."
+  },
+  {
+   "headword": "remember",
+   "field": "mnemonic",
+   "text": "re-（再）+ member（想起），讓事情再次回到腦海中。",
+   "problem": "The word part 'member' does not mean '想起' (the root is actually Latin 'memor'); this is a false etymology."
+  },
+  {
+   "headword": "class",
+   "field": "usage",
+   "text": "「上課」是 take a class 或 go to class，不要直翻成 have a class 代替聽講動作。",
+   "problem": "The rule is false because \"have a class\" is perfectly natural English, and it directly contradicts the entry's own first example."
+  },
+  {
+   "headword": "appear",
+   "field": "mnemonic",
+   "text": "ap（朝向）+ pear（看見），朝向眼前浮現出來。",
+   "problem": "There is no root \"pear\" meaning \"see\" (the word comes from Latin parere, meaning to appear)."
+  },
+  {
+   "headword": "perhaps",
+   "field": "mnemonic",
+   "text": "per（每個）+ hap（運氣/機會），看運氣如何就是「也許」。",
+   "problem": "The prefix \"per\" in \"perhaps\" means \"by\" (as in \"by chance\"), not \"each/every\"."
+  },
+  {
+   "headword": "near",
+   "field": "example",
+   "text": "\"The museum is in the near future.\"",
+   "problem": "A physical building cannot be \"in the near future\"; this phrase is used for events or actions (e.g., \"The museum will open in the near future.\")."
+  },
+  {
+   "headword": "human",
+   "field": "example",
+   "text": "\"This error was caused by human mistake.\"",
+   "problem": "\"Human mistake\" is an unnatural collocation; the correct and standard phrase is \"human error\"."
+  },
+  {
+   "headword": "computer",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule falsely claims that a singular noun must be preceded by \"a\" or \"the\", which contradicts the entry's own example \"his computer\" (which uses a possessive determiner)."
+  },
+  {
+   "headword": "white",
+   "field": "example",
+   "text": "\"The artist painted the wall in white.\" = 畫家把牆壁漆成了白色。",
+   "problem": "The natural phrasing is \"painted the wall white\" without the preposition \"in\"."
+  },
+  {
+   "headword": "front",
+   "field": "example",
+   "text": "\"I will wait at the hotel front.\" = 我會在飯店門口正面等候。",
+   "problem": "\"Hotel front\" is unnatural; it should be \"the front of the hotel\" or \"out front of the hotel\"."
+  },
+  {
+   "headword": "front",
+   "field": "example",
+   "text": "\"Please walk to the front of lines.\" = 請走到隊伍的最前面。",
+   "problem": "It is ungrammatical to say \"front of lines\"; it should be \"the front of the line\"."
+  },
+  {
+   "headword": "outside",
+   "field": "usage",
+   "text": "outside 作副詞或介係詞時，後面不可再加 of（除特定美式口語）。",
+   "problem": "This rule contradicts the entry's own collocation \"outside of work\"."
+  },
+  {
+   "headword": "finally",
+   "field": "mnemonic",
+   "text": "fin（結束、限度）+ ally，表示事情到達結束的時刻。",
+   "problem": "The word is formed from \"final\" + \"-ly\"; \"ally\" is not a valid suffix or word part here."
+  },
+  {
+   "headword": "else",
+   "field": "usage",
+   "text": "else 必須修飾在 someone, anything, who 等不定代名詞之後。",
+   "problem": "who 是疑問代名詞（或關係代名詞），並非不定代名詞，此說明會造成誤導。"
+  },
+  {
+   "headword": "role",
+   "field": "example",
+   "text": "\"He got the leading role in the movie.\" = 他得到了這部電影的主角職缺。",
+   "problem": "中文翻譯不自然，「leading role」應譯為「主角」或「主要角色」，而非「主角職缺」。"
+  },
+  {
+   "headword": "condition",
+   "field": "example",
+   "text": "\"The bad weather condition delayed our flight.\" = 惡劣的天氣狀況延誤了我們的班機。",
+   "problem": "表達「天氣狀況」時，通常使用複數 weather conditions 或直接說 bad weather，單數 weather condition 不自然。"
+  },
+  {
+   "headword": "especially",
+   "field": "mnemonic",
+   "text": "special（特別的）加上副詞字尾 -ly。",
+   "problem": "這個口訣拼出來會是 specially，完全漏掉了 especially 字首的 e，會誤導學生拼錯字。"
+  },
+  {
+   "headword": "regard",
+   "field": "example",
+   "text": "\"He did the work without any regard.\" = 他毫不在乎地完成了那項工作。",
+   "problem": "The phrase \"without any regard\" is unnatural on its own; it requires a complement specifying what is being disregarded (e.g., \"without any regard for the rules\")."
+  },
+  {
+   "headword": "therefore",
+   "field": "example",
+   "text": "\"Prices dropped, therefore demand increased very quickly.\" = 價格下跌，因此需求迅速增加。",
+   "problem": "This sentence contains a comma splice, which directly contradicts the entry's own usage note stating that \"therefore\" cannot connect two clauses with just a comma."
+  },
+  {
+   "headword": "material",
+   "field": "usage",
+   "text": "",
+   "problem": "表示「原料」時（如 raw materials, building materials）非常常用複數形，說「通常作不可數名詞，不隨意加 -s」會誤導學生。"
+  },
+  {
+   "headword": "effort",
+   "field": "example",
+   "text": "\"Thank you for all your hard effort.\" = 感謝你付出的所有辛勞與努力。",
+   "problem": "\"hard effort\" 是不自然的搭配，母語人士通常會說 \"hard work\" 或 \"great effort\"。"
+  },
+  {
+   "headword": "news",
+   "field": "example",
+   "text": "\"I usually watch the evening news together.\" = 我通常一起看晚間新聞。",
+   "problem": "主詞為單數的 \"I\"，不能搭配 \"together\"（一起）。"
+  },
+  {
+   "headword": "instead",
+   "field": "usage",
+   "text": "單獨使用 instead 放句尾；若後面要接受詞，必須加 of。",
+   "problem": "instead 也可以放在句首（如 Instead, ...），並非只能放句尾。"
+  },
+  {
+   "headword": "wife",
+   "field": "usage",
+   "text": "",
+   "problem": "wife 的字尾是 fe，規則應為「去 fe 改 ves」，而非「去 f」。"
+  },
+  {
+   "headword": "suppose",
+   "field": "example",
+   "text": "\"Suppose it rains, what will we do?\" = 假設施下雨，我們該怎麼辦？",
+   "problem": "中文翻譯出現明顯錯字，「假設施下雨」應為「假設下雨」。"
+  },
+  {
+   "headword": "lie",
+   "field": "example",
+   "text": "\"He did not lie to his boss about the mistake.\" = 他沒有對老闆隱瞞或說謊這個錯誤。",
+   "problem": "中文翻譯「說謊這個錯誤」不合語法，因為「說謊」在中文是不及物動詞，不能直接接「這個錯誤」作受詞。"
+  },
+  {
+   "headword": "relate",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The mnemonic invents a false word part by claiming the English word 'late' means '拿來' (bring/carry)."
+  },
+  {
+   "headword": "worry",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule states that one must use 'worry about', which contradicts the entry's own example that uses 'worry for'."
+  },
+  {
+   "headword": "park",
+   "field": "example",
+   "text": "\"We took a walk in the central park.\" = 我們在中央公園散步。",
+   "problem": "As a proper noun (中央公園), 'Central Park' should be capitalized and used without the article 'the'."
+  },
+  {
+   "headword": "manager",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule states that a singular job title must be preceded by 'a' or 'the', which contradicts the entry's own example 'promoted to sales manager'."
+  },
+  {
+   "headword": "foreign",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The etymology is false; the English prefix 'fore-' means 'before' or 'front', not 'outside' (the word actually comes from Latin 'foris')."
+  },
+  {
+   "headword": "feature",
+   "field": "example",
+   "text": "\"The main feature of this phone is camera.\" = 這款手機的主要特色是相機。",
+   "problem": "The countable noun 'camera' is missing an article; it should be 'the camera' or 'a camera'."
+  },
+  {
+   "headword": "factor",
+   "field": "example",
+   "text": "\"Bad weather was a major factor in delay.\" = 惡劣天氣是造成延誤的主因。",
+   "problem": "The phrase 'in delay' is ungrammatical and unnatural here; it should be 'in the delay' or 'in causing the delay'."
+  },
+  {
+   "headword": "thus",
+   "field": "example",
+   "text": "\"He did not study, thus he failed.\" = 他沒有讀書，因此考不及格。",
+   "problem": "This sentence contains a comma splice; because 'thus' is an adverb, a semicolon or a conjunction like 'and' is required to connect two independent clauses."
+  },
+  {
+   "headword": "thus",
+   "field": "usage",
+   "text": "",
+   "problem": "The note incorrectly states that a comma can be used before 'thus' to connect two independent clauses, which explicitly teaches a comma splice."
+  },
+  {
+   "headword": "indeed",
+   "field": "example",
+   "text": "\"Thank you very much indeed for help.\" = 真的非常感謝你的幫忙。",
+   "problem": "The noun 'help' requires a determiner here; it should be 'for your help' or 'for the help'."
+  },
+  {
+   "headword": "structure",
+   "field": "usage",
+   "text": "職場常指組織或薪資「架構」，不可隨意省略後方的名詞組合。",
+   "problem": "In English compound nouns like 'salary structure' or 'organizational structure', the modifying nouns come before 'structure', not after it."
+  },
+  {
+   "headword": "press",
+   "field": "example",
+   "text": "\"Please press the button to call help.\" = 請按按鈕呼叫協助。",
+   "problem": "\"Call help\" is unnatural; the correct and natural English phrase is \"call for help\"."
+  },
+  {
+   "headword": "alone",
+   "field": "usage",
+   "text": "作形容詞時只能放在 be 動詞後面當表語，不能放在名詞前修飾。",
+   "problem": "The rule falsely claims it can only follow \"be\" verbs, which contradicts the entry's own example \"He felt very alone\" that uses the linking verb \"feel\"."
+  },
+  {
+   "headword": "depend",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule states it must always be followed by 'on' or 'upon', which contradicts the entry's own collocation 'it depends' where no preposition is used."
+  },
+  {
+   "headword": "sorry",
+   "field": "family",
+   "text": "sorrow (n. 悲傷)",
+   "problem": "\"Sorry\" and \"sorrow\" are not etymologically related (\"sorry\" comes from \"sore\")."
+  },
+  {
+   "headword": "sorry",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "Claims \"sorry\" and \"sorrow\" are cognates, which is a false etymology."
+  },
+  {
+   "headword": "advantage",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "Invents a false etymology; \"advantage\" is not formed from \"ad-\" + \"advance\"."
+  },
+  {
+   "headword": "ability",
+   "field": "example",
+   "text": "\"I will do the job to my best ability.\" = 我會盡我最大的能力做好這份工作。",
+   "problem": "The correct and natural idiom is \"to the best of my ability\"."
+  },
+  {
+   "headword": "sleep",
+   "field": "usage",
+   "text": "「去睡覺」是 go to bed 或 go to sleep，不是 go to sleep 的字面直譯。",
+   "problem": "說明文字邏輯矛盾且語意不清，前面說可用 go to sleep，後面卻說「不是 go to sleep 的字面直譯」。"
+  },
+  {
+   "headword": "middle",
+   "field": "example",
+   "text": "\"She prefers to sit in the middle seat on flights.\" = 搭機時她比較不喜歡坐在中間座位。",
+   "problem": "英文 prefers to sit 意為「比較喜歡坐」，但中文翻譯卻誤譯為「比較不喜歡坐」。"
+  },
+  {
+   "headword": "village",
+   "field": "usage",
+   "text": "",
+   "problem": "規則稱單數前面必須加 a 或 the，但例句中使用了 This，與自身的例句互相矛盾。"
+  },
+  {
+   "headword": "express",
+   "field": "example",
+   "text": "He found it hard to express feelings.",
+   "problem": "缺乏所有格，通常應說 express his feelings 才自然。"
+  },
+  {
+   "headword": "express",
+   "field": "usage",
+   "text": "",
+   "problem": "規則稱「不加 to」會引起誤導，因為 express 經常搭配 to 來表示表達的對象（如 express my thanks to him）。"
+  },
+  {
+   "headword": "indicate",
+   "field": "example",
+   "text": "The driver did not indicate the turn.",
+   "problem": "表達「打方向燈」時，indicate 通常作不及物動詞（如 fail to indicate），直接接 the turn 作受詞並不自然。"
+  },
+  {
+   "headword": "solution",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The suffix is '-ion' added to the root 'solut-'; '-ution' is not a real English word part."
+  },
+  {
+   "headword": "husband",
+   "field": "usage",
+   "text": "",
+   "problem": "The word 'spouse' is a formal or legal term, and it is misleading to say it is commonly used in colloquial (口語) speech."
+  },
+  {
+   "headword": "advance",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "\"vance\" is not a real word root meaning \"前方\" (the word actually derives from Latin \"ab\" + \"ante\")."
+  },
+  {
+   "headword": "generally",
+   "field": "usage",
+   "text": "",
+   "problem": "The phrase \"generally speaking\" is used to make a generalization, not to show contrast or transition (轉折)."
+  },
+  {
+   "headword": "seat",
+   "field": "usage",
+   "text": "",
+   "problem": "The note implies \"seat\" is only a noun, which contradicts the entry's own verb definition and example."
+  },
+  {
+   "headword": "anyway",
+   "field": "collocation",
+   "text": "\"anyway you want\" = 隨你怎麼想",
+   "problem": "此處應為兩個單字 \"any way\"（任何方式），\"anyway\" 作為副詞不能這樣搭配，且中文翻譯也不精確。"
+  },
+  {
+   "headword": "fun",
+   "field": "example",
+   "text": "\"She is a really fun person today.\" = 她今天真的是個很有趣的人。",
+   "problem": "\"is a ... person\" 用來描述常態的性格特質，與表示短暫時間的 \"today\" 連用在英文中極不自然，應改為 \"She is really fun today.\""
+  },
+  {
+   "headword": "restaurant",
+   "field": "usage",
+   "text": "",
+   "problem": "The spelling provided in the note is incorrect; it says 'r-a-u-r-a-n-t' instead of 'r-e-s-t-a-u-r-a-n-t'."
+  },
+  {
+   "headword": "maintain",
+   "field": "collocation",
+   "text": "\"maintain standard\" = 維持標準",
+   "problem": "缺乏冠詞或複數形態，應為 maintain standards 或 maintain a standard。"
+  },
+  {
+   "headword": "maintain",
+   "field": "usage",
+   "text": "名詞是 maintenance，拼法要注意去掉 a 改為 e。",
+   "problem": "拼寫規則描述錯誤，應為將「ai」改為「e」（tain 變成 ten）。"
+  },
+  {
+   "headword": "dead",
+   "field": "example",
+   "text": "\"My phone is dead because I forgot to charge.\" = 我的手機沒電了，因為我忘了充電。",
+   "problem": "charge 在此為及物動詞，句尾應加上受詞 it（forgot to charge it）。"
+  },
+  {
+   "headword": "possibility",
+   "field": "collocation",
+   "text": "\"rule out possibility\" = 排除可能性",
+   "problem": "單數可數名詞缺乏限定詞，應為 rule out the possibility。"
+  },
+  {
+   "headword": "imagine",
+   "field": "usage",
+   "text": "",
+   "problem": "The Chinese term '形狀' (shape) is a typo for '形式' (form) when referring to grammatical verb forms."
+  },
+  {
+   "headword": "daughter",
+   "field": "example",
+   "text": "\"She took her little daughter to park.\" = 她帶著小女兒去公園玩。",
+   "problem": "Missing the definite article 'the' before 'park'."
+  },
+  {
+   "headword": "daughter",
+   "field": "collocation",
+   "text": "\"daughter company\" = 子公司",
+   "problem": "The natural and correct English term for 子公司 is 'subsidiary', not 'daughter company' (which is a direct translation/calque)."
+  },
+  {
+   "headword": "nor",
+   "field": "example",
+   "text": "\"I do not know him, nor care.\" = 我不認識他，也不在乎。",
+   "problem": "The phrase \"nor care\" is ungrammatical and contradicts the entry's own usage note which requires inversion (it should be \"nor do I care\")."
+  },
+  {
+   "headword": "university",
+   "field": "example",
+   "text": "\"They met during their first university year.\" = 他們在大學一年級時認識的。",
+   "problem": "\"First university year\" is unnatural English; the standard phrasing is \"their first year of university\"."
+  },
+  {
+   "headword": "conversation",
+   "field": "example",
+   "text": "\"Please keep your telephone conversation quiet.\" = 請放低你通話交談的音量。",
+   "problem": "\"Keep a conversation quiet\" means to keep it a secret; to ask someone to lower their volume, one would say \"keep your voice down\"."
+  },
+  {
+   "headword": "suddenly",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule states the adverb is placed after the verb, which contradicts the entry's own example 'She suddenly remembered...' where it is placed before the verb."
+  },
+  {
+   "headword": "radio",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "Splitting 'radio' into 'rad' and 'io' is a false etymology, as 'io' is not a valid word part or suffix here."
+  },
+  {
+   "headword": "ride",
+   "field": "example",
+   "text": "\"She rides her bicycle to work everyday.\" = 她每天騎腳踏車去上班。",
+   "problem": "The adverbial phrase meaning 'each day' must be two words ('every day'), not the adjective 'everyday'."
+  },
+  {
+   "headword": "request",
+   "field": "example",
+   "text": "\"You may request a free refund within ten days.\" = 你可以在十天之內要求免費退款。",
+   "problem": "\"Free refund\" is unnatural because a refund is inherently the return of money; it should be \"full refund\" (全額退款) or \"free returns\" (免費退貨)."
+  },
+  {
+   "headword": "none",
+   "field": "example",
+   "text": "\"I asked for help, but none came.\" = 我請求協助，但沒有人來幫忙。",
+   "problem": "If \"none\" refers to \"help\" (no help came), the Chinese translation \"沒有人\" is wrong; if it means \"no one\", saying \"none came\" instead of \"no one came\" is highly unnatural in modern English."
+  },
+  {
+   "headword": "warm",
+   "field": "usage",
+   "text": "運動前暖身或食物重新加熱，都習慣搭配介系詞成 warm up。",
+   "problem": "The word \"up\" in the phrasal verb \"warm up\" functions as an adverb (particle), not a preposition (介系詞)."
+  },
+  {
+   "headword": "invite",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The word part 'vite' does not mean 'call' (the root for call is voc/vok); this is a false etymology."
+  },
+  {
+   "headword": "correct",
+   "field": "usage",
+   "text": "",
+   "problem": "There is a typo in the Chinese explanation ('正式正式' should be '正式')."
+  },
+  {
+   "headword": "beat",
+   "field": "collocation",
+   "text": "\"heart beat\" = 心跳",
+   "problem": "The noun for '心跳' is spelled as a single word ('heartbeat'), not two words."
+  },
+  {
+   "headword": "committee",
+   "field": "usage",
+   "text": "",
+   "problem": "The note states there are '兩組' (two sets) of double letters, but then contradicts itself by listing three sets (m, t, e)."
+  },
+  {
+   "headword": "cheap",
+   "field": "collocation",
+   "text": "\"cheap price\" = 低廉價格",
+   "problem": "In English, prices are described as 'low' or 'high', not 'cheap', making this an unnatural collocation that also contradicts the entry's own usage note."
+  },
+  {
+   "headword": "observe",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The English word 'serve' means to provide a service, not 'to keep or watch' (which comes from the Latin root servare), making this a false word part meaning."
+  },
+  {
+   "headword": "partner",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The suffix meaning 'person' is '-er', not '-ner', making this a false etymology."
+  },
+  {
+   "headword": "reader",
+   "field": "example",
+   "text": "\"The novel attracted a huge young reader.\" = 這本小說吸引了廣大的年輕讀者。",
+   "problem": "\"A huge young reader\" literally means one giant young person; it should be \"a huge number of young readers\" or \"a huge young readership\" to match the Chinese."
+  },
+  {
+   "headword": "deliver",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The root for 'free' is 'liber', not 'liver' (which is an organ); claiming 'liver' means '自由、釋放' is a false etymology."
+  },
+  {
+   "headword": "inform",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The root 'form' means 'shape' or 'form', not 'knowledge' (知識); inventing this meaning to explain the word is a false etymology."
+  },
+  {
+   "headword": "highly",
+   "field": "example",
+   "text": "It is highly likely that flight will be delayed.",
+   "problem": "Missing the article 'the' before 'flight' (i.e., 'that the flight'), or if 'that' is intended as a demonstrative, it mismatches the Chinese translation '這班' (this)."
+  },
+  {
+   "headword": "fair",
+   "field": "example",
+   "text": "His English skills are in fair condition now.",
+   "problem": "Unnatural English; the phrase 'in fair condition' is used for physical objects (like a used car or building), not for language skills."
+  },
+  {
+   "headword": "importance",
+   "field": "mnemonic",
+   "text": "important（重要的）加上名詞字尾 -ance。",
+   "problem": "important 加上 -ance 會變成 importantance，正確的構詞應是將字尾 -t 改為 -ce，或由 import 加上 -ance。"
+  },
+  {
+   "headword": "island",
+   "field": "mnemonic",
+   "text": "想像四周都是陸地（land），只有中央浮著一座島。",
+   "problem": "島嶼應該是被水環繞，四周都是陸地是不合邏輯的描述。"
+  },
+  {
+   "headword": "left",
+   "field": "mnemonic",
+   "text": "右手寫字的人，另一隻留下來（leave 的過去式 left）的手就是「左手」。",
+   "problem": "表示方向的 left 與動詞 leave 的過去式 left 詞源完全不同，此為捏造的錯誤詞源。"
+  },
+  {
+   "headword": "overall",
+   "field": "example",
+   "text": "\"The overall cost of the trip was cheap.\" = 這趟旅行的整體花費很便宜。",
+   "problem": "Cost（花費）的搭配詞應為 low 或 high，不能用 cheap 來形容。"
+  },
+  {
+   "headword": "intend",
+   "field": "usage",
+   "text": "",
+   "problem": "intend 後面也可以接動名詞（如 intend doing），說明中稱「不接動名詞」是錯誤的規則。"
+  },
+  {
+   "headword": "select",
+   "field": "example",
+   "text": "\"This shop offers a select group wines.\" = 這間店提供經過精選的一系列葡萄酒。",
+   "problem": "The phrase is ungrammatical; it is missing the preposition 'of' and should be 'a select group of wines'."
+  },
+  {
+   "headword": "surround",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "This is a false etymology; 'surround' derives from Late Latin 'superundare' (to overflow), and has no etymological connection to the word 'round'."
+  },
+  {
+   "headword": "shift",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule stating to add the preposition 'on/during' contradicts the entry's own example 'work the night shift', which correctly uses no preposition."
+  },
+  {
+   "headword": "introduction",
+   "field": "example",
+   "text": "\"He made a brief introduction of himself.\" = 他做了一個簡短的自我介紹。",
+   "problem": "\"Make an introduction of himself\" is unnatural; native speakers say \"gave a brief introduction of himself\" or \"introduced himself\"."
+  },
+  {
+   "headword": "introduction",
+   "field": "usage",
+   "text": "",
+   "problem": "The phrase 'make an introduction' means to introduce other people to each other, not to introduce oneself."
+  },
+  {
+   "headword": "unfortunately",
+   "field": "mnemonic",
+   "text": "un-（不）+ fortune（幸運）+ -ly，合起來就是遺憾地。",
+   "problem": "The word is formed from the adjective 'fortunate' + '-ly', not the noun 'fortune'."
+  },
+  {
+   "headword": "demonstrate",
+   "field": "mnemonic",
+   "text": "de-（加強）+ monster（展示物），拿出來公開展示。",
+   "problem": "The word is derived from the Latin root 'monstrare' (to show), not the English word 'monster'."
+  },
+  {
+   "headword": "appreciate",
+   "field": "usage",
+   "text": "後面接受詞為事物或「it」，不能說 I appreciate you。",
+   "problem": "The rule is false; 'I appreciate you' is a very common and correct expression in English."
+  },
+  {
+   "headword": "apparently",
+   "field": "mnemonic",
+   "text": "由 appear（出現、顯現）加上副詞字尾 -ently 構成。",
+   "problem": "The word is formed from the adjective 'apparent' + '-ly', not 'appear' + '-ently'."
+  },
+  {
+   "headword": "initial",
+   "field": "example",
+   "text": "Please write your initial on each contract page.",
+   "problem": "When referring to signing, it should be the plural 'initials', which also contradicts the entry's own usage note."
+  },
+  {
+   "headword": "combine",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The word comes from Latin 'bini' (two by two), not a root meaning 'bind' (綁), making this a false etymology."
+  },
+  {
+   "headword": "hide",
+   "field": "example",
+   "text": "\"The thick clouds hide the sun this afternoon.\" = 今天下午濃厚的雲層遮住了太陽。",
+   "problem": "The present simple 'hide' is ungrammatical with the specific time 'this afternoon'; it should be 'are hiding' or 'hid'."
+  },
+  {
+   "headword": "ticket",
+   "field": "example",
+   "text": "\"Please show your boarding ticket at the gate.\" = 請在登機門出示您的登機證。",
+   "problem": "The natural English term for 登機證 is 'boarding pass', not 'boarding ticket'."
+  },
+  {
+   "headword": "colleague",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The word comes from Latin 'collega' (partner in office), not from the word 'league' (同盟), making this a false etymology."
+  },
+  {
+   "headword": "repeat",
+   "field": "example",
+   "text": "\"Could you please repeat your phone number again?\" = 可以請您再重複一次您的電話號碼嗎？",
+   "problem": "The use of 'repeat... again' contradicts the entry's own usage note which states that 'again' should not be added."
+  },
+  {
+   "headword": "equal",
+   "field": "example",
+   "text": "\"Two plus two will equal four.\" = 二加二等於四。",
+   "problem": "Mathematical facts should use the present simple ('equals' or 'is equal to'), making 'will equal' unnatural."
+  },
+  {
+   "headword": "extremely",
+   "field": "example",
+   "text": "\"This train can become extremely crowded in morning.\" = 這班火車早上可能會變得極度擁擠。",
+   "problem": "The phrase 'in morning' is ungrammatical because it is missing the definite article 'the' ('in the morning')."
+  },
+  {
+   "headword": "consequence",
+   "field": "example",
+   "text": "\"He must face the consequence of lying.\" = 他必須面對說謊的後果。",
+   "problem": "The standard idiom requires the plural form 'consequences'."
+  },
+  {
+   "headword": "consequence",
+   "field": "collocation",
+   "text": "\"face the consequence\" = 承擔後果",
+   "problem": "The correct fixed idiom is 'face the consequences' (plural)."
+  },
+  {
+   "headword": "circumstance",
+   "field": "example",
+   "text": "\"Under no circumstance should you open it.\" = 在任何情況下你都不該打開它。",
+   "problem": "The correct fixed phrase is 'Under no circumstances' (plural)."
+  },
+  {
+   "headword": "circumstance",
+   "field": "collocation",
+   "text": "\"under the circumstance\" = 在這種情況下 | \"under no circumstance\" = 絕不、在任何情況下都不 | \"special circumstance\" = 特殊情況",
+   "problem": "The phrases 'under the circumstances' and 'under no circumstances' require the plural form."
+  },
+  {
+   "headword": "circumstance",
+   "field": "usage",
+   "text": "",
+   "problem": "The note correctly states to use the plural 'circumstances' with 'under', which contradicts the entry's own singular examples and collocations."
+  },
+  {
+   "headword": "employ",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "ploy 並非表示「捲入、參與」的字根（employ 實際源自拉丁文 plicare 摺疊），此為錯誤的字源。"
+  },
+  {
+   "headword": "aid",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule stating not to use 'with' is misleading and contradicts the entry's own example ('aid our team with design')."
+  },
+  {
+   "headword": "engineer",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The suffix is '-eer', not '-er'; adding '-er' to 'engine' would incorrectly spell 'enginer'."
+  },
+  {
+   "headword": "insurance",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The prefix 'in-' here is a spelling variant of 'en-' (to make), and does not mean 'into' (進入)."
+  },
+  {
+   "headword": "divide",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The root 'vide' in 'divide' comes from a Latin word meaning 'to separate', and is unrelated to the root for 'to see' (看)."
+  },
+  {
+   "headword": "commit",
+   "field": "example",
+   "text": "The manager committed a serious mistake on the budget.",
+   "problem": "Native speakers say 'made a serious mistake', not 'committed a mistake'."
+  },
+  {
+   "headword": "commit",
+   "field": "collocation",
+   "text": "commit a mistake",
+   "problem": "This is an unnatural collocation; the correct English phrase is 'make a mistake'."
+  },
+  {
+   "headword": "district",
+   "field": "example",
+   "text": "\"The police patrols the entire shopping district.\" = 警方巡邏整個購物商圈。",
+   "problem": "集合名詞 police 必須搭配複數動詞，應改為 patrol。"
+  },
+  {
+   "headword": "broad",
+   "field": "usage",
+   "text": "",
+   "problem": "「a big smile」在英文中非常自然且常見，說「不用 big」是錯誤的規則。"
+  },
+  {
+   "headword": "lunch",
+   "field": "usage",
+   "text": "",
+   "problem": "「eat lunch」在英文（尤其是美式英文）中非常普遍，說「不常單獨用」是錯誤的。"
+  },
+  {
+   "headword": "experiment",
+   "field": "example",
+   "text": "\"The whole marketing experiment was a huge success.\" = 這整場合併行銷試驗獲得了巨大的成功。",
+   "problem": "英文原文中沒有對應「合併」的字詞，中文翻譯多出了原文沒有的意思。"
+  },
+  {
+   "headword": "comfortable",
+   "field": "usage",
+   "text": "",
+   "problem": "The note falsely claims that \"I am comfortable with you\" is incorrect, but it is a perfectly natural and common English sentence."
+  },
+  {
+   "headword": "dear",
+   "field": "example",
+   "text": "\"Dear Sir, I am writing to ask help.\" = 敬啟者，我寫信是為了尋求協助。",
+   "problem": "\"ask help\" is ungrammatical; it should be \"ask for help\"."
+  },
+  {
+   "headword": "possibly",
+   "field": "mnemonic",
+   "text": "形容詞 possible 去 e 加上 ly 變成副詞。",
+   "problem": "possible 去 e 加 ly 會拼成錯誤的 possiblly，正確規則應為去 e 加 y（或去 le 加 ly）。"
+  },
+  {
+   "headword": "impossible",
+   "field": "collocation",
+   "text": "\"almost impossible\" = 差點不可能",
+   "problem": "\"almost impossible\" 的正確語意為「幾乎不可能」，「差點不可能」是錯誤且不自然的翻譯。"
+  },
+  {
+   "headword": "religious",
+   "field": "mnemonic",
+   "text": "religion（宗教）去掉 on 加上 ious（形容詞字尾）。",
+   "problem": "religion 去掉 on 加 ious 會拼成錯誤的 religiious，正確應為去掉 on 加 ous（或去 ion 加 ious）。"
+  },
+  {
+   "headword": "volume",
+   "field": "usage",
+   "text": "",
+   "problem": "It is perfectly correct and common to use 'increase' or 'decrease' with volume."
+  },
+  {
+   "headword": "invest",
+   "field": "usage",
+   "text": "",
+   "problem": "The preposition 'in' should be placed before the object (the project), not after it."
+  },
+  {
+   "headword": "whereas",
+   "field": "collocation",
+   "text": "\"whereas in contrast\" = 然而相較之下",
+   "problem": "\"Whereas\" already means \"in contrast\", making this phrase redundant and unnatural as a collocation."
+  },
+  {
+   "headword": "concert",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The Latin root 'cert' means to strive or contend, not '合奏' (play music together)."
+  },
+  {
+   "headword": "wood",
+   "field": "example",
+   "text": "This solid table is of wood.",
+   "problem": "The phrase \"is of wood\" is unnatural in modern English; it should be \"is made of wood\"."
+  },
+  {
+   "headword": "tear",
+   "field": "example",
+   "text": "There is a tear in pants.",
+   "problem": "The noun \"pants\" requires a determiner here, such as \"the pants\" or \"my pants\"."
+  },
+  {
+   "headword": "shoe",
+   "field": "example",
+   "text": "She bought a new shoe yesterday.",
+   "problem": "It is logically unnatural to buy just one single shoe; it should be \"a new pair of shoes\"."
+  },
+  {
+   "headword": "normally",
+   "field": "example",
+   "text": "The shop normally closes at nine tonight.",
+   "problem": "The word 'normally' describes a general habit, which contradicts the specific time 'tonight'."
+  },
+  {
+   "headword": "delivery",
+   "field": "example",
+   "text": "A new delivery arrived this morning early.",
+   "problem": "The word order is unnatural; the correct phrase is 'early this morning'."
+  },
+  {
+   "headword": "anybody",
+   "field": "example",
+   "text": "He acts like he is not anybody.",
+   "problem": "This is unnatural English; to mean 'not an important person', the standard expression is 'a nobody'."
+  },
+  {
+   "headword": "basically",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The adverb suffix added to 'basic' is '-ally', not '-ly' (which would incorrectly result in 'basicly')."
+  },
+  {
+   "headword": "mouth",
+   "field": "example",
+   "text": "Do not speak with a full mouth.",
+   "problem": "The natural English idiom is 'with your mouth full', not 'with a full mouth'."
+  },
+  {
+   "headword": "gun",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule stating a singular noun must take 'a' or 'the' contradicts the entry's own example that uses 'every gun'."
+  },
+  {
+   "headword": "vehicle",
+   "field": "example",
+   "text": "\"You can park your vehicle over there.\" = 您可以把車輛停在那是那邊。",
+   "problem": "The Chinese translation contains a typo (\"那是那邊\" instead of \"那邊\"), making it nonsensical."
+  },
+  {
+   "headword": "decrease",
+   "field": "mnemonic",
+   "text": "de-（向下）+ crease（增長）= 向下減退。",
+   "problem": "The English word \"crease\" means a fold or wrinkle, not \"to grow\" (the actual root is Latin 'crescere'), making this a false etymology."
+  },
+  {
+   "headword": "army",
+   "field": "mnemonic",
+   "text": "arm（武器）+ y（集合名詞字尾）= 配備武器的軍隊。",
+   "problem": "The suffix \"-y\" is not a collective noun suffix in English, so this invents a false meaning for the word part."
+  },
+  {
+   "headword": "ignore",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The root meaning 'know' is 'gno', not 'nor'; 'nor' is a false word part."
+  },
+  {
+   "headword": "remind",
+   "field": "collocation",
+   "text": "\"a gentle remind\" = 溫馨提醒",
+   "problem": "The correct phrase is 'a gentle reminder', as 'remind' is a verb."
+  },
+  {
+   "headword": "tourist",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule falsely claims 'a' or 'the' is required, which is misleading and contradicts the entry's own example 'every tourist'."
+  },
+  {
+   "headword": "significantly",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The word breakdown is false and misspells the word; 'significantly' contains the suffix '-ant', not '-ic' + '-ally' (which would spell 'significally')."
+  },
+  {
+   "headword": "presentation",
+   "field": "usage",
+   "text": "",
+   "problem": "The note falsely claims 'do a presentation' is an incorrect direct translation from Chinese, but it is actually a very common and natural English collocation."
+  },
+  {
+   "headword": "participant",
+   "field": "mnemonic",
+   "text": "participate（參加）去掉 e 換成表人的字尾 -ant。",
+   "problem": "This is morphologically false; dropping 'e' and adding '-ant' would result in 'participatant', not 'participant' (it drops '-ate')."
+  },
+  {
+   "headword": "entry",
+   "field": "mnemonic",
+   "text": "由動詞 enter 加上名詞字尾 -y 衍生而來。",
+   "problem": "This is morphologically false; adding '-y' to 'enter' would result in 'entery', not 'entry'."
+  },
+  {
+   "headword": "rush",
+   "field": "usage",
+   "text": "",
+   "problem": "The note states rush is followed by 'to + base verb', but the entry's only example uses 'to' as a preposition ('rush to the airport'), which is misleading and contradicts the examples."
+  },
+  {
+   "headword": "religion",
+   "field": "example",
+   "text": "\"They respect people of any different religion.\" = 他們尊重信仰不同宗教的人。",
+   "problem": "The phrase 'any different religion' is unnatural; it should be 'different religions' or 'any other religion'."
+  },
+  {
+   "headword": "employer",
+   "field": "example",
+   "text": "\"She has worked for the same employer.\" = 她一直為同一個雇主工作。",
+   "problem": "The English sentence lacks a time expression like 'always' or 'for years' to match the Chinese translation '一直'."
+  },
+  {
+   "headword": "frequently",
+   "field": "usage",
+   "text": "",
+   "problem": "The usage note states that adverbs of frequency are placed before general verbs, but all the provided examples place 'frequently' after the verb, contradicting the rule."
+  },
+  {
+   "headword": "legislation",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "字根拆解錯誤，「lation」並非表示「行為結果」的字尾，其字根為「lat」（提出/攜帶）加上名詞字尾「-ion」。"
+  },
+  {
+   "headword": "unlike",
+   "field": "example",
+   "text": "\"The two brothers have very unlike tastes.\" = 這兩兄弟的品味非常不同。",
+   "problem": "unlike 極少作定語（放在名詞前）修飾，且加上 very 顯得極不自然，母語人士會說「very different tastes」。"
+  },
+  {
+   "headword": "attach",
+   "field": "example",
+   "text": "\"I will attach the file to this email.\" = 我會把檔案附加在封信中。",
+   "problem": "中文翻譯「在封信中」漏字且不合語法，應為「在這封信中」或「在信中」。"
+  },
+  {
+   "headword": "expectation",
+   "field": "example",
+   "text": "\"The product exceeded our highest expectation.\" = 這項產品超出了我們最高的預期。",
+   "problem": "The natural phrase is \"highest expectations\", and using the singular here contradicts the entry's own usage note."
+  },
+  {
+   "headword": "sexual",
+   "field": "example",
+   "text": "\"They promote equal sexual rights today.\" = 他們現今提倡平等的性別權益。",
+   "problem": "\"Sexual rights\" refers to sexuality and reproductive rights, not gender equality (性別權益); the English is unnatural for the intended meaning."
+  },
+  {
+   "headword": "increasingly",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The word is formed by adding \"-ly\" to the present participle \"increasing\", not by adding a non-existent suffix \"-ingly\" to the base verb \"increase\"."
+  },
+  {
+   "headword": "sheet",
+   "field": "example",
+   "text": "\"The hotel changed the clean bed sheet today.\" = 飯店今天更換了乾淨的床單。",
+   "problem": "\"Changed the clean bed sheet\" illogically implies removing a clean sheet; it should be \"changed the bed sheets\" or \"put on clean bed sheets\"."
+  },
+  {
+   "headword": "relief",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The word part \"lief\" does not mean \"to lighten\" (the root is from Latin \"levare\"), making this a false etymology."
+  },
+  {
+   "headword": "minimum",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "\"mum\" is not a superlative suffix in English or Latin; this is a false etymology."
+  },
+  {
+   "headword": "northern",
+   "field": "usage",
+   "text": "",
+   "problem": "The vowel /ɔːr/ is a long vowel, not a short vowel (短母音)."
+  },
+  {
+   "headword": "arise",
+   "field": "mnemonic",
+   "text": "a-（使產生）+ rise（升起），引申為問題浮現、產生。",
+   "problem": "字首 a- 並無「使產生」之意，此為錯誤的字根解釋。"
+  },
+  {
+   "headword": "recover",
+   "field": "mnemonic",
+   "text": "re-（重新）+ cover（覆蓋），引申為重新恢復完整狀態。",
+   "problem": "recover 的字源並非來自 cover（覆蓋），而是源自拉丁文 capere（拿取），此為錯誤的字根拆解。"
+  },
+  {
+   "headword": "rare",
+   "field": "usage",
+   "text": "餐廳點牛排時，rare 約為一至三分熟，medium-rare 為五分熟。",
+   "problem": "牛排熟度 medium-rare 是三分熟，medium 才是五分熟。"
+  },
+  {
+   "headword": "resolution",
+   "field": "collocation",
+   "text": "\"New Year resolution\" = 新年新希望",
+   "problem": "正確的固定用法應為 \"New Year's resolution\"，此處漏了 's，且與下方 usage 的說明矛盾。"
+  },
+  {
+   "headword": "communicate",
+   "field": "usage",
+   "text": "",
+   "problem": "communicate 作「傳達」之意時為及物動詞，可直接接名詞作受詞，此規則錯誤且與第三個例句矛盾。"
+  },
+  {
+   "headword": "emotional",
+   "field": "example",
+   "text": "\"The movie provides strong emotional support to viewers.\"",
+   "problem": "\"Emotional support\" is provided by living beings (like friends or therapy animals), not by inanimate things like movies."
+  },
+  {
+   "headword": "maximum",
+   "field": "example",
+   "text": "\"The maximum speed is sixty miles.\"",
+   "problem": "Speed must be expressed as distance per time (e.g., \"sixty miles per hour\"), not just distance (\"sixty miles\")."
+  },
+  {
+   "headword": "bother",
+   "field": "usage",
+   "text": "",
+   "problem": "The note falsely claims that the phrase 'Sorry to bother you' is followed by a to-infinitive or a direct object, which is grammatically incorrect."
+  },
+  {
+   "headword": "disappoint",
+   "field": "usage",
+   "text": "",
+   "problem": "The note states that 'disappoint' must take an object, which contradicts the entry's own intransitive example 'does not disappoint'."
+  },
+  {
+   "headword": "freeze",
+   "field": "example",
+   "text": "\"He did freeze when he saw them.\" = 他看到他們時愣住了。",
+   "problem": "The emphatic 'did freeze' is unnatural in this context and does not match the plain Chinese translation; it should simply be 'He froze'."
+  },
+  {
+   "headword": "forth",
+   "field": "example",
+   "text": "\"She brings forth fruit from the garden.\" = 她從花園裡帶出了水果。",
+   "problem": "The phrasal verb 'bring forth' means to produce or yield (e.g., a tree bringing forth fruit), not to physically carry items out of a place."
+  },
+  {
+   "headword": "slip",
+   "field": "example",
+   "text": "\"The hotel clerk gave me a room slip.\" = 飯店櫃台人員給了我一張住宿單據。",
+   "problem": "\"room slip\" is not a natural English term for a room voucher or receipt."
+  },
+  {
+   "headword": "liberal",
+   "field": "example",
+   "text": "\"He poured a liberal amount of milk into coffee.\" = 他往咖啡裡倒了大量的牛奶。",
+   "problem": "\"into coffee\" is unnatural in this specific past-tense context; it should be \"into his coffee\" or \"into the coffee\"."
+  },
+  {
+   "headword": "reporter",
+   "field": "collocation",
+   "text": "\"interview a reporter\" = 受訪於記者",
+   "problem": "英文的意思是「採訪記者」，「受訪於記者」應為 be interviewed by a reporter。"
+  },
+  {
+   "headword": "soul",
+   "field": "example",
+   "text": "\"He puts his heart and soul into work.\" = 他全心全意投入工作。",
+   "problem": "在此片語中，work 前必須加上所有格，應改為 \"into his work\" 才符合自然語用。"
+  },
+  {
+   "headword": "preserve",
+   "field": "mnemonic",
+   "text": "pre（預先）+ serve（保留），預先留存保護。",
+   "problem": "The English word 'serve' means '服務'; the root for 'preserve' is 'serv' (from Latin servare, meaning to keep/save), so claiming 'serve' means '保留' is a false etymology."
+  },
+  {
+   "headword": "primarily",
+   "field": "usage",
+   "text": "常修飾形容詞或介系詞片語，不要和 mainly 混用在句尾。",
+   "problem": "This is a fabricated rule; neither 'primarily' nor 'mainly' is typically placed at the end of a sentence, so warning against mixing them up there is nonsensical."
+  },
+  {
+   "headword": "sequence",
+   "field": "usage",
+   "text": "in sequence 表示「依序」，後面通常不加複數名詞。",
+   "problem": "The phrase 'in sequence' is a prepositional phrase acting as an adverb or adjective; it does not take any noun object after it at all, singular or plural."
+  },
+  {
+   "headword": "fault",
+   "field": "usage",
+   "text": "說「是我的錯」要用 It's my fault，不要說 my mistake。",
+   "problem": "\"My mistake\" is a perfectly natural and common English phrase for admitting an error."
+  },
+  {
+   "headword": "thick",
+   "field": "usage",
+   "text": "形容「濃霧」或「濃湯」用 thick，不要用 heavy 或 strong。",
+   "problem": "\"Heavy fog\" is a very common and correct English collocation, so the rule is misleading."
+  },
+  {
+   "headword": "achievement",
+   "field": "example",
+   "text": "\"Completing the project gave her an achievement.\" = 完成這項專案帶給她一項成就。",
+   "problem": "\"Give someone an achievement\" is unnatural English; it should be \"gave her a sense of achievement\"."
+  },
+  {
+   "headword": "fundamental",
+   "field": "mnemonic",
+   "text": "fund（基金/地基）+ mental，像建築地基般的重要，即「根本的」。",
+   "problem": "This is a false etymology; the word is formed from 'fundament' + '-al', not 'fund' + 'mental' (which has nothing to do with the mind)."
+  },
+  {
+   "headword": "deeply",
+   "field": "example",
+   "text": "Take a breath deeply before you start speaking.",
+   "problem": "\"Take a breath deeply\" is unnatural; the correct phrasing is \"Take a deep breath\" or \"Breathe deeply\"."
+  },
+  {
+   "headword": "respectively",
+   "field": "example",
+   "text": "Sales rose in May and June, respectively.",
+   "problem": "\"Respectively\" requires two sets of items to map to each other (e.g., rose by 10% and 20%), making this sentence illogical."
+  },
+  {
+   "headword": "proof",
+   "field": "example",
+   "text": "Please show a proof of identity here.",
+   "problem": "\"Proof\" as evidence is uncountable, so it should be \"proof of identity\" without the article \"a\"."
+  },
+  {
+   "headword": "proof",
+   "field": "usage",
+   "text": "",
+   "problem": "The note incorrectly claims \"a proof of...\" is used for a single piece of evidence, but \"proof\" in this sense is uncountable."
+  },
+  {
+   "headword": "abandon",
+   "field": "mnemonic",
+   "text": "a + ban（禁止），被禁止後只好全部「放棄」。",
+   "problem": "This is a false etymology; the word derives from Old French \"a bandon\" (under control), not the English article \"a\" plus the verb \"ban\"."
+  },
+  {
+   "headword": "trace",
+   "field": "usage",
+   "text": "當名詞表示「微量」時，常使用 a trace of + 名詞單數。",
+   "problem": "「a trace of」後方通常接不可數名詞（如例句中的 blood）或複數名詞，而非單數可數名詞，此說明與例句矛盾。"
+  },
+  {
+   "headword": "enterprise",
+   "field": "usage",
+   "text": "指公司時多偏向大規模或有創新導向的組織體，常縮寫成 SME。",
+   "problem": "SME 是 Small and Medium Enterprises（中小企業）的縮寫，並非 enterprise 單字的縮寫，且與「大規模」的說明矛盾。"
+  },
+  {
+   "headword": "port",
+   "field": "family",
+   "text": "portable (adj. 便攜的) | export (v. 出口) | import (v. 進口)",
+   "problem": "這些單字源自拉丁文字根 portare（攜帶），與 port（港口，源自 portus）字源不同，不應列為同源字族。"
+  },
+  {
+   "headword": "pitch",
+   "field": "family",
+   "text": "pitcher (n. 投手、大水罐)",
+   "problem": "pitcher 作為「大水罐」時與動詞 pitch（投擲）字源完全無關，不應將此字義列入同源字族中。"
+  },
+  {
+   "headword": "assure",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule states that 'assure' must take a person as an object, which is false and contradicts the entry's own collocation 'assure quality'."
+  },
+  {
+   "headword": "tension",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule states that tension is countable when referring to tense situations, which contradicts the entry's own examples ('growing tension', 'political tension') that use it as an uncountable noun."
+  },
+  {
+   "headword": "anymore",
+   "field": "collocation",
+   "text": "\"care anymore\" = 再在乎",
+   "problem": "The Chinese gloss is wrong; in negative contexts, it means \"不再在乎\"."
+  },
+  {
+   "headword": "heavily",
+   "field": "example",
+   "text": "\"The tired worker breathed heavily after long climbing.\" = 疲憊的工人在長途攀爬後沉重地喘息著。",
+   "problem": "The phrase \"after long climbing\" is unnatural and ungrammatical; it should be \"after a long climb\"."
+  },
+  {
+   "headword": "vital",
+   "field": "example",
+   "text": "\"It is vital to check your passport date.\" = 檢查護照的有效期限是非常重要的。",
+   "problem": "\"Passport date\" is unnatural and does not mean \"有效期限\"; it should be \"passport expiration date\" or \"passport expiry date\"."
+  },
+  {
+   "headword": "string",
+   "field": "usage",
+   "text": "指細繩時通常是不可數名詞，要表示「一條」用 a piece of string。",
+   "problem": "The usage note states that 'string' requires 'a piece of' to mean one string, which contradicts the entry's own example 'a red string'."
+  },
+  {
+   "headword": "hence",
+   "field": "usage",
+   "text": "是副詞而非連接詞，不能直接連接兩個完整子句，常加 and。",
+   "problem": "The usage note states that 'hence' cannot directly connect two independent clauses, which contradicts the entry's first example 'The cost is high, hence we must wait.'"
+  },
+  {
+   "headword": "restore",
+   "field": "mnemonic",
+   "text": "re (重新) + store (儲存/放置) → 重新放回原本完好的狀態。",
+   "problem": "The mnemonic invents a false etymology; 'restore' comes from Latin 'restaurare', not from the English prefix 're-' plus the word 'store'."
+  },
+  {
+   "headword": "fascinate",
+   "field": "example",
+   "text": "\"Ancient history seems to fascinate our new teacher.\" = 古代歷史似乎讓帶來我們的新老師非常著迷。",
+   "problem": "中文翻譯中多出了「帶來」兩字，語意不通順，應為「讓我們的」。"
+  },
+  {
+   "headword": "perception",
+   "field": "example",
+   "text": "\"Her visual perception is sharper than most people.\" = 她的視覺感知力比多數人更敏銳。",
+   "problem": "英文句子的比較對象錯誤（faulty comparison），不能將 perception 與 people 比較，應改為 most people's。"
+  },
+  {
+   "headword": "platform",
+   "field": "usage",
+   "text": "",
+   "problem": "The usage note states that the word should be capitalized and followed by a number (e.g., Platform 2), which contradicts the entry's own example \"platform three\"."
+  },
+  {
+   "headword": "album",
+   "field": "example",
+   "text": "\"I downloaded his latest solo album this morning.\" = 我今天早上推下載了他最新的個人專輯。",
+   "problem": "The Chinese translation contains a typo (\"推下載了\" instead of \"下載了\")."
+  },
+  {
+   "headword": "currency",
+   "field": "example",
+   "text": "You need to change some currency at the airport.",
+   "problem": "The phrase 'change some currency' is unnatural (usually 'exchange currency' or 'change money') and contradicts the entry's own usage note."
+  },
+  {
+   "headword": "currency",
+   "field": "usage",
+   "text": "",
+   "problem": "The note falsely claims that 'change money' is incorrect English, when it is actually a very common and natural phrase."
+  },
+  {
+   "headword": "western",
+   "field": "example",
+   "text": "My grandfather loves watching an old American western.",
+   "problem": "The singular 'an old American western' refers to one specific movie, which contradicts the general preference implied by the Chinese translation; it should be the plural 'old American westerns'."
+  },
+  {
+   "headword": "ratio",
+   "field": "example",
+   "text": "Mix water and juice in a ratio.",
+   "problem": "The phrase 'in a ratio' is incomplete and unnatural without a modifier (e.g., 'in a specific ratio' or 'in a 2:1 ratio'), and fails to match the Chinese translation '特定比例' (specific ratio)."
+  },
+  {
+   "headword": "awful",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule that it 'without exception' (一律) means something negative is false, as it is extremely common in the neutral phrase 'an awful lot'."
+  },
+  {
+   "headword": "competitor",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "The suffix for a doer is '-or', not '-itor'; since 'compete' already contains the 't', claiming the suffix is '-itor' is morphologically false."
+  },
+  {
+   "headword": "necessarily",
+   "field": "example",
+   "text": "High price does not necessarily mean success.",
+   "problem": "Singular countable noun \"price\" has no article, and \"a high price means success\" makes little sense."
+  },
+  {
+   "headword": "hole",
+   "field": "example",
+   "text": "Watch out for the big hole on the road.",
+   "problem": "Wrong preposition: a hole is \"in the road\", not \"on the road\"."
+  },
+  {
+   "headword": "internal",
+   "field": "usage",
+   "text": "",
+   "problem": "Claims the prefix \"inter-\" means 內部; inter- means \"between\" (international), and the note is not about usage at all."
+  },
+  {
+   "headword": "device",
+   "field": "example",
+   "text": "This electronic device can save much power.",
+   "problem": "\"much\" is unnatural in an affirmative statement; natural English is \"a lot of power\"."
+  },
+  {
+   "headword": "birth",
+   "field": "example",
+   "text": "The event saw the birth of internet.",
+   "problem": "Missing article: \"the internet\"."
+  },
+  {
+   "headword": "birth",
+   "field": "usage",
+   "text": "",
+   "problem": "Says birth can never be used as a verb, but it can (the entry itself lists birthed, birthing)."
+  },
+  {
+   "headword": "label",
+   "field": "collocation",
+   "text": "label a as b",
+   "problem": "Printed in lower case, \"label a as b\" is not a readable English pattern (\"a\" looks like an article)."
+  },
+  {
+   "headword": "root",
+   "field": "example",
+   "text": "The plant will root well in soil.",
+   "problem": "Translation says \"grow well\" (生長良好); the verb root means to form roots (生根)."
+  },
+  {
+   "headword": "factory",
+   "field": "usage",
+   "text": "",
+   "problem": "\"軟體廠通常稱 office\" is a made-up, meaningless rule."
+  },
+  {
+   "headword": "expense",
+   "field": "example",
+   "text": "He succeeded at the expense of health.",
+   "problem": "Missing possessive: \"at the expense of his health\"."
+  },
+  {
+   "headword": "expense",
+   "field": "collocation",
+   "text": "living expense",
+   "problem": "The phrase for 生活費 is plural: \"living expenses\"."
+  },
+  {
+   "headword": "export",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "False word-part meaning: the \"port\" in export is Latin portare (to carry), not 港口 (harbour)."
+  },
+  {
+   "headword": "west",
+   "field": "example",
+   "text": "They drove west toward the mountains all morning.",
+   "problem": "Translation has a wrong measure word: \"整座上午\" is not Chinese (should be 整個上午)."
+  },
+  {
+   "headword": "combination",
+   "field": "example",
+   "text": "Success requires a winning combination of hard work.",
+   "problem": "A combination of only one thing is absurd, and the translation adds \"talent\" (才能) that the English lacks."
+  },
+  {
+   "headword": "abuse",
+   "field": "example",
+   "text": "They witnessed child abuse and called police.",
+   "problem": "Missing article: \"called the police\"."
+  },
+  {
+   "headword": "master",
+   "field": "collocation",
+   "text": "master degree",
+   "problem": "Not correct English; the phrase is \"master's degree\" (a form not listed for this headword), so another collocation is supplied."
+  },
+  {
+   "headword": "appearance",
+   "field": "usage",
+   "text": "",
+   "problem": "Misleading: the idiom is normally plural (judge by appearances), not singular as the note claims."
+  },
+  {
+   "headword": "farmer",
+   "field": "usage",
+   "text": "",
+   "problem": "Self-contradictory: says the phrase is mostly plural possessive but prints it without the apostrophe."
+  },
+  {
+   "headword": "consult",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "False etymology: there is no word part \"sult\" meaning 坐 (sit) in consult."
+  },
+  {
+   "headword": "vice",
+   "field": "usage",
+   "text": "",
+   "problem": "Contradicts the entry's own example and collocation (vice president, lower case, no hyphen), which is the normal American form."
+  },
+  {
+   "headword": "statistic",
+   "field": "collocation",
+   "text": "vital statistic",
+   "problem": "Wrong gloss: the set phrase is \"vital statistics\" (births, deaths, etc.), not \"an important statistic\"."
+  },
+  {
+   "headword": "quantity",
+   "field": "example",
+   "text": "The factory produces products in high quantity.",
+   "problem": "Unnatural: English says \"in large quantities\", not \"in high quantity\"; \"produces products\" is also clumsy."
+  },
+  {
+   "headword": "alarm",
+   "field": "usage",
+   "text": "",
+   "problem": "False rule: \"the alarm rang\" is perfectly correct English, so \"do not use ring\" is wrong."
+  },
+  {
+   "headword": "gender",
+   "field": "example",
+   "text": "The company promotes equal gender opportunities.",
+   "problem": "Unnatural word order; natural English is \"gender equality\" or \"equal opportunities for all genders\"."
+  },
+  {
+   "headword": "boot",
+   "field": "example",
+   "text": "She wears a warm boot in winter.",
+   "problem": "Absurd singular (she wears one boot); the translation itself says 一雙 (a pair)."
+  },
+  {
+   "headword": "burden",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "Garbled: it glosses \"burn\" as 背負, which is wrong and has nothing to do with burden."
+  },
+  {
+   "headword": "desert",
+   "field": "example",
+   "text": "He decided to desert his old car.",
+   "problem": "Unnatural: you abandon a car; desert is used for people, places or duties."
+  },
+  {
+   "headword": "mate",
+   "field": "collocation",
+   "text": "room mate",
+   "problem": "Misspelling: roommate is one word, not a two-word phrase with mate."
+  },
+  {
+   "headword": "mate",
+   "field": "collocation",
+   "text": "class mate",
+   "problem": "Misspelling: classmate is one word, not a two-word phrase with mate."
+  },
+  {
+   "headword": "mate",
+   "field": "collocation",
+   "text": "team mate",
+   "problem": "Misspelling: teammate is one word, not a two-word phrase with mate."
+  },
+  {
+   "headword": "occasionally",
+   "field": "example",
+   "text": "She will occasionally travel for business trips.",
+   "problem": "Redundant and unnatural: \"travel for business trips\" (travel for business / go on business trips)."
+  },
+  {
+   "headword": "overseas",
+   "field": "example",
+   "text": "The company decided to travel overseas for training.",
+   "problem": "A company cannot \"travel\"; the Chinese says 派員 (send staff), which is not what the English says."
+  },
+  {
+   "headword": "pen",
+   "field": "example",
+   "text": "I need a blue pen to sign here.",
+   "problem": "Chinese measure word is wrong: a pen takes 支, not 隻 (English is fine)."
+  },
+  {
+   "headword": "pen",
+   "field": "collocation",
+   "text": "pen down",
+   "problem": "Not a standard English phrasal verb for 寫下 (regional usage only; \"Pens down\" actually means stop writing)."
+  },
+  {
+   "headword": "recovery",
+   "field": "example",
+   "text": "We wish you a very speedy recovery soon.",
+   "problem": "\"soon\" is redundant after \"speedy recovery\" and makes the sentence unnatural."
+  },
+  {
+   "headword": "operator",
+   "field": "collocation",
+   "text": "call operator",
+   "problem": "Not a natural noun phrase for 接線生; the standard term is \"telephone operator\"."
+  },
+  {
+   "headword": "drag",
+   "field": "example",
+   "text": "Do not drag that heavy suitcase on stairs.",
+   "problem": "Missing article before \"stairs\"."
+  },
+  {
+   "headword": "specialize",
+   "field": "usage",
+   "text": "",
+   "problem": "Says \"in\" is always required, but the entry's own collocation \"choose to specialize\" has no \"in\"."
+  },
+  {
+   "headword": "teenager",
+   "field": "collocation",
+   "text": "teenager behavior",
+   "problem": "Unnatural; English uses the adjective: \"teenage behavior\"."
+  },
+  {
+   "headword": "historian",
+   "field": "example",
+   "text": "The historian wrote a book about world war.",
+   "problem": "\"world war\" needs an article or a specific name."
+  },
+  {
+   "headword": "twin",
+   "field": "example",
+   "text": "She gave birth to a healthy twin.",
+   "problem": "Absurd: nobody gives birth to \"a twin\"; the Chinese (一對…雙胞胎之一) is also nonsense."
+  },
+  {
+   "headword": "clinical",
+   "field": "example",
+   "text": "Doctors need rich clinical experience.",
+   "problem": "\"rich experience\" is a word-for-word calque of 豐富的經驗; natural English is \"a lot of experience\"."
+  },
+  {
+   "headword": "lecture",
+   "field": "usage",
+   "text": "",
+   "problem": "Implies \"listen to a lecture\" is wrong, but it is perfectly normal English."
+  },
+  {
+   "headword": "mess",
+   "field": "example",
+   "text": "He made a huge mess in kitchen.",
+   "problem": "Missing article: \"in the kitchen\"."
+  },
+  {
+   "headword": "comprehensive",
+   "field": "example",
+   "text": "You need comprehensive travel insurance before you go abroad.",
+   "problem": "Mistranslation: \"comprehensive\" (wide coverage) is rendered as 全額 (full amount)."
+  },
+  {
+   "headword": "margin",
+   "field": "example",
+   "text": "Please write your feedback in the left margin.",
+   "problem": "Translation uses the Mainland term 反饋; Taiwan usage is 意見 or 回饋 (English is fine)."
+  },
+  {
+   "headword": "resist",
+   "field": "example",
+   "text": "I cannot resist sweet chocolate cake after dinner.",
+   "problem": "Translation drops \"cake\" and says 甜巧克力 (sweet chocolate) instead."
+  },
+  {
+   "headword": "absolute",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "False word-part meaning: ab- means \"away from\", not 完全."
+  },
+  {
+   "headword": "counsel",
+   "field": "collocation",
+   "text": "career counsel",
+   "problem": "Not a natural collocation for 職涯諮詢; the standard term is \"career counseling\"."
+  },
+  {
+   "headword": "tendency",
+   "field": "collocation",
+   "text": "growing tendency",
+   "problem": "Wrong gloss: 成長趨勢 means \"growth trend\"; the phrase means a tendency that is becoming stronger."
+  },
+  {
+   "headword": "frequent",
+   "field": "collocation",
+   "text": "frequent flyer",
+   "problem": "Chinese gloss is garbled (常客飛行常客)."
+  },
+  {
+   "headword": "possess",
+   "field": "example",
+   "text": "He does not possess a valid driver license.",
+   "problem": "The standard form is \"driver's license\"."
+  },
+  {
+   "headword": "permission",
+   "field": "usage",
+   "text": "",
+   "problem": "Says a plural is impossible, but \"permissions\" exists (and is in the entry's own forms list)."
+  },
+  {
+   "headword": "mutual",
+   "field": "example",
+   "text": "We met through a common mutual friend.",
+   "problem": "\"common mutual\" is redundant, and the entry's own usage note says not to say it."
+  },
+  {
+   "headword": "province",
+   "field": "collocation",
+   "text": "province capital",
+   "problem": "Unnatural; English says \"provincial capital\" or \"the capital of the province\"."
+  },
+  {
+   "headword": "contest",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "False etymology: -test here comes from Latin testis (witness), not from \"test\" (測試)."
+  },
+  {
+   "headword": "embarrass",
+   "field": "collocation",
+   "text": "easily embarrass",
+   "problem": "Not a natural phrase; the gloss 容易感到尷尬 belongs to \"easily embarrassed\"."
+  },
+  {
+   "headword": "silent",
+   "field": "example",
+   "text": "The letter 'b' is silent in doubt.",
+   "problem": "The cited word doubt is not marked off, so the sentence reads as the idiom \"in doubt\" (uncertain) and is confusing."
+  },
+  {
+   "headword": "versus",
+   "field": "example",
+   "text": "The case was state versus private business.",
+   "problem": "Missing articles: it should be \"the state versus a private business\"."
+  },
+  {
+   "headword": "flash",
+   "field": "collocation",
+   "text": "flash light",
+   "problem": "\"flash light\" is not a natural phrase for 閃爍光芒; as one word, flashlight means 手電筒."
+  },
+  {
+   "headword": "therapy",
+   "field": "example",
+   "text": "He started therapy to solve his anxiety.",
+   "problem": "\"solve his anxiety\" is an unnatural collocation; anxiety is dealt with or treated, not solved."
+  },
+  {
+   "headword": "throat",
+   "field": "example",
+   "text": "He drank water to clear his throat.",
+   "problem": "Mistranslation: \"clear his throat\" is 清喉嚨, not 潤潤喉嚨, and it contradicts the entry's own collocation gloss."
+  },
+  {
+   "headword": "psychological",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "False word part: the word is built on -logy (study of), not on logic（邏輯）."
+  },
+  {
+   "headword": "partnership",
+   "field": "usage",
+   "text": "",
+   "problem": "Typo that makes a nonsense word: 介係術 should be 介係詞."
+  },
+  {
+   "headword": "chamber",
+   "field": "example",
+   "text": "The doctor examined her heart chamber carefully.",
+   "problem": "Unnatural: the heart has four chambers, so \"her heart chamber\" is odd, and 心室 names only the ventricles."
+  },
+  {
+   "headword": "pot",
+   "field": "example",
+   "text": "He put the green plant in a pot.",
+   "problem": "Mistranslation: a pot is 花盆; 盆栽 is the potted plant itself, so 放進盆栽裡 is wrong."
+  },
+  {
+   "headword": "constraint",
+   "field": "example",
+   "text": "Time constraint is a major issue here.",
+   "problem": "Missing article: constraint is countable here, so a singular bare \"Time constraint is\" is ungrammatical."
+  },
+  {
+   "headword": "shelter",
+   "field": "example",
+   "text": "We sheltered under a big tree during rain.",
+   "problem": "Missing article: it should be \"during the rain\"."
+  },
+  {
+   "headword": "moon",
+   "field": "usage",
+   "text": "",
+   "problem": "Says the article the is always required, but the entry's own example and collocation use \"a full moon\"."
+  },
+  {
+   "headword": "airline",
+   "field": "usage",
+   "text": "",
+   "problem": "False as worded: flight is a 班機／航班 (the trip or service), not 飛機本身."
+  },
+  {
+   "headword": "consequently",
+   "field": "collocation",
+   "text": "suffer consequently",
+   "problem": "Not a natural collocation; English says \"suffer as a result\" or \"suffer as a consequence\"."
+  },
+  {
+   "headword": "maker",
+   "field": "example",
+   "text": "This local coffee maker produces great beans.",
+   "problem": "\"coffee maker\" normally means a coffee machine, so the sentence reads as a machine producing beans."
+  },
+  {
+   "headword": "invent",
+   "field": "example",
+   "text": "Who did invent this useful office tool?",
+   "problem": "Ungrammatical: a subject question takes no do-support, so it must be \"Who invented ...?\"."
+  },
+  {
+   "headword": "firmly",
+   "field": "usage",
+   "text": "",
+   "problem": "False rule: \"strongly believe\" is fully natural and very common English."
+  },
+  {
+   "headword": "nowhere",
+   "field": "example",
+   "text": "I could find my car keys nowhere.",
+   "problem": "Unnatural word order; native speakers say \"couldn't find ... anywhere\" or \"nowhere to be found\"."
+  },
+  {
+   "headword": "biological",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "False word part: \"logical\" does not mean 有…特性的; the word is biology + -ical."
+  },
+  {
+   "headword": "wherever",
+   "field": "usage",
+   "text": "",
+   "problem": "The rule \"子句後不可再加 to\" is unclear and false as worded (e.g. wherever you want to go is correct)."
+  },
+  {
+   "headword": "firstly",
+   "field": "collocation",
+   "text": "state firstly",
+   "problem": "\"state firstly\" is not a natural English phrase."
+  },
+  {
+   "headword": "hurry",
+   "field": "example",
+   "text": "We must hurry or miss the flight.",
+   "problem": "Unnatural ellipsis: it reads as \"we must miss the flight\"; the second clause needs its own subject and verb."
+  },
+  {
+   "headword": "hurry",
+   "field": "usage",
+   "text": "",
+   "problem": "Wrong grammar term: 不定詞冠詞 does not exist (不定詞 means infinitive); it should be 不定冠詞."
+  },
+  {
+   "headword": "logic",
+   "field": "usage",
+   "text": "",
+   "problem": "Says logic never takes \"a\", but the entry's own example is \"has a clear logic\"."
+  },
+  {
+   "headword": "universe",
+   "field": "collocation",
+   "text": "expand the universe",
+   "problem": "Not a natural collocation; the universe expands by itself (\"the expanding universe\"), nobody expands it."
+  },
+  {
+   "headword": "supplement",
+   "field": "example",
+   "text": "This booklet is a useful supplement today.",
+   "problem": "The trailing \"today\" makes no sense in this sentence."
+  },
+  {
+   "headword": "adjustment",
+   "field": "example",
+   "text": "He made a quick adjustment to plans.",
+   "problem": "Missing determiner before \"plans\"."
+  },
+  {
+   "headword": "situate",
+   "field": "collocation",
+   "text": "situate near",
+   "problem": "The meaning 坐落於……附近 needs the passive \"be situated near\"; bare active \"situate near\" is not used."
+  },
+  {
+   "headword": "pregnancy",
+   "field": "example",
+   "text": "She quit drinking during her first pregnancy completely.",
+   "problem": "Adverb \"completely\" is stranded at the end, far from the verb it modifies; unnatural word order."
+  },
+  {
+   "headword": "pregnancy",
+   "field": "example",
+   "text": "Healthy food is essential in late pregnancy stages.",
+   "problem": "\"in late pregnancy stages\" is unnatural; the normal phrase is \"in the late stages of pregnancy\"."
+  },
+  {
+   "headword": "experimental",
+   "field": "usage",
+   "text": "",
+   "problem": "Wrong syllable count: ex-per-i-MEN-tal is stressed on the fourth syllable, not the third."
+  },
+  {
+   "headword": "pale",
+   "field": "example",
+   "text": "His face turned pale when he heard news.",
+   "problem": "Missing article: \"heard the news\"."
+  },
+  {
+   "headword": "pale",
+   "field": "usage",
+   "text": "",
+   "problem": "False rule: \"go/turn white\" and \"white as a sheet\" are normal English for a pale face."
+  },
+  {
+   "headword": "tournament",
+   "field": "example",
+   "text": "She entered a local golf tournament.",
+   "problem": "Translation adds a spurious 各項 (\"various\") that is not in the English and clashes with 一場."
+  },
+  {
+   "headword": "tender",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "False etymology: the adjective tender is not tend + -er; it comes from Latin tener (soft)."
+  },
+  {
+   "headword": "attachment",
+   "field": "usage",
+   "text": "",
+   "problem": "\"Please find the attachment\" is not the standard formula; natives write \"Please find attached ...\" or \"Please see the attachment\"."
+  },
+  {
+   "headword": "grin",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "Nonsense: the parenthetical (in) is attached to 向兩邊拉寬, a meaning \"in\" does not have."
+  },
+  {
+   "headword": "found",
+   "field": "collocation",
+   "text": "found on facts",
+   "problem": "Without an object the phrase is not usable and reads as the past of find; the natural pattern is \"be founded on\"."
+  },
+  {
+   "headword": "circumstance",
+   "field": "example",
+   "text": "We adapted quickly to the difficult circumstance.",
+   "problem": "the word is used in the plural here"
+  },
+  {
+   "headword": "circumstance",
+   "field": "example",
+   "text": "His family faced an unexpected circumstance today.",
+   "problem": "the word is used in the plural here"
+  },
+  {
+   "headword": "circumstance",
+   "field": "collocation",
+   "text": "under no circumstance",
+   "problem": "fixed phrase is plural"
+  },
+  {
+   "headword": "circumstance",
+   "field": "collocation",
+   "text": "special circumstance",
+   "problem": "normally plural"
+  },
+  {
+   "headword": "sleep",
+   "field": "example",
+   "text": "You really look like you need more sleep.",
+   "problem": "doubled character in the translation"
+  },
+  {
+   "headword": "repeat",
+   "field": "mnemonic",
+   "text": "",
+   "problem": "petere means seek, not say"
+  },
+  {
+   "headword": "repeat",
+   "field": "example",
+   "text": "Could you please repeat your phone number again?",
+   "problem": "contradicts the entry's own note (repeat … again is redundant)"
+  },
+  {
+   "headword": "initial",
+   "field": "usage",
+   "text": "",
+   "problem": "garbled wording"
+  },
+  {
+   "headword": "currency",
+   "field": "example",
+   "text": "The local currency is accepted in all stores.",
+   "problem": "mistranslation"
+  },
+  {
+   "headword": "near",
+   "field": "example",
+   "text": "The museum is in the near future.",
+   "problem": "nonsense sentence"
+  },
+  {
+   "headword": "near",
+   "field": "usage",
+   "text": "",
+   "problem": "near to is valid English"
+  },
+  {
+   "headword": "wife",
+   "field": "collocation",
+   "text": "take as a wife",
+   "problem": "odd phrase"
+  },
+  {
+   "headword": "expectation",
+   "field": "example",
+   "text": "We must meet the customer's expectation.",
+   "problem": "normally plural"
+  }
+ ]
+}

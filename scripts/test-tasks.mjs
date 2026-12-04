@@ -149,6 +149,10 @@ for (const [i, w] of words.entries()) {
       }
       if (t.kind !== 'type' && t.kind !== 'colloc') ok(!t.cue && !t.alsoOk.length, () => `${tag()}: no letter is given away on this rung`)
 
+      // a right answer has its sheet too (the word's links), also on a card that keeps being missed
+      const vr = judge(t, t.options ? { optionIndex: t.options.findIndex(o => o.correct) } : { text: t.target })
+      ok(vr.correct && !!feedbackFor({ task: t, verdict: vr, word: w, forms, zhOf, card: { lapses: 3, step_index: 102 } }), () => `${tag()}: the right answer is right, and its sheet can be built`)
+
       // 不知道 is always possible, always a miss, always explained
       const u = judge(t, { unknown: true })
       const fu = feedbackFor({ task: t, verdict: u, word: w, forms, zhOf })
