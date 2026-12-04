@@ -177,8 +177,10 @@
   --t-base:   #2B2622; --t-base-bg:   transparent;      --t-base-edge:   var(--rule-strong);
 
   /* 漆: the black-lacquer button */
-  --lacquer:     linear-gradient(180deg, #4A433D 0%, #2E2925 55%, #1D1A17 100%);
-  --lacquer-rim: inset 0 1.5px 0 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 0 rgba(255, 255, 255, 0.1), 0 0 0 0.5px rgba(12, 11, 10, 0.7), 0 12px 22px -12px rgba(29, 26, 23, 0.62), 0 3px 6px -2px rgba(29, 26, 23, 0.26);
+  /* v7.0.1: real lacquer shows a hairline of light where the top edge turns and a broad, soft sheen —
+     the separate white bar on top of v7.0 read as plastic (the learner: 「很假」) */
+  --lacquer:     radial-gradient(120% 90% at 50% -30%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%), linear-gradient(180deg, #3A3430 0%, #2A2522 42%, #1E1A18 70%, #171412 100%);
+  --lacquer-rim: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 4px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(12, 11, 10, 0.8), 0 10px 18px -12px rgba(29, 26, 23, 0.6), 0 2px 4px -2px rgba(29, 26, 23, 0.28);
   --slab:        #2E2925;
   --slab-ink:    #F6E3B0;
 
@@ -408,12 +410,7 @@ img, svg { display: block; max-width: 100%; }
   position: relative; background: var(--lacquer); color: var(--gold-ink); font-weight: 700;
   box-shadow: var(--lacquer-rim);
 }
-.btn--primary::after {
-  content: ''; position: absolute; inset: 1.5px 12% auto 12%; height: 42%; border-radius: 999px; pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
-}
 .btn--primary:disabled { background: var(--surface-3); color: var(--ink-3); box-shadow: inset 0 1px 2.5px rgba(58, 46, 38, 0.12); opacity: 1; }
-.btn--primary:disabled::after { display: none; }
 .btn--ink { background: var(--pen-wash); color: var(--pen); }
 
 .btn--ghost { background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 252, 246, 0.7)); color: var(--ink); box-shadow: inset 0 1.5px 0 0 #fff, 0 0 0 0.5px var(--edge), 0 8px 16px -10px rgba(58, 46, 38, 0.4); }
