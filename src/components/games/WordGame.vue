@@ -61,7 +61,7 @@ const wordsStore = useWords()
 const progressStore = useProgress()
 
 const task = computed(() => taskFor({
-  word: props.word, mode: props.mode, pool: props.pool, forms: wordsStore.forms,
+  word: props.word, mode: props.mode, pool: props.pool, forms: wordsStore.forms, frames: wordsStore.frames,
   seed: props.seed, turn: props.turn, variant: props.variant
 }))
 const s = computed(() => task.value.sentence)
@@ -77,6 +77,8 @@ const fixed = ref(false)          // the retry was right
 const picked = ref(null)
 const guessing = ref(false)
 const hinted = ref(false)
+const cueLen = ref(0)             // letters of the answer printed in the gap
+const nudge = ref('')             // "that is right too — not the word this asks for"
 const fb = ref(null)
 const note = ref(null)
 const noteLoading = ref(false)
@@ -99,8 +101,9 @@ function reset () {
   verdict.value = null; fixed.value = false; picked.value = null
   guessing.value = false; hinted.value = false
   fb.value = null; note.value = null; noteLoading.value = false
-  typed.value = ''; retryHint.value = ''
+  typed.value = ''; retryHint.value = ''; nudge.value = ''
   const t = task.value
+  cueLen.value = t.cue ? 1 : 0
   if (t.kind === 'spell') {
     tiles.value = [...t.tiles]
     slots.value = t.target.split('').map(() => null)
@@ -191,9 +194,16 @@ function dontKnow () {
 
 /** A produced answer: wrong on the first try → a hint and one more try. */
 function produced (text) {
-  const v = judge(task.value, { text, hinted: hinted.value })
+  const v = judge(task.value, { text, hinted: hinted.value, cue: shownCue.value })
   if (phase.value === 'retry') { fixed.value = v.correct; return finish(verdict.value) }
   if (v.correct || props.exam) return finish(v)
+  // "classic example" where "typical example" was wanted: said once, not graded
+  if (v.also && !nudge.value) {
+    const c = task.value.colloc
+    nudge.value = `「${c.before}${v.given}${c.after}」也是對的說法。這一題要的是 ${shownCue.value} 開頭的那個字。`
+    sfx('tap')
+    return
+  }
   verdict.value = v
   phase.value = 'retry'
   sfx('soft'); buzz(25)
@@ -266,12 +276,22 @@ function submitTyped () {
   if (settled.value || !typed.value.trim()) return
   const t = typed.value.trim()
   const wasAsk = phase.value === 'ask'
+  const said = nudge.value
   produced(t)
-  if (wasAsk && phase.value === 'retry') { typed.value = ''; nextTick(() => input.value?.focus()) }
+  if ((wasAsk && phase.value === 'retry') || nudge.value !== said) { typed.value = ''; nextTick(() => input.value?.focus()) }
 }
-function firstLetter () {
+/** The letters of the answer printed in the gap, in the case the sentence writes them. */
+const shownCue = computed(() => {
+  const t = task.value
+  const answer = t.kind === 'colloc' ? t.colloc.answer : (s.value?.answer || t.target)
+  return String(answer).slice(0, cueLen.value)
+})
+const canCue = computed(() => cueLen.value < target.value.length - 1)
+/** One more letter, at the price of a 提示 (the word is then graded as helped). */
+function moreLetter () {
+  if (!canCue.value) return
   hinted.value = true
-  if (!typed.value) typed.value = target.value[0]
+  cueLen.value++
   nextTick(() => input.value?.focus())
 }
 
@@ -359,7 +379,7 @@ onUnmounted(() => {})
         <div class="wg__sounds"><button class="wg__mini zh" @click="say(s.en, { slow: true })">放慢再聽</button></div>
         <p class="wg__sentence">
           <span>{{ s.before }}</span>
-          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : '＿＿＿' }}</span>
+          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : shownCue + '＿＿＿' }}</span>
           <span>{{ s.after }}</span>
         </p>
         <p class="wg__ask zh">把聽到的那個字打出來</p>
@@ -374,7 +394,7 @@ onUnmounted(() => {})
         <p class="wg__ask zh">常見搭配</p>
         <p class="wg__sentence">
           <span>{{ task.colloc.before }}</span>
-          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? task.colloc.answer : '＿＿＿' }}</span>
+          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? task.colloc.answer : shownCue + '＿＿＿' }}</span>
           <span>{{ task.colloc.after }}</span>
         </p>
         <p class="wg__zh zh">{{ task.colloc.zh }}</p>
@@ -387,7 +407,7 @@ onUnmounted(() => {})
         </p>
         <p v-if="s" class="wg__sentence">
           <span>{{ s.before }}</span>
-          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : '＿＿＿' }}</span>
+          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : shownCue + '＿＿＿' }}</span>
           <span>{{ s.after }}</span>
         </p>
         <p v-if="s" class="wg__zh zh">{{ s.zh }}</p>
@@ -439,13 +459,14 @@ onUnmounted(() => {})
 
     <form v-else class="wg__cloze" @submit.prevent="submitTyped">
       <p v-if="phase === 'retry'" class="wg__retry zh"><b>再試一次</b>　{{ retryHint }}</p>
+      <p v-else-if="nudge" class="wg__retry wg__nudge zh">{{ nudge }}</p>
       <input
         ref="input"
         v-model="typed"
         class="input wg__input"
         :disabled="settled"
         autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"
-        :placeholder="phase === 'retry' ? '再打一次' : '打出這個字'"
+        :placeholder="phase === 'retry' ? '再打一次' : cueLen ? `打出整個字（${shownCue} 開頭）` : '打出這個字'"
         enterkeyhint="done"
       />
       <button v-if="!settled" type="submit" class="btn btn--primary btn--block zh" :disabled="!typed.trim()">確定</button>
@@ -460,7 +481,7 @@ onUnmounted(() => {})
         <i aria-hidden="true" />{{ guessing ? '這題用猜的' : '不確定？先按這裡再選' }}
       </button>
       <button v-else-if="task.kind === 'spell' && !exam && phase === 'ask'" class="wg__guess zh" @click="hint">提示一個字母</button>
-      <button v-else-if="['type', 'form', 'colloc', 'dictation'].includes(task.kind) && !exam && phase === 'ask'" class="wg__guess zh" @click="firstLetter">提示第一個字母</button>
+      <button v-else-if="['type', 'form', 'colloc', 'dictation'].includes(task.kind) && !exam && phase === 'ask' && canCue" class="wg__guess zh" @click="moreLetter">{{ cueLen ? '再給一個字母' : '提示第一個字母' }}</button>
       <span v-else />
       <button class="wg__idk zh" @click="dontKnow">{{ exam ? '跳過' : phase === 'retry' ? '看答案' : '不知道' }}</button>
     </div>
@@ -569,6 +590,7 @@ onUnmounted(() => {})
 .wg__input { font-family: var(--font-word); font-size: var(--step-2); text-align: center; }
 .wg__retry { padding: 9px 12px; border-radius: var(--r-inset); background: var(--amber-wash); font-size: var(--step--1); line-height: 1.55; text-align: left; }
 .wg__retry b { color: var(--amber); }
+.wg__nudge { background: var(--jade-wash); }
 
 /* honesty row */
 .wg__honest { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; }

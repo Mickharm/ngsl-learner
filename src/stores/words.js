@@ -10,7 +10,7 @@ import { makeLookup } from '@/lib/lexicon'
 import CHUNKS from '@/data/chunks.json'
 import { makeAnatomy } from '@/lib/anatomy'
 import { makeForms } from '@/lib/forms'
-import { linksOf } from '@/lib/tasks'
+import { linksOf, makeFrames } from '@/lib/tasks'
 import { glossOf as shortGloss } from '@/lib/game'
 
 /**
@@ -120,6 +120,13 @@ export const useWords = defineStore('words', () => {
     const w = get(id)
     return w ? linksOf(w, forms, zhOf) : { family: [], colloc: [], confusables: [] }
   }
+
+  /**
+   * Every collocation of the dictionary by its frame and meaning: which other
+   * words make the same phrase (lib/tasks.js makeFrames). Built on first use,
+   * once the dictionary is in.
+   */
+  const frames = computed(() => (enriched.value.size ? makeFrames(base.map(b => get(b.id))) : null))
 
   function range (from, to) {
     return base.filter(w => w.id >= from && w.id <= to).map(w => get(w.id))
@@ -273,6 +280,6 @@ export const useWords = defineStore('words', () => {
     total, enriched, enrichedCount, hydrating, enriching, enrichProgress, bandCounts,
     get, getMany, range, search, baseOf, lookup, hydrate, ensureEnriched, missing, allBase: base,
     glosses, gloss, glossOf, derivation, derivedFrom, wordFamily, anatomy,
-    forms, links, zhOf, chunksOf
+    forms, frames, links, zhOf, chunksOf
   }
 })

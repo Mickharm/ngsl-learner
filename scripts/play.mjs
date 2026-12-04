@@ -35,6 +35,9 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join, dirname, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeLookup } from '../src/lib/lexicon.js'
+import { taskFor, makeFrames } from '../src/lib/tasks.js'
+import { makeForms } from '../src/lib/forms.js'
+import WORDFORMS from '../src/data/wordforms.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BASE = '/ngsl-learner/'
@@ -53,17 +56,29 @@ const seed = JSON.parse(readFileSync(join(ROOT, 'src/data/words.seed.json'), 'ut
 const lookup = makeLookup(base)
 const headOf = new Map(base.map(w => [w.id, w.h.toLowerCase()]))
 const squish = s => String(s).replace(/\s+/g, ' ').trim().toLowerCase()
-/** "before|after" of every sentence and collocation → the word it was cut at */
+/** "before|after" of every sentence → the word it was cut at */
 const cuts = new Map()
+/**
+ * "before|after" of every collocation → EVERY word that completes it. Many
+ * words share a frame (＿ example: typical, classic), so the player reads the
+ * Chinese and the printed first letter the way a learner does.
+ */
+const frames = new Map()
+const zhKey = zh => String(zh || '').replace(/[\s.…⋯．。，,、；;:：（）()／/~～—\-「」『』]/g, '')
 for (const b of base) {
   const e = seed[b.id]; if (!e) continue
   const forms = new Set([b.h.toLowerCase(), ...(b.f || []).map(f => String(f).toLowerCase())])
-  const add = text => {
-    const m = [...String(text).matchAll(/[A-Za-z']+/g)].find(t => forms.has(t[0].toLowerCase()) && t[0].length >= 2)
-    if (m) cuts.set(squish(text.slice(0, m.index)) + '|' + squish(text.slice(m.index + m[0].length)), { id: b.id, head: b.h.toLowerCase(), answer: m[0].toLowerCase() })
+  const cut = text => {
+    const m = [...String(text).matchAll(/[A-Za-z']+/g)].find(t => forms.has(t[0].toLowerCase()))
+    return m ? { key: squish(text.slice(0, m.index)) + '|' + squish(text.slice(m.index + m[0].length)), hit: { id: b.id, head: b.h.toLowerCase(), answer: m[0].toLowerCase() } } : null
   }
-  for (const ex of e.examples || []) add(ex.en)
-  for (const c of e.confusables || []) if (c.kind === 'colloc') add(c.word)
+  for (const ex of e.examples || []) { const c = cut(ex.en); if (c) cuts.set(c.key, c.hit) }
+  for (const c of e.confusables || []) {
+    if (c.kind !== 'colloc') continue
+    const k = cut(c.word); if (!k) continue
+    if (!frames.has(k.key)) frames.set(k.key, [])
+    frames.get(k.key).push({ ...k.hit, zh: zhKey(c.diff) })
+  }
 }
 const glossesOf = id => (seed[id]?.meanings || []).map(m => String(m.zh).replace(/[（(][^）)]*[）)]/g, '').split(/[;；，,、/]/)[0].trim())
 const fullOf = id => [...new Set(glossesOf(id).filter(Boolean))].slice(0, 2).join('；')
@@ -84,7 +99,7 @@ const URL0 = `http://localhost:${PORT}${BASE}`
 
 /* ---------------- the learner the run starts with ---------------- */
 const USER_ID = '11111111-2222-3333-4444-555555555555'
-const START = new Date(2026, 11, 4, 9, 0, 0)        // Friday 4 December 2026, 09:00
+const START = new Date(2026, 11, 4 + Number(process.env.FROM || 0), 9, 0, 0)        // Friday 4 December 2026, 09:00 (FROM=3 starts on the Monday)
 const DAY = 86400000
 const iso = t => new Date(t).toISOString()
 const SESSION = () => ({
@@ -103,6 +118,29 @@ const cards = ids.map((id, i) => {
     last_reviewed_at: iso(START.getTime() - (2 + (i % 6)) * DAY), introduced_at: iso(START.getTime() - (i < 30 ? 2 : 30) * DAY), updated_at: iso(START)
   }
 })
+// Two more, on the top rung, due today, whose next task is a collocation that
+// ANOTHER word of the dictionary also completes — one with a different first
+// letter (take a b＿＿ ｜ rest: "right too"), one with the same (as far as I
+// r＿＿ ｜ recall: simply right). Picked from the dictionary as it is now.
+{
+  const forms = makeForms({ raw: WORDFORMS, base, affix: JSON.parse(readFileSync(join(ROOT, 'src/data/affix.json'), 'utf8')) })
+  const all = base.filter(b => seed[b.id]).map(b => ({ id: b.id, headword: b.h, family: b.f || [], ...seed[b.id] }))
+  const frames0 = makeFrames(all)
+  const want = { also: null, twin: null }
+  for (const w of all.slice(170, 900)) {
+    if (!/^[a-z]+$/.test(w.headword)) continue
+    for (const turn of [2, 3, 4, 5]) {
+      const t = taskFor({ word: w, mode: 'cloze', pool: [], forms, frames: frames0, seed: 1, turn })
+      if (t.kind !== 'colloc') continue
+      if (!want.also && t.alsoOk.length && t.accept.length === 1) want.also = { id: w.id, turn }
+      else if (!want.twin && t.accept.length > 1 && want.also?.id !== w.id) want.twin = { id: w.id, turn }
+    }
+    if (want.also && want.twin) break
+  }
+  for (const x of Object.values(want)) {
+    if (x) cards.push({ ...cards[0], word_id: x.id, step_index: 104, reps: x.turn, lapses: 0, interval_days: 9, due_at: iso(START.getTime() - DAY), introduced_at: iso(START.getTime() - 30 * DAY) })
+  }
+}
 const db = {
   card_progress: cards,
   daily_log: [1, 2, 3].map(k => ({ user_id: USER_ID, day: new Date(START.getTime() - k * DAY).toLocaleDateString('sv'), new_count: 8, review_count: 20, correct_count: 22, total_count: 28, seconds: 1500, completed: true })),
@@ -214,7 +252,7 @@ const routeNow = () => page.evaluate(() => location.hash.replace(/^#/, '').split
 const pinia = fn => page.evaluate(fn)
 
 /* ---------------- the vocabulary player ---------------- */
-const stats = { word: 0, right: 0, wrong: 0, idk: 0, guess: 0, retry: 0, mismatch: 0, kinds: {}, causes: {} }
+const stats = { word: 0, right: 0, wrong: 0, idk: 0, guess: 0, retry: 0, mismatch: 0, also: 0, twin: 0, cueless: 0, kinds: {}, causes: {} }
 /** Read the word task on screen and say what the right answer is. */
 async function readTask () {
   return page.evaluate(() => {
@@ -231,6 +269,8 @@ async function readTask () {
     }
     return {
       kind, before, after, marked, word: text('.wg__word'),
+      cue: (g.querySelector('.wg__gap')?.textContent || '').replace(/[^A-Za-z']/g, '').toLowerCase(),
+      askZh: text('.wg__zh'), nudged: !!g.querySelector('.wg__nudge'),
       zh: [...g.querySelectorAll('.wg__grid .opt__zh')].map(e => e.textContent.trim()),
       en: [...g.querySelectorAll('.wg__list .optw')].map(e => e.textContent.trim()),
       tiles: [...g.querySelectorAll('.tiles .tile')].map(e => e.textContent.trim()),
@@ -242,6 +282,13 @@ async function readTask () {
 }
 function solve (t) {
   const key = squish(t.before) + '|' + squish(t.after)
+  if (t.kind === 'colloc') {
+    // the words that make this phrase with this meaning; the printed letter picks one
+    const same = (frames.get(key) || []).filter(c => c.zh === zhKey(t.askZh))
+    const mine = same.filter(c => c.answer.startsWith(t.cue))
+    if (mine.length) return { ...mine[0], twins: mine.slice(1).map(c => c.answer), alts: same.filter(c => !c.answer.startsWith(t.cue)).map(c => c.answer) }
+    return null
+  }
   let hit = cuts.get(key)
   if (!hit && t.marked) { const id = lookup(t.marked); if (id) hit = { id, head: headOf.get(id), answer: t.marked.toLowerCase() } }
   if (!hit && t.word) { const id = lookup(t.word); if (id) hit = { id, head: headOf.get(id), answer: t.word.toLowerCase() } }
@@ -257,6 +304,8 @@ async function playWord () {
   if (!t || !t.kind) return false
   const hit = solve(t)
   stats.word++; stats.kinds[t.kind] = (stats.kinds[t.kind] || 0) + 1
+  if (t.kind === 'type' || t.kind === 'colloc') check('a typed gap prints the first letter of its word', t.cue.length === 1 && (!hit || hit.answer.startsWith(t.cue)), `${t.kind} ${hit?.head}: gap shows "${t.cue}"`)
+  if (t.kind === 'colloc' && !hit) check('the collocation on screen is in the dictionary', false, `${t.before}＿${t.after} ${t.askZh}`)
   if (stats.kinds[t.kind] === 1) await shot(`word-${t.kind}`)
   const miss = !hit || chance(WRONG)
   let expect = !miss
@@ -286,7 +335,8 @@ async function playWord () {
     const spell = async word => {
       for (const ch of word) {
         const btn = page.locator('.tiles .tile', { hasText: new RegExp(`^${ch}$`) }).first()
-        if (!(await btn.isVisible().catch(() => false))) return
+        // the tiles of a new word are a frame behind the word itself
+        if (!(await btn.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false))) return
         await btn.click().catch(() => {})
       }
     }
@@ -315,14 +365,37 @@ async function playWord () {
       const wrongText = chance(0.5) ? hit.answer.slice(0, -1) + (hit.answer.endsWith('x') ? 'z' : 'x') : 'banana'
       await type(wrongText); await settle()
       if (await vis('.wg__retry')) { stats.retry++; if (chance(0.6)) await type(hit.answer); else await tap('.wg__idk') }
-    } else await type(hit.answer)
+    } else {
+      // another word that makes the same phrase is "right too", and costs nothing
+      if (hit.alts?.length && !t.exam) {
+        stats.also++
+        await type(hit.alts[0]); await settle()
+        const now = await readTask()
+        check('another right collocation is answered "right too", not marked', !!now?.nudged && !(await vis('.as')) && !now.retry, `${hit.alts[0]} for ${hit.head} (${t.before}＿${t.after})`)
+        if (stats.also === 1) await shot('word-also')
+      }
+      // a word that the printed letter cannot tell from the answer is the answer
+      if (hit.twins?.length && (stats.twin === 0 || chance(0.5))) { stats.twin++; await type(hit.twins[0]) }
+      // the printed first letter may be typed again or left out
+      else if (t.cue && hit.answer.startsWith(t.cue) && hit.answer.length > 2 && chance(0.3)) { stats.cueless++; await type(hit.answer.slice(t.cue.length)) }
+      else await type(hit.answer)
+    }
   }
   await settle()
   if (t.exam) return true     // no sheet in the paper
   // the sheet: what did the app decide?
   await page.locator('.as').first().waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
   const verdictRight = await vis('.as--right')
-  if (hit && verdictRight !== expect) { stats.mismatch++; check('the app marks an answer the way the dictionary does', false, `${t.kind} ${hit.head}: expected ${expect ? 'right' : 'wrong'}, sheet says ${verdictRight ? 'right' : 'wrong'}`) }
+  if (hit && verdictRight !== expect) {
+    stats.mismatch++
+    // what was on the screen when it disagreed
+    const seen = await page.evaluate(() => {
+      const g = document.querySelector('.wg'); const q = sel => [...(g?.querySelectorAll(sel) || [])].map(e => e.textContent.trim()).join('')
+      return { cls: g?.className, sheet: document.querySelector('.as')?.className || 'no sheet', slots: q('.slots .slot'), tiles: q('.tiles .tile'), input: g?.querySelector('.wg__input')?.value, retry: q('.wg__retry'), sentence: q('.wg__sentence') }
+    }).catch(() => ({}))
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, `mismatch-${stats.mismatch}-${hit.head}.png`) }).catch(() => {})
+    check('the app marks an answer the way the dictionary does', false, `${t.kind} ${hit.head}: expected ${expect ? 'right' : 'wrong'}, sheet says ${verdictRight ? 'right' : 'wrong'} — ${JSON.stringify(seen)} — read as ${JSON.stringify({ before: t.before, after: t.after, tiles: t.tiles, retry: t.retry })}`)
+  }
   if (verdictRight) stats.right++; else {
     stats.wrong++
     const tag = (await page.locator('.as .why__tag').first().textContent().catch(() => '') || '').trim()
@@ -344,17 +417,56 @@ const PRESS = [
   '.sortbtn:not([disabled])', '.qopt:not([disabled])', '.popt:not([disabled])', '.dopt:not([disabled])', '.zone:not([disabled])',
   '.sortrow:not(:has(.bkt--on)) .bkt:not([disabled])',
   '.tapw:not([disabled])', '.tok:not(.tok--on):not([disabled])', '.wtile:not(.wtile--on)',
-  '.mcard:not([disabled]):not(.mcard--done):not(.mcard--right)', '.opt:not([disabled])', '.optw:not([disabled])', '.gopt:not([disabled])', '.quiz__opt:not([disabled])', '.seqcard:not([disabled])',
+  '.mcard:not([disabled]):not(.mcard--done):not(.mcard--right)', '.opt:not([disabled])', '.optw:not([disabled])', '.gopt:not([disabled])', '.quiz__opt:not([disabled])', '.seqbank .seqcard',
   '.split__gap', 'button.lt:not([disabled])', '.tile:not([disabled])', '.topic:not([disabled])',
   '.abc__btn:not([disabled])', '.pill:not([disabled]):not(.pill--used)', '.unit--next', '.book', '.tick'
 ]
-const FORWARD = ['button:has-text("不等評分")', '.btn--primary:not([disabled])', 'button:has-text("看答案")', '.guess__skip', '.review__skip', '.lab__skip', '.lis__skip', 'button:has-text("跳過這個階段")', 'button:has-text("跳過")', 'button:has-text("下一")', 'button:has-text("繼續")', 'button:has-text("完成")', 'button:has-text("我不想猜")']
+const FORWARD = ['button:has-text("不等評分")', '.btn--primary:not([disabled])', '.btn--ink:not([disabled])', 'button:has-text("看答案")', '.guess__skip', '.review__skip', '.lab__skip', '.lis__skip', 'button:has-text("跳過這個階段")', 'button:has-text("跳過")', 'button:has-text("下一")', 'button:has-text("繼續")', 'button:has-text("完成")', 'button:has-text("我不想猜")']
 async function thumb () {
   // the conversation: say something, and end it as soon as the screen lets us
   if (await vis('.comp__box')) {
     if (await tap('.pill--end')) return 'talk: end'
     await page.locator('.comp__box').fill('I would like to join, please.').catch(() => {})
     if (await tap('.comp__send:not([disabled])')) { await page.waitForTimeout(250); return 'talk: send' }
+  }
+  // the listening bubbles: pop the word that was just said (they move: no waiting for them to hold still)
+  if (await vis('.tank .bub')) {
+    const said = await page.evaluate(() => (window.__tts?.spoken || []).slice(-1)[0] || '')
+    const texts = await page.evaluate(() => [...document.querySelectorAll('.tank .bub')].map(e => e.textContent.trim().toLowerCase()))
+    let k = texts.indexOf(String(said).trim().toLowerCase())
+    if (k < 0 || chance(0.15)) k = Math.floor(rand() * texts.length)
+    await page.locator('.tank .bub').nth(k).dispatchEvent('click').catch(() => {})
+    await page.waitForTimeout(120)
+    return `bubble: ${texts[k]}`
+  }
+  // the memory game: a word and its meaning; the player knows the dictionary and sometimes guesses
+  if (await vis('.card3')) {
+    const cards = await page.evaluate(() => [...document.querySelectorAll('.card3')].map((e, i) => ({ i, text: e.querySelector('.card3__face')?.textContent.trim() || '', en: !!e.querySelector('.card3__face--en'), shut: !e.classList.contains('card3--open') && !e.classList.contains('card3--done') })))
+    const shut = cards.filter(c => c.shut)
+    if (shut.length) {
+      let pair = null
+      for (const c of shut.filter(x => x.en)) {
+        const id = lookup(c.text); if (!id) continue
+        const mine = [...glossesOf(id), fullOf(id)]
+        const z = shut.find(x => !x.en && mine.includes(x.text))
+        if (z) { pair = [c, z]; break }
+      }
+      if (!pair || chance(0.2)) pair = [shut[Math.floor(rand() * shut.length)], shut[Math.floor(rand() * shut.length)]]
+      for (const c of pair) { await page.locator('.card3').nth(c.i).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(140) }
+      await page.waitForTimeout(700)
+      return `memory: ${pair.map(c => c.text).join(' + ')}`
+    }
+  }
+  // the story's word hunt: find each listed word in the text (went counts for go)
+  if (await vis('.huntbox')) {
+    const want = await page.evaluate(() => [...document.querySelectorAll('.targets .target:not(.target--found)')].map(e => e.textContent.trim().toLowerCase()))
+    const toks = await page.evaluate(() => [...document.querySelectorAll('.huntbox .tt__w')].map(e => e.textContent.trim().toLowerCase()))
+    for (const w of want) {
+      const id = lookup(w)
+      const k = toks.findIndex(t => t === w || (id && lookup(t) === id))
+      if (k >= 0) { await page.locator('.huntbox .tt__w').nth(k).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(80); return `hunt: ${w}` }
+    }
+    if (await tap('.story__skip')) return 'hunt: give up'
   }
   // a control that toggles is pressed once, then the screen's own button
   if (await vis('.split__gap--on') && await tap('.btn--primary:not([disabled])')) return 'split: done'
@@ -376,7 +488,7 @@ async function playPhase (label) {
   for (let step = 0; step < Number(process.env.STEPS || 6000); step++) {
     const r = await routeNow()
     if (r === '/') return true
-    const sig = r + '|' + await page.evaluate(() => document.querySelector('main')?.innerText.slice(0, 160) || '')
+    const sig = r + '|' + await page.evaluate(() => (document.querySelector('main')?.innerText.slice(0, 160) || '') + '|' + document.querySelectorAll('[class*="--done"], [class*="--found"], [class*="--open"], [class*="--on"], [class*="--right"]').length)
     idle = sig === last ? idle + 1 : 0; last = sig
     if (idle > 40) { await shot(`stuck-${label}`); check(`${label}: the screen keeps responding`, false, `no way forward on ${r}: ${sig.slice(0, 120).replace(/\n/g, ' ')}`); await page.goto(URL0 + '#/'); return false }
     if (step % 12 === 0) await shot(`${r.slice(1) || 'home'}-${(await page.evaluate(() => document.querySelector('main')?.className.split(' ').pop() + '-' + (document.querySelector('.chip, .step, .phase__t, h1, h2')?.textContent || '').trim().slice(0, 8))).replace(/[^\w\u4e00-\u9fff-]/g, '')}`)
@@ -494,7 +606,7 @@ for (let d = 0; d < DAYS; d++) {
       if (!cur) break
       await page.evaluate(() => scrollTo(0, 0))
       await tap('.now__go'); await page.waitForTimeout(450)
-      await playPhase(`${['fri', 'sat', 'sun', 'mon', 'tue', 'wed', 'thu'][d % 7]}-${cur.key}`)
+      await playPhase(`${['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][date.getDay()]}-${cur.key}`)
       await page.waitForTimeout(350)
       const after = await state()
       const p2 = after.phases.find(p => p.key === cur.key)
@@ -524,13 +636,14 @@ check('every way of being wrong was exercised', stats.idk > 0 && stats.guess > 0
 check('the ladder asked in many shapes', Object.keys(stats.kinds).length >= 7, JSON.stringify(stats.kinds))
 check('misses were given several different causes', Object.keys(stats.causes).length >= 4, JSON.stringify(stats.causes))
 check('no vocabulary answer was marked against the dictionary', stats.mismatch === 0, `${stats.mismatch} mismatches`)
+check('a collocation two words complete was met both ways (right too / simply right)', stats.also > 0 && stats.twin > 0, `也對 ${stats.also}, 同字母 ${stats.twin}`)
 check('errors carry their cause to the server', db.error_log.filter(e => e.kind === 'word' && e.payload?.cause).length > 3, `${db.error_log.filter(e => e.payload?.cause).length} of ${db.error_log.length} rows`)
 check('no console errors', errors.length === 0, errors.slice(0, 4).join(' ‖ '))
 
 await browser.close()
 server.close()
 const failed = checks.filter(c => !c[1])
-console.log(`\nplayed ${DAYS} days: ${stats.word} word tasks (${stats.right} right, ${stats.wrong} wrong; 不知道 ${stats.idk}, 用猜的 ${stats.guess}, 再試 ${stats.retry})`)
+console.log(`\nplayed ${DAYS} days: ${stats.word} word tasks (${stats.right} right, ${stats.wrong} wrong; 不知道 ${stats.idk}, 用猜的 ${stats.guess}, 再試 ${stats.retry}; 也對 ${stats.also}, 同字母 ${stats.twin}, 省略首字母 ${stats.cueless})`)
 console.log(`  kinds  ${JSON.stringify(stats.kinds)}\n  causes ${JSON.stringify(stats.causes)}`)
 console.log(`${checks.length - failed.length}/${checks.length} checks passed${failed.length ? '\n' + failed.map(c => `  ✗ ${c[0]} → ${c[2]}`).join('\n') : ''}`)
 process.exit(failed.length ? 1 : 0)

@@ -23,9 +23,19 @@
  *   recall   the sentence with the word missing + 中文     → which word; its
  *            own family is among the options, and the sentence decides
  *   spell    the same gap                                   → build the word
- *   cloze    the same gap, typed with no first letter; or
+ *   cloze    the same gap, typed — its first letter is given; or
  *            given a relative, change it to fit; or
- *            complete the word's collocation
+ *            complete the word's collocation (first letter given)
+ *
+ * Why the first letter: a gap with a Chinese gloss has several right answers
+ * (＿＿＿ example｜典型範例 is typical and classic; "Please ＿＿＿ a number"
+ * is choose, pick and select) and a learner who types the other one has not
+ * made a mistake. Laufer & Goldstein (2004) and Laufer & Nation (1999) test
+ * active recall with the first letter(s) printed for exactly this reason: it
+ * leaves one word that fits, and the rest of the word is still recalled and
+ * spelled. Where two words of the dictionary fit the same collocation with
+ * the same letter, both are right; the same collocation with another letter
+ * is answered "that is right too — this one starts with t" and costs nothing.
  *
  * A word reviewed again gets its NEXT sentence (`turn`), not the same one:
  * knowing a card is not knowing a word.
@@ -105,6 +115,33 @@ export function cutColloc (colloc, word) {
   return { before, answer: m[0], after, zh: colloc.zh, en: colloc.en }
 }
 
+const squish = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase()
+const frameKey = cut => `${squish(cut.before)}＿${squish(cut.after)}`
+/** A collocation's gloss without its punctuation: 對……感到滿意 = 對…感到滿意 */
+const zhKey = zh => String(zh || '').replace(/[\s.…⋯．。，,、；;:：（）()／/~～—\-「」『』]/g, '')
+
+/**
+ * Every collocation of the dictionary by its frame and meaning, so a task can
+ * know which OTHER words complete the same phrase with the same meaning
+ * (make / earn ＿ money｜賺錢).
+ *
+ * @param {Array} words  merged words (the whole dictionary, not a deck)
+ */
+export function makeFrames (words) {
+  const by = new Map()
+  for (const w of words || []) {
+    for (const c of linksOf(w).colloc) {
+      const cut = cutColloc(c, w); if (!cut) continue
+      const k = `${frameKey(cut)}|${zhKey(cut.zh)}`
+      if (!by.has(k)) by.set(k, new Set())
+      by.get(k).add(cut.answer.toLowerCase())
+    }
+  }
+  /** Other answers to this cut, lower-cased. */
+  const mates = cut => [...(by.get(`${frameKey(cut)}|${zhKey(cut.zh)}`) || [])].filter(a => a !== String(cut.answer).toLowerCase())
+  return { mates, size: by.size }
+}
+
 /** Which variants of the top rung this word can be asked. `type` first. */
 export function clozeVariants (word, forms) {
   const out = []
@@ -129,11 +166,12 @@ const KIND_LABEL = Object.freeze({
  * @param {string} a.mode   rung key: meaning | listen | recall | spell | cloze
  * @param {Array}  a.pool   enriched words for distractors
  * @param {object} a.forms  lib/forms.js instance
+ * @param {object} [a.frames] makeFrames(): other words that complete the same collocation
  * @param {number} [a.seed]
  * @param {number} [a.turn] how many times the word has been reviewed: rotates sentences and variants
  * @param {string} [a.variant] force a top-rung variant (tests, drills)
  */
-export function taskFor ({ word, mode, pool = [], forms = null, seed = 1, turn = 0, variant = '' }) {
+export function taskFor ({ word, mode, pool = [], forms = null, frames = null, seed = 1, turn = 0, variant = '' }) {
   const head = String(word.headword).toLowerCase()
   const sentences = clozeSentences(word)
   const s = sentences.length ? sentences[((turn % sentences.length) + sentences.length) % sentences.length] : null
@@ -147,7 +185,8 @@ export function taskFor ({ word, mode, pool = [], forms = null, seed = 1, turn =
     mode, wordId: word.id, headword: head,
     gloss: s ? senseGloss : glossOf(word), fullGloss: s ? senseGloss : fullGloss(word),
     pos: POS_TAG[pk] || String(sense?.pos || ''), posKey: pk,
-    sentence: s, options: null, target: head, accept: [head], tiles: null, from: null, colloc: null
+    sentence: s, options: null, target: head, accept: [head], tiles: null, from: null, colloc: null,
+    cue: '', alsoOk: []
   }
   const done = (kind, extra = {}) => ({ ...base, kind, label: KIND_LABEL[kind], ...extra })
   // With no sentence every option shows up to two senses (so the right one
@@ -199,7 +238,15 @@ export function taskFor ({ word, mode, pool = [], forms = null, seed = 1, turn =
   if (v === 'colloc') {
     const cuts = linksOf(word, forms).colloc.map(c => cutColloc(c, word)).filter(Boolean)
     const c = cuts[(hashSeed(head) + turn) % cuts.length]
-    return done('colloc', { colloc: c, sentence: null, target: c.answer.toLowerCase(), accept: [c.answer.toLowerCase()] })
+    const target = c.answer.toLowerCase()
+    const mates = frames ? frames.mates(c) : []
+    // the first letter is printed: a word it cannot tell from the answer is as
+    // right as the answer; one it can is "right too, but not this one"
+    return done('colloc', {
+      colloc: c, sentence: null, target, cue: target[0],
+      accept: [target, ...mates.filter(m => m[0] === target[0])],
+      alsoOk: mates.filter(m => m[0] !== target[0])
+    })
   }
   if (v === 'form') {
     // not a relative that is itself a form of the word (disappointed → disappointed)
@@ -212,7 +259,7 @@ export function taskFor ({ word, mode, pool = [], forms = null, seed = 1, turn =
   }
   // type: the sentence's own form is the answer; the bare headword shows the
   // word was known and the grammar was not (graded as hinted)
-  return done('type', { target: s.answer.toLowerCase(), accept: [s.answer.toLowerCase()] })
+  return done('type', { target: s.answer.toLowerCase(), accept: [s.answer.toLowerCase()], cue: s.answer[0].toLowerCase() })
 }
 
 /**
@@ -230,8 +277,14 @@ export function judge (task, a = {}) {
     const o = task.options[a.optionIndex]
     return { correct: !!o?.correct, unknown: false, hinted: false, given: o ? String(o.text ?? o.zh ?? '') : '', givenId: o?.id ?? null, rel: o?.rel || '', formSlip: false }
   }
-  const given = norm(a.text)
-  const right = task.accept.map(norm).includes(given)
+  const accept = task.accept.map(norm)
+  const raw = norm(a.text)
+  // the letters printed in the gap may be typed again or left out: both are the word
+  const cue = norm(a.cue ?? task.cue)
+  const given = !accept.includes(raw) && cue && accept.includes(cue + raw) ? cue + raw : raw
+  const right = accept.includes(given)
   const slip = !right && (task.kind === 'type') && given === norm(task.headword)
-  return { correct: right || slip, unknown: false, hinted: !!a.hinted || slip, given, givenId: null, rel: '', formSlip: slip }
+  // another word that makes the same collocation: not this answer, not a mistake
+  const also = !right && !slip && (task.alsoOk || []).includes(given)
+  return { correct: right || slip, unknown: false, hinted: !!a.hinted || slip, given, givenId: null, rel: '', formSlip: slip, also }
 }

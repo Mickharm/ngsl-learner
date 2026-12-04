@@ -166,7 +166,7 @@ const review = computed(() => {
     if (it.type === 'word') {
       const w = words.get(it.wordId)
       if (!w) continue
-      const task = taskFor({ word: w, mode: it.mode, pool: pool.value, forms: words.forms, seed: it.seed, turn: it.turn })
+      const task = taskFor({ word: w, mode: it.mode, pool: pool.value, forms: words.forms, frames: words.frames, seed: it.seed, turn: it.turn })
       const other = a.other ? words.get(a.other) : null
       const verdict = { correct: false, unknown: !!a.unknown, given: a.given || '', givenId: a.other || null, rel: a.cause === 'family' ? 'family' : '', formSlip: false, hinted: false }
       out.push({ key: `${a.section}${a.index}`, sec: a.section, kind: 'word', word: w, task, given: a.given, unknown: a.unknown, fb: feedbackFor({ task, verdict, word: w, other, forms: words.forms, card: progress.cardOf(w.id), chunksOf: words.chunksOf, zhOf: words.zhOf }) })

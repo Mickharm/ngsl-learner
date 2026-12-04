@@ -15,7 +15,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import WORDFORMS from '../src/data/wordforms.js'
 import { makeForms } from '../src/lib/forms.js'
-import { taskFor, judge, linksOf, clozeVariants, cutColloc, fullGloss, posKey } from '../src/lib/tasks.js'
+import { taskFor, makeFrames, judge, linksOf, clozeVariants, cutColloc, fullGloss, posKey } from '../src/lib/tasks.js'
 import { diagnose, feedbackFor, spellDiff, letterContrast, summarize, CAUSES } from '../src/lib/explain.js'
 import { slotReason } from '../src/lib/slot.js'
 import { glossOf } from '../src/lib/game.js'
@@ -38,18 +38,20 @@ const words = base.filter(b => seed[b.id]).map(b => ({
 const byHead = new Map(words.map(w => [w.headword.toLowerCase(), w]))
 const zhOf = h => (byHead.get(String(h).toLowerCase()) ? glossOf(byHead.get(String(h).toLowerCase())) : '')
 ok(words.length >= 200, `the dictionary is there (${words.length} words)`)
+const frames = makeFrames(words)
 
 /* ---------------- every word, every rung ---------------- */
 const MODES = LADDER.map(l => l.key)
 const kinds = {}
 let cued = 0; let cueable = 0; let withFamilyOption = 0; let picks = 0
+let collocs = 0; let withAlso = 0; let withTwin = 0
 // a moving window of the list as the pool, the way a learner's deck is
 for (const [i, w] of words.entries()) {
   const pool = words.slice(Math.max(0, i - 120), i + 120)
   for (const mode of MODES) {
     for (const turn of [0, 1, 2]) {
       const tag = () => `${w.headword} ${mode} turn ${turn}`
-      const t = taskFor({ word: w, mode, pool, forms, seed: w.id * 31 + turn, turn })
+      const t = taskFor({ word: w, mode, pool, forms, frames, seed: w.id * 31 + turn, turn })
       kinds[t.kind] = (kinds[t.kind] || 0) + 1
       ok(t.label && t.headword === w.headword.toLowerCase(), () => `${tag()}: labelled`)
 
@@ -116,6 +118,10 @@ for (const [i, w] of words.entries()) {
         if (t.sentence.answer.toLowerCase() !== w.headword.toLowerCase()) ok(slip.formSlip && slip.hinted, () => `${tag()}: … as a form slip, graded as hinted`)
         const miss = judge(t, { text: 'zzzz' })
         ok(!miss.correct && CAUSES[diagnose({ task: t, verdict: miss, word: w, forms })], () => `${tag()}: nonsense is wrong, with a cause`)
+        // the first letter is printed in the gap; typing only the rest is the same answer
+        ok(t.cue === t.target[0], () => `${tag()}: the first letter is given (${t.cue})`)
+        if (t.target.length > 1) ok(judge(t, { text: t.target.slice(1) }).correct, () => `${tag()}: the word typed without its printed letter is accepted`)
+        ok(judge(t, { text: t.target.slice(2), cue: t.target.slice(0, 2) }).correct, () => `${tag()}: … and without two, when two are printed`)
       }
       if (t.kind === 'form') {
         ok(t.from && t.from.pos && t.from.pos !== t.posKey && forms.related(w.headword, t.from.w), () => `${tag()}: starts from a relative in another part of speech`)
@@ -127,7 +133,21 @@ for (const [i, w] of words.entries()) {
         const c = t.colloc
         ok(c.before + c.answer + c.after === c.en && /[a-z]/i.test(c.before + c.after), () => `${tag()}: the collocation is cut at the word and is more than the word`)
         ok(judge(t, { text: c.answer }).correct, () => `${tag()}: its word is the answer`)
+        ok(t.cue === t.target[0] && judge(t, { text: t.target.slice(1) }).correct, () => `${tag()}: the first letter is given, and need not be typed again`)
+        // another word of the dictionary that makes the same phrase with the same
+        // meaning is never simply wrong: right (same letter) or "right too" (another)
+        collocs++
+        const mates = frames.mates(c)
+        for (const m of mates) {
+          const v = judge(t, { text: m })
+          ok(m[0] === t.cue ? v.correct : (v.also && !v.correct), () => `${tag()}: "${c.before}${m}${c.after}" (${c.zh}) is ${m[0] === t.cue ? 'accepted' : 'answered "right too"'}`)
+        }
+        if (t.alsoOk.length) withAlso++
+        if (t.accept.length > 1) withTwin++
+        ok(!t.alsoOk.includes(t.target) && t.alsoOk.every(m => m[0] !== t.cue), () => `${tag()}: the answer is not its own alternative`)
+        ok(!judge(t, { text: 'zzzz' }).also, () => `${tag()}: nonsense is not "right too"`)
       }
+      if (t.kind !== 'type' && t.kind !== 'colloc') ok(!t.cue && !t.alsoOk.length, () => `${tag()}: no letter is given away on this rung`)
 
       // 不知道 is always possible, always a miss, always explained
       const u = judge(t, { unknown: true })
@@ -137,6 +157,20 @@ for (const [i, w] of words.entries()) {
   }
 }
 ok(Object.keys(kinds).length >= 8, `the ladder asks in many shapes: ${JSON.stringify(kinds)}`)
+ok(withAlso > 0 && withTwin >= 0, `collocation items: ${collocs}; ${withAlso} have another right phrase (answered "right too"), ${withTwin} accept a second word with the same first letter`)
+console.log(`  collocation items ${collocs}: ${withAlso} with a "right too" alternative, ${withTwin} accepting a same-letter twin`)
+{
+  const typical = byHead.get('typical'); const classic = byHead.get('classic')
+  if (typical && classic) {
+    for (let turn = 0; turn < 6; turn++) {
+      const t = taskFor({ word: typical, mode: 'cloze', pool: words.slice(0, 50), forms, frames, variant: 'colloc', turn })
+      if (t.kind === 'colloc' && /example/.test(t.colloc.en)) {
+        const v = judge(t, { text: 'classic' })
+        ok(v.also && !v.correct && judge(t, { text: 'typical' }).correct && judge(t, { text: 'ypical' }).correct, 'typical example: "classic" is right too, "typical" (or "ypical" after the printed t) is the answer')
+      }
+    }
+  }
+}
 ok(withFamilyOption / picks > 0.25, `a good share of 句中選字 items offer the word's own relatives (${Math.round(withFamilyOption / picks * 100)}%)`)
 ok(cueable === 0 || cued / cueable > 0.5, `most part-of-speech misses can point at the cue in the sentence (${cued}/${cueable})`)
 
