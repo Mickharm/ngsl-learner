@@ -37,7 +37,6 @@ const routes = [
   { path: '/stats', name: 'stats', component: () => import('@/views/StatsView.vue') },
   { path: '/browse', name: 'browse', component: () => import('@/views/BrowseView.vue') },
   { path: '/settings', name: 'settings', component: () => import('@/views/SettingsView.vue') },
-  { path: '/swatch', name: 'swatch', component: () => import('@/views/SwatchView.vue'), meta: { public: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
