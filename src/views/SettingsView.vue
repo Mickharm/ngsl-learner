@@ -561,6 +561,7 @@ async function checkUpdate () {
     <p v-if="upd.state !== 'idle'" class="foot foot--version upd__msg zh" :data-upd="upd.state">
       {{ UPD_TEXT[upd.state] }}<template v-if="upd.server && upd.state !== 'current'"> · 伺服器 v{{ upd.server.version }} · {{ upd.server.sha }}</template>
     </p>
+    <RouterLink to="/swatch" class="btn btn--quiet btn--block zh sw-link">畫面樣本：黑色按鈕與玻璃球</RouterLink>
   </main>
 </template>
 

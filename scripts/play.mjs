@@ -689,10 +689,22 @@ for (let d = 0; d < DAYS; d++) {
 }
 
 /* ---------------- the pages around the day ---------------- */
-for (const [route, name] of [['#/errors', 'errors'], ['#/stats', 'stats'], ['#/courses', 'courses'], ['#/me', 'me'], ['#/browse', 'browse'], ['#/settings', 'settings'], ['#/games', 'games'], ['#/exam', 'exam-closed'], ['#/summary', 'summary']]) {
+for (const [route, name] of [['#/errors', 'errors'], ['#/stats', 'stats'], ['#/courses', 'courses'], ['#/me', 'me'], ['#/browse', 'browse'], ['#/settings', 'settings'], ['#/games', 'games'], ['#/exam', 'exam-closed'], ['#/summary', 'summary'], ['#/travel', 'travel'], ['#/swatch', 'swatch']]) {
   await page.goto(URL0 + route, { waitUntil: 'networkidle' })
   await page.waitForTimeout(500)
   await shot(name)
+  // FULL=1: the whole of a long page as well, not only its first screen
+  if (process.env.FULL && SHOTS) await page.screenshot({ path: join(SHOTS, `zz-full-${name}.png`), fullPage: true }).catch(() => {})
+  if (name === 'browse' && await tap('.wrow')) { await page.waitForTimeout(600); await shot('browse-word'); if (process.env.FULL && SHOTS) await page.screenshot({ path: join(SHOTS, 'zz-full-browse-word.png'), fullPage: true }).catch(() => {}) }
+  if (name === 'swatch') {
+    await page.waitForTimeout(800)
+    const sw = await page.evaluate(() => ({
+      imgs: [...document.querySelectorAll('.sw__img')].map(i => i.complete && i.naturalWidth > 0),
+      live: !!document.querySelector('[data-swatch="live"] .btn--primary'),
+      balls: document.querySelectorAll('[data-swatch="live"] .bowl').length
+    }))
+    check('the swatch page draws the live button and three balls next to both reference pictures', sw.live && sw.balls === 3 && sw.imgs.length === 2 && sw.imgs.every(Boolean), JSON.stringify(sw))
+  }
   if (name === 'errors') {
     check('the notebook opens on a diagnosis by cause', await vis('.dx'), 'no .dx panel')
     if (await tap('.dx__go')) { await page.waitForTimeout(300); for (let i = 0; i < 6 && await vis('.wg'); i++) await playWord(); await shot('errors-drill'); await page.goto(URL0 + route); await page.waitForTimeout(300) }
