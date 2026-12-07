@@ -11,6 +11,7 @@ import { measuredRetention } from '@/lib/pacing'
 import { recordConfusion, topConfusions, settleConfusion, pruneConfusions, contrastRound, isRealConfusion } from '@/lib/confusion'
 import { recordPart2, missedPart2 } from '@/lib/part2'
 import { streakWithRest } from '@/lib/exam'
+import { mergeDayRow } from '@/lib/dayRow'
 import PART2 from '@/data/part2'
 import { useWords } from './words'
 import { STAGE_SIZE, STAGE_UNLOCK_RATIO } from '@/config'
@@ -138,6 +139,47 @@ export const useProgress = defineStore('progress', () => {
     }
   }
 
+  /*
+   * Today's row (daily_log) — v7.0.5.
+   *
+   * The row is written whole (upsert), so whatever is written must already
+   * contain what the server has. Until 7.0.5 the outbox held only a marker
+   * ("today changed") and the counts lived in memory: a page that reloaded
+   * with the marker still queued skipped reading the server's row and then
+   * wrote its own blank one over it — the day's answers back to 0, and with
+   * them the streak. A reload right after an answer was enough (and every
+   * update reloaded the page in the middle of a lesson). Now:
+   *
+   *   · `dayKnown`: today.value is built on the server's row for the day;
+   *   · counts added and fields set before that row was read are kept apart
+   *     (`dayAdds`, `daySets`) and put on top of it when it arrives;
+   *   · the queued item carries all of it, so a reload starts where the page
+   *     stopped;
+   *   · nothing is written for a day whose row has not been read.
+   */
+  let dayKnown = false
+  let dayAdds = {}
+  let daySets = {}
+  function freshDay (day = todayKey()) {
+    today.value = blankDay(day)
+    dayKnown = false; dayAdds = {}; daySets = {}
+  }
+  function rollDay () { if (today.value.day !== todayKey()) freshDay() }
+  /** The server's row with this device's unsent changes on top. Exported for tests through mergeDayRow. */
+  function adoptDay (server) {
+    today.value = mergeDayRow(server, { adds: dayAdds, sets: daySets }, today.value.day, blankDay)
+    dayKnown = true; dayAdds = {}; daySets = {}
+  }
+  function restoreDay (q) {
+    today.value = { ...blankDay(q.day), ...(q.row || {}) }
+    dayKnown = !!q.known
+    dayAdds = { ...(q.adds || {}) }
+    daySets = { ...(q.sets || {}) }
+  }
+  function queueDay () {
+    enqueue({ kind: 'day', day: today.value.day, known: dayKnown, row: { ...today.value }, adds: { ...dayAdds }, sets: { ...daySets } })
+  }
+
   /* ------------------------------------------------------------------ *
    * load
    * ------------------------------------------------------------------ */
@@ -153,12 +195,16 @@ export const useProgress = defineStore('progress', () => {
     if (!loaded.value) {
       const savedOutbox = await idbGet(STORE.META, 'outbox')
       outbox = Array.isArray(savedOutbox) ? savedOutbox.map(i => (i.uid ? i : { ...i, uid: owner || auth.userId || null })) : []
+      // today's row as this device left it — before any network, so a launch
+      // with no connection starts from it too (v7.0.5)
+      const q = [...outbox].reverse().find(i => mine(i) && i.kind === 'day' && i.day === todayKey() && i.row)
+      if (q) restoreDay(q)
     }
 
     const cached = sameOwner ? await idbGetAll(STORE.CARDS) : []
     cards.value = new Map(cached.map(c => [c.wordId, migrateLegacy(c)]))
     if (!sameOwner) {
-      today.value = blankDay(todayKey())
+      freshDay()
       history.value = []
       errors.value = []
       reviews.value = []
@@ -204,8 +250,9 @@ export const useProgress = defineStore('progress', () => {
       await idbClear(STORE.CARDS)
       await idbPutMany(STORE.CARDS, [...next.values()])
 
-      // a queued 'day' write holds counts the server has not seen yet
-      if (!outbox.some(i => mine(i) && i.kind === 'day')) await loadDay()
+      // today's row: the server's, with this device's unsent counts on top
+      // (restored above); with nothing unsent, simply the server's
+      if (!dayKnown || !outbox.some(i => mine(i) && i.kind === 'day')) await loadDay()
       await loadHistory()
       await loadErrors()
       await loadReviews()
@@ -234,12 +281,13 @@ export const useProgress = defineStore('progress', () => {
   let hiddenAt = 0
   const AWAY_MS = 5 * 60_000
   async function wake () {
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') { hiddenAt = Date.now(); return }
+    // going to the background is when iOS may end the page: send what is queued
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') { hiddenAt = Date.now(); flush(); return }
     const away = hiddenAt ? Date.now() - hiddenAt : 0
     hiddenAt = 0
     const dayChanged = todayKey() !== today.value.day
     tick()
-    if (dayChanged) today.value = blankDay(todayKey())
+    if (dayChanged) freshDay()
     if (dayChanged || away > AWAY_MS) await refresh()
   }
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -268,24 +316,30 @@ export const useProgress = defineStore('progress', () => {
     reviews.value = [...pending, ...server]
   }
 
+  /** Read today's row and put this device's unsent changes on top. False when it could not be read. */
   async function loadDay () {
-    if (!auth.userId) return
-    const key = todayKey()
-    const { data } = await supabase
+    if (!auth.userId) return false
+    rollDay()
+    const key = today.value.day
+    const { data, error } = await supabase
       .from('daily_log').select('*')
       .eq('user_id', auth.userId).eq('day', key).maybeSingle()
-    today.value = data ? { ...blankDay(key), ...data } : blankDay(key)
+    // offline or refused: keep what is here (it used to be replaced by a blank day)
+    if (error || today.value.day !== key) return false
+    adoptDay(data)
+    return true
   }
 
   async function loadHistory (days = 120) {
     if (!auth.userId) return
     const since = new Date(Date.now() - days * 86400000)
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('daily_log').select('*')
       .eq('user_id', auth.userId)
       .gte('day', todayKey(since))
       .order('day')
-    history.value = data || []
+    // a failed request keeps what is here (it used to empty it: the streak read 0)
+    if (!error) history.value = data || []
   }
 
   async function loadErrors () {
@@ -339,12 +393,27 @@ export const useProgress = defineStore('progress', () => {
     flushTimer = setTimeout(flush, 900)
   }
 
-  async function flush () {
-    if (!auth.userId || !outbox.length || syncing.value) return
+  /** The flush in flight: a second caller (the reload before an update) waits for it rather than for nothing. */
+  let flushing = null
+  function flush () {
+    if (syncing.value) return flushing || Promise.resolve()
+    if (!auth.userId || !outbox.length) return Promise.resolve()
     // only this learner's writes; anyone else's wait for them to sign in
     const batch = outbox.filter(mine)
-    if (!batch.length) return
+    if (!batch.length) return Promise.resolve()
     syncing.value = true
+    flushing = send(batch).finally(() => { flushing = null })
+    return flushing
+  }
+
+  async function settle (items) {
+    if (!items.length) return
+    const sent = new Set(items)
+    outbox = outbox.filter(i => !sent.has(i))
+    await idbPut(STORE.META, outbox, 'outbox')
+  }
+
+  async function send (batch) {
     try {
       const cardRows = batch.filter(i => i.kind === 'card').map(i => cardToRow(i.card, auth.userId))
       const logRows = batch.filter(i => i.kind === 'review').map(i => ({ ...i.row, user_id: auth.userId }))
@@ -373,17 +442,33 @@ export const useProgress = defineStore('progress', () => {
         const { error } = await supabase.from('error_log').insert(errRows)
         if (error) throw error
       }
+      // sent: off the queue now, so a failure below cannot insert these rows twice
+      await settle(batch.filter(i => i.kind !== 'day'))
 
-      const dayItem = batch.filter(i => i.kind === 'day').pop()
-      if (dayItem) {
+      // the newest item of each day; items from before 7.0.5 carry no day (they mean today)
+      const days = new Map()
+      for (const i of batch) if (i.kind === 'day') days.set(i.day || today.value.day, i)
+      for (const [day, item] of days) {
+        let row
+        if (day === today.value.day) {
+          // what is in memory is the newest — once it has seen the server's row
+          if (!dayKnown && !(await loadDay())) throw new Error('daily_log: today not read yet')
+          row = today.value
+        } else if (item.known && item.row) {
+          row = item.row
+        } else {
+          // an earlier day's answers, made before its row was read (offline at midnight)
+          const { data, error } = await supabase.from('daily_log').select('*')
+            .eq('user_id', auth.userId).eq('day', day).maybeSingle()
+          if (error) throw error
+          row = mergeDayRow(data, item, day, blankDay)
+        }
         const { error } = await supabase.from('daily_log')
-          .upsert({ ...today.value, user_id: auth.userId }, { onConflict: 'user_id,day' })
+          .upsert({ ...row, user_id: auth.userId }, { onConflict: 'user_id,day' })
         if (error) throw error
       }
 
-      const sent = new Set(batch)
-      outbox = outbox.filter(i => !sent.has(i))
-      await idbPut(STORE.META, outbox, 'outbox')
+      await settle(batch)
     } catch {
       // Leave the queue intact and retry on the next write or app start.
     } finally {
@@ -616,22 +701,26 @@ export const useProgress = defineStore('progress', () => {
   }
 
   function bumpDay (patch) {
-    const key = todayKey()
-    if (today.value.day !== key) today.value = blankDay(key)
+    rollDay()
     const d = { ...today.value }
     for (const [k, v] of Object.entries(patch)) {
-      if (typeof v === 'number') d[k] = (d[k] || 0) + v
-      else d[k] = v
+      if (typeof v === 'number') {
+        d[k] = (d[k] || 0) + v
+        if (!dayKnown) dayAdds[k] = (dayAdds[k] || 0) + v
+      } else {
+        d[k] = v
+        if (!dayKnown) daySets[k] = v
+      }
     }
     today.value = d
-    enqueue({ kind: 'day' })
+    queueDay()
   }
 
   function setDay (patch) {
-    const key = todayKey()
-    if (today.value.day !== key) today.value = blankDay(key)
+    rollDay()
     today.value = { ...today.value, ...patch }
-    enqueue({ kind: 'day' })
+    if (!dayKnown) Object.assign(daySets, patch)
+    queueDay()
   }
 
   function logError (kind, refId, payload = {}) {
@@ -843,7 +932,8 @@ export const useProgress = defineStore('progress', () => {
     await supabase.from('error_log').delete().eq('user_id', auth.userId)
     await supabase.from('grammar_progress').delete().eq('user_id', auth.userId)
     cards.value = new Map()
-    today.value = blankDay(todayKey())
+    freshDay()
+    dayKnown = true   // the server's rows are gone: a blank day is what it has
     history.value = []
     errors.value = []
     reviews.value = []

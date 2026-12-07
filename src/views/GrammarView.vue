@@ -48,8 +48,19 @@ const picked = computed(() => {
   const p = id && grammar.all.find(x => x.id === id)
   return p && (grammar.recOf(p.id) || p.id === grammar.todayPoint?.id) ? p : null
 })
-const browsing = computed(() => !!picked.value && picked.value.id !== grammar.todayPoint?.id)
-const point = computed(() => picked.value || grammar.todayPoint)
+/**
+ * The point and whether it is today's are fixed when the screen opens
+ * (v7.0.5). Both used to follow `grammar.todayPoint` live, and grading the
+ * point moves todayPoint on to the next one: the result screen showed the
+ * next point at 0 / 0 (or nothing at all when none was left), and a point
+ * coming due on the minute clock could swap the lesson half-way and grade
+ * the wrong one.
+ */
+const pointId = ref(null)
+const browsing = ref(false)
+// opened from the timetable (?phase=1); today's point opened from 課本目錄 still counts, but hands back to the courses
+const inPhase = computed(() => route.query.phase === '1')
+const point = computed(() => grammar.all.find(x => x.id === pointId.value) || null)
 const isNew = computed(() => point.value && !grammar.recOf(point.value.id))
 const studio = computed(() => (point.value ? STUDIO[point.value.id] : null))
 const daySeed = computed(() => {
@@ -128,7 +139,12 @@ function finish () {
 
 const pct = computed(() => todayResults.value.length ? Math.round((todayCorrect.value / todayResults.value.length) * 100) : 0)
 
-function done () { router.push(browsing.value ? '/courses' : session.nextRoute('grammar')) }
+// a point opened from 錯題本 or 課本目錄 goes back where it came from
+const goBack = () => (window.history.state?.back ? router.back() : router.push('/courses'))
+function done () {
+  if (browsing.value) return goBack()
+  router.push(!inPhase.value ? '/courses' : session.nextRoute('grammar'))
+}
 function skipPhase () { session.markDone('grammar'); router.push(session.nextRoute('grammar')) }
 
 const headerCur = computed(() => (stage.value === 'practice' || stage.value === 'mix') ? idx.value + 1 : 0)
@@ -136,8 +152,14 @@ const headerTot = computed(() => (stage.value === 'practice' || stage.value === 
 
 onMounted(() => {
   session.startClock()
+  const today = grammar.todayPoint
+  const p = picked.value || today
+  pointId.value = p?.id || null
+  browsing.value = !!picked.value && picked.value.id !== today?.id
   if (!point.value) {
-    if (!browsing.value) session.markDone('grammar')
+    // nothing scheduled: the period is empty — opened from 課本目錄, just go back
+    if (!inPhase.value) { router.replace('/courses'); return }
+    session.markDone('grammar')
     router.replace(session.nextRoute('grammar'))
     return
   }
@@ -231,7 +253,7 @@ onUnmounted(() => session.stopClock())
         <button v-else class="btn btn--ghost btn--sm zh" @click="showFull = true">看完整說明</button>
 
         <button class="btn btn--primary btn--block zh" @click="startPractice">{{ isNew ? '開始練習' : '開始複習' }}</button>
-        <button class="btn btn--quiet btn--sm gram__skip zh" @click="skipPhase">跳過這個階段</button>
+        <button v-if="inPhase && !browsing" class="btn btn--quiet btn--sm gram__skip zh" @click="skipPhase">跳過這個階段</button>
       </template>
 
       <!-- ================= PRACTICE / MIX ================= -->
@@ -256,7 +278,7 @@ onUnmounted(() => session.stopClock())
           </div>
           <p class="res__note zh">紅色的文法點被你和別的規則搞混了，明天會先回來。</p>
         </div>
-        <button class="btn btn--primary btn--block zh" @click="done">下一關</button>
+        <button class="btn btn--primary btn--block zh" @click="done">{{ browsing ? '返回' : !inPhase ? '回課本目錄' : '下一關' }}</button>
       </section>
     </main>
   </div>

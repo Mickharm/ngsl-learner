@@ -170,6 +170,8 @@ const ctx = await browser.newContext({
     : 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
 })
 await ctx.addInitScript(() => {
+  // AUDIO=1: every play of the audio engine reports how long it waited (lib/audioTts.js speakAudio)
+  window.__ttsTrace = []
   // speech is recorded, not spoken
   const log = { spoken: [] }
   window.__tts = log
@@ -228,18 +230,36 @@ await ctx.route('**/*.supabase.co/**', async route => {
   }
   return json([])
 })
-const ai = { calls: 0, tutor: 0, tts: {} }   // tts: day → [texts asked for]
+const ai = { calls: 0, tutor: 0, tts: {}, rpm: {}, limited: 0, ttsBy: {} }   // tts: day → [texts asked for]
+const TTS_MS = Number(process.env.TTS_MS || 0)
+const TAP = !!process.env.TAP
+const PACE = Number(process.env.PACE || 0)
+const TTS_RPM = Number(process.env.TTS_RPM || 0)
+// the key's speech models (the real one has five: 3.8 flash, 3.8 flash-lite, 3.1 flash, 2.5 flash, 2.5 pro)
+const TTS_MODELS = process.env.AUDIO ? ['gemini-9-flash-tts', 'gemini-9-flash-lite-tts', 'gemini-8-flash-tts', 'gemini-7-flash-tts', 'gemini-7-pro-tts'].slice(0, Number(process.env.TTS_MODELS || 1)) : []
 let dayLabel = 'setup'
 const SILENCE = Buffer.alloc(9600).toString('base64')   // 0.2 s of 24 kHz 16-bit PCM
 await ctx.route('**/generativelanguage.googleapis.com/**', async route => {
   const req = route.request(); ai.calls++
   const j = b => route.fulfill({ contentType: 'application/json', body: JSON.stringify(b) })
-  if (req.method() === 'GET') return j({ models: [...(process.env.AUDIO ? [{ name: 'models/gemini-9-flash-tts', supportedGenerationMethods: ['generateContent'] }] : []), { name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-tts', supportedGenerationMethods: ['generateContent'] }] })
+  if (req.method() === 'GET') return j({ models: [...TTS_MODELS.map(n => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] })), { name: 'models/gemini-9-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-lite', supportedGenerationMethods: ['generateContent'] }] })
   const body = req.postData() || ''
   if (body.includes('"AUDIO"')) {
     if (!process.env.AUDIO) return route.fulfill({ status: 429, body: '{}' })
     let text = ''; try { text = JSON.parse(body).contents?.[0]?.parts?.map(p => p.text).join(' ') || '' } catch { /* keep '' */ }
+    // TTS_RPM: Google's per-minute limit, per model (as the real key has: 10)
+    const model = (url => decodeURIComponent(url.split('/models/')[1] || '').split(':')[0])(req.url())
+    const now = Date.now()
+    const hits = (ai.rpm[model] = (ai.rpm[model] || []).filter(t => now - t < 60000))
+    if (TTS_RPM && hits.length >= TTS_RPM) {
+      ai.limited++
+      return route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: { code: 429, message: 'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_requests_per_model, limit: 10 per minute (GenerateRequestsPerMinutePerProjectPerModel)', status: 'RESOURCE_EXHAUSTED', details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: `${Math.ceil((hits[0] + 60000 - now) / 1000)}s` }] } }) })
+    }
+    hits.push(now)
     ;(ai.tts[dayLabel] = ai.tts[dayLabel] || []).push(text)
+    ;(ai.ttsBy[model] = (ai.ttsBy[model] || 0) + 1)
+    // TTS_MS: how long the model takes to make a sentence (2.7–5.4 s measured on the real key)
+    if (TTS_MS) await new Promise(r => setTimeout(r, TTS_MS))
     return j({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: SILENCE } }] } }] })
   }
   if (body.includes('寫三行')) { ai.tutor++; return j({ candidates: [{ content: { parts: [{ text: '這一格前面有冠詞，要放名詞。\n動詞用在主詞後面，名詞用在冠詞後面。\n看空格前一個字就能判斷詞性。' }] } }] }) }
@@ -329,6 +349,10 @@ function solve (t) {
 async function playWord () {
   const t = await readTask()
   if (!t || !t.kind) return false
+  // PACE=ms: read the question first, the way a learner does (the speech measurement needs a human pace);
+  // on the paper at least half a second — it ignores a tap the instant an item appears (a double tap)
+  if (PACE) await page.waitForTimeout(PACE)
+  else if (t.exam) await page.waitForTimeout(450)
   const hit = solve(t)
   stats.word++; stats.kinds[t.kind] = (stats.kinds[t.kind] || 0) + 1
   if (t.kind === 'type' || t.kind === 'colloc') check('a typed gap prints the first letter of its word', t.cue.length === 1 && (!hit || hit.answer.startsWith(t.cue)), `${t.kind} ${hit?.head}: gap shows "${t.cue}"`)
@@ -451,8 +475,27 @@ async function playWord () {
     stats.causes[tag] = (stats.causes[tag] || 0) + 1
     if (stats.causes[tag] === 1) { await page.waitForTimeout(250); await shot(`why-${Object.keys(stats.causes).length}`) }
   }
+  if (TAP) await listenTo('.as .reveal__ex .audio')
   await tap('.as__next')
   await page.waitForTimeout(60)
+  return true
+}
+/**
+ * TAP=1: press a sentence's speaker the way a learner does, and wait until it
+ * has played (or 12 s) — how long it waited is in the app's trace.
+ */
+const tapped = new Set()
+async function listenTo (sel) {
+  const b = page.locator(sel).first()
+  if (!(await b.isVisible().catch(() => false))) return false
+  const key = await b.getAttribute('aria-label').catch(() => '')
+  if (!key || tapped.has(key)) return false
+  tapped.add(key)
+  // a learner reads the line before pressing its speaker
+  if (PACE) await page.waitForTimeout(Math.min(2500, PACE / 2))
+  const n = await page.evaluate(() => (window.__ttsTrace || []).length)
+  await b.click({ timeout: 1500 }).catch(() => {})
+  await page.waitForFunction(k => (window.__ttsTrace || []).length > k, n, { timeout: 12000 }).catch(() => {})
   return true
 }
 async function lockedLetters () { return page.evaluate(() => [...document.querySelectorAll('.slots .slot')].map(s => (s.classList.contains('slot--lock') ? s.textContent.trim() : ''))) }
@@ -478,6 +521,9 @@ async function thumb () {
     if (await vis('.as')) { await tap('.as__next'); return '.as__next' }
     return 'word: wait'
   }
+  // TAP=1: the new word's first example, and each line of the story, are listened to once
+  if (TAP && await listenTo('.meet__ex .audio')) return 'listen: example'
+  if (TAP && await listenTo('.lines .line .audio')) return 'listen: story line'
   // the conversation: say something, and end it as soon as the screen lets us
   if (await vis('.comp__box')) {
     if (await tap('.pill--end')) return 'talk: end'
@@ -568,6 +614,20 @@ async function playPhase (label) {
   return false
 }
 
+/* ---------------- speech: how long each sentence waited (AUDIO=1) ---------------- */
+const speechAll = []
+async function speechReport (tag) {
+  const t = await page.evaluate(() => { const x = window.__ttsTrace || []; window.__ttsTrace = []; return x }).catch(() => [])
+  const sent = t.filter(e => !e.word)
+  const by = {}
+  for (const e of sent) { const r = (e.at || '').replace(/^#/, '').split('?')[0] || '/'; (by[r] = by[r] || []).push(e.waited) }
+  const slow = sent.filter(e => e.waited > 400)
+  console.log(`  speech ${tag}: ${sent.length} sentences played, ${slow.length} waited > 0.4 s` +
+    (slow.length ? ` (avg ${Math.round(slow.reduce((a, e) => a + e.waited, 0) / slow.length)} ms, max ${Math.max(...slow.map(e => e.waited))} ms)` : '') +
+    ` — ${Object.entries(by).map(([r, w]) => `${r} ${w.filter(x => x > 400).length}/${w.length}`).join(', ')}`)
+  speechAll.push(...sent.map(e => ({ ...e, day: tag })))
+}
+
 /* ---------------- days ---------------- */
 async function setClock (d) {
   await page.clock.setSystemTime(d)
@@ -637,7 +697,7 @@ for (let d = 0; d < DAYS; d++) {
       let answered = 0
       for (let i = 0; i < 400 && (await routeNow()) === '/exam'; i++) {
         if (await vis('.ex__result')) break
-        if (await vis('.wg')) { await playWord(); answered++ } else if (await vis('.gg')) { await thumb(); answered++ } else await tap('.btn--primary')
+        if (await vis('.wg')) { await playWord(); answered++ } else if (await vis('.gg')) { await page.waitForTimeout(450); await thumb(); answered++ } else await tap('.btn--primary')
         await page.waitForTimeout(60)
         if (answered === 9) {
           await shot('exam-item')
@@ -685,6 +745,7 @@ for (let d = 0; d < DAYS; d++) {
     check(`${tag}: the whole timetable can be finished`, s.allDone, s.phases.filter(p => !p.done && !p.empty).map(p => p.key).join(','))
     await shot(`home-done`)
   }
+  if (process.env.AUDIO) await speechReport(tag)
   streakBefore = (await state()).streak
 }
 
@@ -720,7 +781,10 @@ const failed = checks.filter(c => !c[1])
 if (process.env.AUDIO) {
   console.log('\nGemini TTS requests per day (limit: 100 a day, 10 a minute):')
   for (const [d, list] of Object.entries(ai.tts)) console.log(`  ${d}: ${list.length} requests, ${new Set(list).size} different sentences`)
-  if (process.env.TTSLOG) writeFileSync(process.env.TTSLOG, JSON.stringify(ai.tts, null, 1))
+  console.log(`  by model: ${JSON.stringify(ai.ttsBy)}; refused for the per-minute limit: ${ai.limited}`)
+  const slow = speechAll.filter(e => e.waited > 400)
+  console.log(`  played: ${speechAll.length} sentences, ${slow.length} waited > 0.4 s${slow.length ? `, avg ${Math.round(slow.reduce((a, e) => a + e.waited, 0) / slow.length)} ms` : ''}`)
+  if (process.env.TTSLOG) writeFileSync(process.env.TTSLOG, JSON.stringify({ requests: ai.tts, plays: speechAll }, null, 1))
 }
 console.log(`\nplayed ${DAYS} days: ${stats.word} word tasks (${stats.right} right, ${stats.wrong} wrong; 不知道 ${stats.idk}, 用猜的 ${stats.guess}, 再試 ${stats.retry}; 也對 ${stats.also}, 同字母 ${stats.twin}, 省略首字母 ${stats.cueless})`)
 console.log(`  kinds  ${JSON.stringify(stats.kinds)}\n  causes ${JSON.stringify(stats.causes)}`)

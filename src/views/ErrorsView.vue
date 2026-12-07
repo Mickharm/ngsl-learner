@@ -404,7 +404,7 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
             </div>
             <p class="qitem__d zh">
               上次答對 {{ e.payload?.correct }}/{{ e.payload?.total }} —
-              <RouterLink :to="e.kind === 'parts' ? `/parts?unit=${e.ref_id}` : '/essentials'" class="qitem__link zh">重上這個單元</RouterLink>
+              <RouterLink :to="e.kind === 'parts' ? `/parts?unit=${e.ref_id}` : `/essentials?unit=${e.ref_id}`" class="qitem__link zh">重上這個單元</RouterLink>
               <span class="dim">（通過就會從這裡消失）</span>
             </p>
           </div>
@@ -419,7 +419,7 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
             </div>
             <p class="qitem__d zh">
               答對 {{ e.payload?.correct }}/{{ e.payload?.total }} —
-              <RouterLink to="/grammar" class="qitem__link zh">再練一次</RouterLink>
+              <RouterLink :to="`/grammar?point=${e.ref_id}`" class="qitem__link zh">再練一次</RouterLink>
             </p>
           </div>
         </section>

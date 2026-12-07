@@ -95,3 +95,9 @@ export function logFinish (log, id, day) {
   const e = log[id] || {}
   return { ...log, [id]: { ...e, first: e.first || day, last: day, opens: Math.max(1, e.opens || 0), finishes: (e.finishes || 0) + 1 } }
 }
+
+/** The reading level for a learner who has met `seen` words (StoryView and the day's audio plan). */
+export const storyLevel = seen => (seen >= 1800 ? 3 : seen >= 900 ? 2 : 1)
+
+/** Where this device keeps a learner's stars and reading log. */
+export const storyKeys = uid => ({ stars: `ngsl.stories.${uid || 'anon'}`, log: `ngsl.stories.log.${uid || 'anon'}` })

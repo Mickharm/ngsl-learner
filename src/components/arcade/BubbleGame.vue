@@ -22,6 +22,8 @@ import AudioButton from '@/components/AudioButton.vue'
 const auth = useAuth()
 const settings = useSettings()
 const { pool, todayIds, inPhase } = useGamePool(12)
+// the pool as it was when the round started: the choices must not change under a rising bubble (v7.0.5)
+const roundPool = ref([])
 
 const deck = ref([])
 const n = ref(0)
@@ -44,7 +46,7 @@ const goal = computed(() => inPhase.value ? QUEST_GOAL.bubbles : null)
 const word = computed(() => deck.value[n.value % Math.max(1, deck.value.length)] || null)
 const bubbles = computed(() => {
   if (!word.value) return []
-  const opts = wordOptions(word.value, pool.value, n.value * 7 + 3)
+  const opts = wordOptions(word.value, roundPool.value.length ? roundPool.value : pool.value, n.value * 7 + 3)
   const lags = [0, 0.16, 0.07, 0.24]
   return opts.map((o, i) => ({ ...o, lane: i, lag: lags[i % 4], sway: i % 2 ? 'r' : 'l' }))
 })
@@ -101,7 +103,8 @@ const stars = computed(() => score.value >= 350 ? 3 : score.value >= 150 ? 2 : s
 
 function start () {
   clearTimeout(timer)
-  deck.value = dealDeck(pool.value, inPhase.value ? todayIds.value : null)
+  roundPool.value = pool.value.slice()
+  deck.value = dealDeck(roundPool.value, inPhase.value ? todayIds.value : null)
   n.value = 0; lives.value = 3; score.value = 0; combo.value = 0; answered.value = 0
   missed.value = []; over.value = false; newBest.value = false
   spawn()

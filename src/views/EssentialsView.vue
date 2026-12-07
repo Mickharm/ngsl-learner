@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useEssentials } from '@/stores/essentials'
 import { useSession } from '@/stores/session'
 import { useSettings } from '@/stores/settings'
@@ -24,8 +24,22 @@ const session = useSession()
 const settings = useSettings()
 const toast = useToast()
 const router = useRouter()
+const route = useRoute()
+// opened from the timetable (?phase=1); from 課本目錄 it is today's unit as practice (v7.0.5)
+const inPhase = computed(() => route.query.phase === '1')
 
-const unit = computed(() => essentials.todayUnit)
+/**
+ * The unit is fixed when the screen opens. It used to follow
+ * `essentials.todayUnit` live — which moves on to the next unit the moment
+ * this one is graded, so the result screen showed the next unit (and its
+ * buttons acted on it), and a unit coming due on the minute clock could swap
+ * the lesson half-way (v7.0.5).
+ */
+const unitId = ref(null)
+const unit = computed(() => essentials.all.find(u => u.id === unitId.value) || null)
+// ?unit=e05 (from 錯題本): that unit again, as practice for it — not today's period (v7.0.5)
+const browsingUnit = ref(false)
+const goBack = () => (window.history.state?.back ? router.back() : router.push('/courses'))
 const stage = ref('teach')       // teach | drill | result
 const drills = ref([])
 const score = ref({ correct: 0, total: 0 })
@@ -51,7 +65,8 @@ async function startGenerated (count = 6) {
   }
   extraLoading.value = true
   try {
-    const seen = unit.value.drills.map(d => d.answer || d.q || d.wrong).filter(Boolean)
+    // the questions already seen (an answer index such as "2" says nothing to the model)
+    const seen = unit.value.drills.map(d => [d.q, d.wrong, d.answer].find(x => typeof x === 'string' && x && !/^\d+$/.test(x))).filter(Boolean)
     const fresh = await generateDrills({
       topic: unit.value.title,
       focus: unit.value.summary,
@@ -73,19 +88,31 @@ async function startGenerated (count = 6) {
 
 function onDone ({ correct, total }) {
   score.value = { correct, total }
+  // the sitting's first round is the unit's review; 再來 6 題 after it is
+  // practice (each round used to be scheduled as another spaced review)
+  if (!roundsDone.value) {
+    essentials.submit(unit.value.id, { correct, total })
+    // today's unit, whichever way it was opened: done is done
+    if (!browsingUnit.value) session.markDone('essentials')
+  }
   roundsDone.value++
-  essentials.submit(unit.value.id, { correct, total })
   stage.value = 'result'
 }
 
 function finish () {
+  if (browsingUnit.value) return goBack()
+  if (!inPhase.value) return router.push('/courses')
   session.markDone('essentials')
   router.push(session.nextRoute('essentials'))
 }
 
 onMounted(() => {
   session.startClock()
+  const asked = route.query.unit && essentials.all.find(u => u.id === route.query.unit)
+  unitId.value = asked?.id || essentials.todayUnit?.id || null
+  browsingUnit.value = !!asked && asked.id !== essentials.todayUnit?.id
   if (!unit.value) {
+    if (!inPhase.value || browsingUnit.value) { router.replace('/courses'); return }
     session.markDone('essentials')
     router.replace(session.nextRoute('essentials'))
   }
@@ -113,7 +140,7 @@ const GROUP_LABEL = {
         <div class="ess__tags">
           <span class="chip chip--plain">{{ GROUP_LABEL[unit.group] || unit.group }}</span>
           <span class="chip chip--plain">{{ isNew ? '新單元' : '複習' }}</span>
-          <span class="dim num">#{{ unit.order }}/12</span>
+          <span class="dim num">#{{ unit.order }}/{{ essentials.all.length }}</span>
         </div>
 
         <header class="ess__head">
@@ -160,7 +187,7 @@ const GROUP_LABEL = {
         <button class="btn btn--primary btn--block zh" @click="startSeed">
           開始練習（{{ unit.drills.length }} 題）
         </button>
-        <button class="btn btn--quiet btn--sm zh ess__skip" @click="finish">跳過這個階段</button>
+        <button class="btn btn--quiet btn--sm zh ess__skip" @click="finish">{{ browsingUnit ? '返回' : inPhase ? '跳過這個階段' : '回課本目錄' }}</button>
       </template>
 
       <!-- ---------------- drill ---------------- -->

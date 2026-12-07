@@ -7,7 +7,9 @@ const props = defineProps({
   current: { type: Number, default: 0 },
   total: { type: Number, default: 0 },
   exitTo: { type: String, default: '/' },
-  exitLabel: { type: String, default: '離開' }
+  exitLabel: { type: String, default: '離開' },
+  /** v7.0.5: what ‹ does, when "go to exitTo" is not it (a screen with its own way back) */
+  exitAction: { type: Function, default: null }
 })
 
 const router = useRouter()
@@ -17,7 +19,7 @@ const pct = computed(() => props.total ? Math.min(100, (props.current / props.to
 <template>
   <header class="shead">
     <div class="shead__bar">
-      <button class="shead__exit" :aria-label="exitLabel" @click="router.push(exitTo)">
+      <button class="shead__exit" :aria-label="exitLabel" @click="exitAction ? exitAction() : router.push(exitTo)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M15 18l-6-6 6-6" />
         </svg>

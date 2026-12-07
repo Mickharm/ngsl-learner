@@ -41,7 +41,10 @@ let raf = 0, t0 = 0, dur = 7000, travel = 300, progress = 0, nextTimer = 0
 
 const goal = computed(() => inPhase.value ? QUEST_GOAL.rain : null)
 const word = computed(() => deck.value[n.value % Math.max(1, deck.value.length)] || null)
-const options = computed(() => word.value ? meaningOptions(word.value, pool.value, n.value * 13 + 7) : [])
+// the pool as it was when the round started: it is live (the day's words change
+// on the minute clock), and the choices used to change under a falling word (v7.0.5)
+const roundPool = ref([])
+const options = computed(() => word.value ? meaningOptions(word.value, roundPool.value.length ? roundPool.value : pool.value, n.value * 13 + 7) : [])
 
 async function spawn () {
   phase.value = 'fall'; picked.value = null; progress = 0
@@ -108,7 +111,8 @@ const stars = computed(() => score.value >= 400 ? 3 : score.value >= 180 ? 2 : s
 
 function start () {
   clearTimeout(nextTimer); cancelAnimationFrame(raf)
-  deck.value = dealDeck(pool.value, inPhase.value ? todayIds.value : null)
+  roundPool.value = pool.value.slice()
+  deck.value = dealDeck(roundPool.value, inPhase.value ? todayIds.value : null)
   n.value = 0; lives.value = 3; score.value = 0; combo.value = 0; answered.value = 0
   missed.value = []; over.value = false; newBest.value = false
   spawn()

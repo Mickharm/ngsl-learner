@@ -1,6 +1,6 @@
 {
   "name": "ngsl-learner",
-  "version": "7.0.4",
+  "version": "7.0.5",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
     "test:models": "node scripts/test-model-resolution.mjs",
     "test:answer": "node scripts/test-answer.mjs",
     "test:format": "node scripts/test-format.mjs",
-    "test": "npm run test:srs && npm run test:models && npm run test:answer && npm run test:format && npm run test:drills && npm run test:affix && npm run test:tts && npm run test:wordsrs && npm run test:pictures && npm run test:grammar && npm run test:stories && npm run test:morphology && npm run test:arcade && npm run test:scramble && npm run test:talk && npm run test:storyplan && npm run test:pacing && npm run test:confusion && npm run test:part2 && npm run test:audit && npm run test:audiotts && npm run test:forms && npm run test:wordforms && npm run test:seed && npm run test:grammarx && npm run test:exam && npm run test:tasks",
+    "test": "npm run test:srs && npm run test:models && npm run test:answer && npm run test:format && npm run test:drills && npm run test:affix && npm run test:tts && npm run test:wordsrs && npm run test:pictures && npm run test:grammar && npm run test:stories && npm run test:morphology && npm run test:arcade && npm run test:scramble && npm run test:talk && npm run test:storyplan && npm run test:pacing && npm run test:confusion && npm run test:part2 && npm run test:audit && npm run test:audiotts && npm run test:forms && npm run test:wordforms && npm run test:seed && npm run test:grammarx && npm run test:exam && npm run test:tasks && npm run test:dayaudio && npm run test:dayrow",
     "test:drills": "node scripts/test-drills.mjs",
     "test:srs": "node scripts/test-srs.mjs",
     "test:affix": "node scripts/test-affix.mjs",
@@ -44,7 +44,9 @@
     "test:exam": "node scripts/test-exam.mjs",
     "test:grammarx": "node scripts/test-grammar-extra.mjs",
     "build:seed": "node scripts/build-word-seed.mjs",
-    "build:pixel": "node tools/pixel/build.cjs"
+    "build:pixel": "node tools/pixel/build.cjs",
+    "test:dayaudio": "node scripts/test-day-audio.mjs",
+    "test:dayrow": "node scripts/test-day-row.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
-import { speak, ttsSupported, prefetch, activeEngine } from '@/lib/tts'
+import { speak, stopSpeaking, ttsSupported, prefetch, activeEngine } from '@/lib/tts'
 import { whenVisible } from '@/lib/whenVisible'
 import { useSettings } from '@/stores/settings'
 
@@ -15,7 +15,9 @@ const settings = useSettings()
 const playing = ref(false)
 
 async function play () {
-  if (playing.value || !ttsSupported) return
+  if (!ttsSupported) return
+  // a second tap stops it (朗讀全文 runs for minutes and used to ignore taps)
+  if (playing.value) { stopSpeaking(); playing.value = false; return }
   playing.value = true
   await speak(props.text, {
     rate: props.rate ?? settings.state.ttsRate,

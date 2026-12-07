@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useProgress } from '@/stores/progress'
 import { useSession } from '@/stores/session'
@@ -84,7 +84,13 @@ const META = {
 }
 const MINUTES = p => p.key === 'learn' ? Math.round(session.plan.newCount * 1.4) : p.key === 'review' ? Math.round(session.plan.reviewCount * 0.7) : p.key === 'listen' ? Math.round(session.listenMinutes) : p.minutes
 
-function go (p) { if (p.unlocked) router.push(p.route) }
+/**
+ * v7.0.5: the plan is only a plan once the learner's data is in. Before that
+ * the review looked empty, 新單字 showed as the period on now, and a quick
+ * tap on 開始 opened it — with words picked from an empty deck.
+ */
+const ready = computed(() => session.ready)
+function go (p) { if (ready.value && p.unlocked) router.push(p.route) }
 
 const current = computed(() => session.phaseStatus.find(p => p.current))
 const currentIndex = computed(() => session.phaseStatus.findIndex(p => p.current))
@@ -128,8 +134,10 @@ const wotd = computed(() => {
 onMounted(() => {
   session.rollIfNewDay()
   session.startClock()
-  if (needsPlacement.value) router.replace('/setup')
 })
+// a learner with an empty deck and no placement yet: decided once the deck has
+// loaded (on mount it usually has not, and the check never ran again)
+watch(needsPlacement, v => { if (v) router.replace('/setup') }, { immediate: true })
 onUnmounted(() => session.stopClock())
 </script>
 
@@ -176,8 +184,8 @@ onUnmounted(() => session.stopClock())
         </div>
         <Seal text="試" tone="ink" :size="76" />
       </div>
-      <button class="btn btn--primary btn--block now__go zh" @click="go(current)">
-        <span>開始作答</span><span class="now__min">約 20 分鐘</span>
+      <button class="btn btn--primary btn--block now__go zh" :disabled="!ready" @click="go(current)">
+        <span>{{ ready ? '開始作答' : '載入中…' }}</span><span v-if="ready" class="now__min">約 20 分鐘</span>
       </button>
     </section>
     <section v-else-if="session.examDay" class="now now--done">
@@ -201,15 +209,15 @@ onUnmounted(() => session.stopClock())
     <section v-else-if="current" class="now">
       <div class="now__row">
         <div class="now__text">
-          <p class="now__n zh">第{{ ORDINAL[currentIndex] }}節　{{ session.plan.track === 'A' ? '文法日' : '基礎日' }}</p>
-          <h2 class="now__t zh">{{ current.label }}</h2>
-          <p class="now__m zh">{{ META[current.key]?.(current) }}</p>
+          <p class="now__n zh">{{ ready ? `第${ORDINAL[currentIndex]}節` : '今天' }}　{{ session.plan.track === 'A' ? '文法日' : '基礎日' }}</p>
+          <h2 class="now__t zh">{{ ready ? current.label : '準備中' }}</h2>
+          <p class="now__m zh">{{ ready ? META[current.key]?.(current) : '正在載入你的進度，一下子就好。' }}</p>
         </div>
         <Bowl :level="doneShare" :size="92"><b class="fig bowl__n">{{ session.completedCount }}/{{ total }}</b><small class="zh bowl__s">節</small></Bowl>
       </div>
-      <button class="btn btn--primary btn--block now__go zh" @click="go(current)">
-        <span>開始</span>
-        <span v-if="!current.empty && MINUTES(current)" class="now__min">約 {{ MINUTES(current) }} 分鐘</span>
+      <button class="btn btn--primary btn--block now__go zh" :disabled="!ready" @click="go(current)">
+        <span>{{ ready ? '開始' : '載入中…' }}</span>
+        <span v-if="ready && !current.empty && MINUTES(current)" class="now__min">約 {{ MINUTES(current) }} 分鐘</span>
       </button>
     </section>
 
@@ -245,7 +253,7 @@ onUnmounted(() => session.stopClock())
           class="step"
           :class="{ 'step--done': p.done, 'step--current': p.current, 'step--locked': !p.unlocked, 'step--empty': p.empty && !p.done }"
         >
-          <button class="step__btn" :disabled="!p.unlocked" @click="go(p)">
+          <button class="step__btn" :disabled="!p.unlocked || !ready" @click="go(p)">
             <span class="step__n" aria-hidden="true"><PixelIcon :name="ICON[p.key] || 'book'" :scale="2" /></span>
             <span class="step__body">
               <span class="step__label zh">{{ p.label }}</span>

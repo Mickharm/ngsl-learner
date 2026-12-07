@@ -10,7 +10,7 @@ import { speechIsSilent } from '../src/lib/tts.js'
 import {
   setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsRequest, fadeEdges, readWav, stretch, tempoFor,
   setKeyProvider, speakAudio, prefetchAudio, cancelPrefetch, prefetchConfig,
-  quotaDay, requestsToday, resetAllowance
+  quotaDay, requestsToday, resetAllowance, retryAfterMs, unlockAudio, prefetchQueue
 } from '../src/lib/audioTts.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -357,6 +357,128 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   ok(['P1.', 'P2.', 'P3.', 'P4.'].map(count).join('') === '1100', `prefetching keeps under the per-minute limit (${['P1.', 'P2.', 'P3.', 'P4.'].map(count).join('')})`)
   await sleep(500)
   ok(['P1.', 'P2.', 'P3.', 'P4.'].map(count).join('') === '1111', '… and the rest follow when the window has passed')
+}
+
+/* v7.0.5 — the day plan; sooner lanes first; a model resting for the minute is passed over; iOS's interrupted audio */
+{
+  const sleep = ms => new Promise(r => setTimeout(r, ms))
+  // a Cache Storage that keeps what is put in it (the plan's clips live there, not in memory)
+  const store = new Map()
+  globalThis.caches = {
+    open: async () => ({
+      match: async k => (store.has(k) ? { arrayBuffer: async () => store.get(k).buf.slice(0), headers: { get: h => (h === 'x-rate' ? store.get(k).rate : null) } } : undefined),
+      put: async (k, r) => { store.set(k, { buf: await r.arrayBuffer(), rate: r.headers.get('x-rate') }) }
+    }),
+    delete: async () => true
+  }
+  const asked = []
+  const refuse = new Map()
+  const models = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-2.5-pro-preview-tts']
+  const answer = Buffer.from(wav({ samples: speech })).toString('base64')
+  globalThis.fetch = async (url, init) => {
+    url = String(url)
+    if (url.includes('?pageSize')) return { ok: true, status: 200, json: async () => ({ models: models.map(m => ({ name: `models/${m}` })) }) }
+    const model = decodeURIComponent(url.split('/models/')[1].split(':')[0])
+    const text = JSON.parse(init.body).contents[0].parts[0].text
+    asked.push({ model, text })
+    await sleep(10)
+    if (refuse.has(model)) { const body = refuse.get(model); return { ok: false, status: 429, text: async () => body } }
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: answer } }] } }] }) }
+  }
+  setKeyProvider(() => 'test-key')
+  resetAllowance()
+  Object.assign(prefetchConfig, { budget: 1e6, lazyBudget: 1e6, planBudget: 1e6, perMinute: 1e6, parallel: 1, backoffMs: 80, retryMs: 20 })
+  const count = t => asked.filter(a => a.text === t).length
+  const order = list => list.map(t => asked.findIndex(a => a.text === t))
+  const idle = async () => { for (let k = 0; k < 200; k++) { await sleep(10); const q = prefetchQueue(); if (!q.urgent && !q.normal && !q.plan && !q.running) return } }
+
+  // the plan waits behind what a screen asks for
+  prefetchAudio(["Day Q1.", "Day Q2.", "Day Q3.", "Day Q4."], { plan: true })
+  prefetchAudio(['Day U1.'], { urgent: true })
+  await idle()
+  const [q1, q2, , , u1] = order(['Day Q1.', 'Day Q2.', 'Day Q3.', 'Day Q4.', 'Day U1.'])
+  ok(u1 < q2 && q1 < q2, `the day plan goes behind a screen's urgent clips (Q1 ${q1}, U1 ${u1}, Q2 ${q2})`)
+
+  // a planned clip needed sooner moves up
+  prefetchAudio(['Day R1.', 'Day R2.', 'Day R3.', 'Day R4.', 'Day R5.', 'Day R6.'], { plan: true })
+  prefetchAudio(['Day R5.'])
+  await idle()
+  const [r2, r5] = order(['Day R2.', 'Day R5.'])
+  ok(r5 < r2, `a planned clip the screen now shows is made next (R5 ${r5} before R2 ${r2})`)
+  ok(['Day R1.', 'Day R2.', 'Day R3.', 'Day R4.', 'Day R5.', 'Day R6.'].every(t => count(t) === 1), '… and every clip is made once')
+
+  // made by the plan: kept on the device, played from there, never asked again
+  prefetchAudio(['Day M1.'], { plan: true }); await idle()
+  let before = asked.length
+  ok(await speakAudio('Day M1.') === true && asked.length === before, 'a sentence the plan made plays from the device, without a request')
+  prefetchAudio(['Day M1.', 'Day Q1.'], { plan: true }); await idle()
+  ok(asked.length === before, 'planning it again asks for nothing')
+
+  // the plan's own budget
+  resetAllowance()
+  Object.assign(prefetchConfig, { planBudget: 2 })
+  prefetchAudio(['Day B1.', 'Day B2.', 'Day B3.'], { plan: true }); await idle()
+  ok(count('Day B1.') === 1 && count('Day B2.') === 1 && count('Day B3.') === 0, 'the day plan stops at its daily budget')
+  ok(await speakAudio('Day B3.') === true && count('Day B3.') === 1, '… and a tap still asks')
+  Object.assign(prefetchConfig, { planBudget: 1e6 })
+
+  // a model at its per-minute limit: the next model answers, in the same tap
+  resetAllowance()
+  const MINUTE = '{"error":{"code":429,"message":"Quota exceeded for metric: generativelanguage.googleapis.com/generate_requests_per_model, limit: 10 (GenerateRequestsPerMinutePerProjectPerModel)","status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"20s"}]}}'
+  refuse.set('gemini-3.8-flash-tts', MINUTE)
+  before = asked.length
+  const t0 = Date.now()
+  ok(await speakAudio('Day Z1.') === true && asked.slice(before).map(a => a.model).join() === 'gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts', 'over one model\'s minute, the next model makes it in the same tap')
+  ok(Date.now() - t0 < 500, `… without waiting the minute out (${Date.now() - t0} ms)`)
+  refuse.clear()
+  before = asked.length
+  await speakAudio('Day Z2.')
+  ok(asked.slice(before).map(a => a.model).join() === 'gemini-3.8-flash-lite-tts', 'the resting model is passed over until its minute is up')
+  // every non-spent model resting: one request, then the caller's own pause (no storm)
+  resetAllowance()
+  const SOON = MINUTE.replace('"20s"', '"5s"')
+  refuse.set('gemini-3.8-flash-tts', SOON); refuse.set('gemini-3.8-flash-lite-tts', SOON); refuse.set('gemini-2.5-pro-preview-tts', SOON)
+  before = asked.length
+  const w0 = Date.now()
+  const code = await speakAudio('Day Z3.').then(() => null, e => e.code)
+  ok(code === 'quota' && asked.length - before <= 6, `every model at its minute: the tap waits once for the first free one, then is told (${asked.length - before} requests)`)
+  ok(Date.now() - w0 >= 4900 && Date.now() - w0 < 9000, `… having waited for the time Google gave (${Date.now() - w0} ms)`)
+  // and when that time comes, the sentence is made
+  resetAllowance()
+  refuse.set('gemini-3.8-flash-tts', SOON); refuse.set('gemini-3.8-flash-lite-tts', SOON); refuse.set('gemini-2.5-pro-preview-tts', SOON)
+  setTimeout(() => refuse.clear(), 3000)
+  ok(await speakAudio('Day Z4.') === true, 'a tap over every model\'s minute plays once a model is free again (not the silent system voice)')
+  refuse.clear()
+
+  // the plan keeps under its own pace; what a screen asks for may use the rest of the minute
+  resetAllowance(); refuse.clear()
+  Object.assign(prefetchConfig, { perMinute: 4, planPerMinute: 2, windowMs: 300, parallel: 2 })
+  prefetchAudio(['Day P1.', 'Day P2.', 'Day P3.', 'Day P4.'], { plan: true })
+  await sleep(120)
+  ok(['Day P1.', 'Day P2.', 'Day P3.', 'Day P4.'].map(count).join('') === '1100', `the day plan starts no more than its own per-minute share (${['Day P1.', 'Day P2.', 'Day P3.', 'Day P4.'].map(count).join('')})`)
+  prefetchAudio(['Day S1.', 'Day S2.'])
+  await sleep(120)
+  ok(count('Day S1.') === 1 && count('Day S2.') === 1, '… while the screen\'s own clips still go out within the full minute')
+  await sleep(700)
+  ok(['Day P3.', 'Day P4.'].every(t => count(t) === 1), '… and the plan carries on when the window has passed')
+  Object.assign(prefetchConfig, { perMinute: 1e6, planPerMinute: 1e6, windowMs: 60000, parallel: 1 })
+
+  ok(retryAfterMs('"retryDelay": "31s"') === 31000 && retryAfterMs('{"retryDelay":"7.5s"}') === 7500, "Google's retry delay is read")
+  ok(retryAfterMs('') === null && retryAfterMs('"retryDelay":"0.2s"') === 5000 && retryAfterMs('"retryDelay":"600s"') === 60000, '… within sensible bounds, and nothing when it is not said')
+
+  // iOS: a context left 'interrupted' (a call, Siri) is resumed by the next tap
+  const c = unlockAudio()
+  let resumed = 0
+  c.state = 'interrupted'
+  c.resume = () => { resumed++; c.state = 'running'; return Promise.resolve() }
+  unlockAudio()
+  ok(resumed === 1 && c.state === 'running', 'an interrupted audio context is resumed, not only a suspended one')
+  // a clip whose end never comes (interrupted mid-play) does not hold the button forever
+  const realSource = c.createBufferSource
+  c.createBufferSource = () => ({ connect () {}, stop () {}, start () { /* never ends */ } })
+  const s0 = Date.now()
+  ok(await speakAudio('Day M1.') === true && Date.now() - s0 < 4000, `a clip that never reports its end is over after its length and a margin (${Date.now() - s0} ms)`)
+  c.createBufferSource = realSource
 }
 
 console.log(`audio-tts: ${n} checks passed`)

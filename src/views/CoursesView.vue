@@ -67,7 +67,7 @@ function openCourse (c) { router.push(c.to) }
     <ol class="toc">
       <li v-for="(c, i) in courses" :key="c.key" class="toc__item">
         <button class="toc__row" @click="openCourse(c)">
-          <span class="toc__n">第{{ ['一', '二', '三', '四'][i] }}冊</span>
+          <span class="toc__n">第{{ ['一', '二', '三', '四', '五', '六'][i] }}冊</span>
           <span class="toc__t kai">{{ c.title }}</span>
           <span class="toc__dots" aria-hidden="true" />
           <span class="toc__p num">{{ c.done }}<small>/{{ c.total }}</small></span>

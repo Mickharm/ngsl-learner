@@ -111,7 +111,9 @@ function reset () {
   }
   // have the audio ready before it is asked for: the word always (it is said
   // at the reveal), the sentence where this task can play it
-  prefetch([t.headword, ['sense', 'listen', 'dictation'].includes(t.kind) ? s.value?.en : ''].filter(Boolean))
+  // v7.0.5: every task with a sentence shows it (with its speaker) on the answer
+  // sheet — it is made now, not when the sheet appears (the paper has no sheet)
+  prefetch([t.headword, !props.exam || ['sense', 'listen', 'dictation'].includes(t.kind) ? s.value?.en : ''].filter(Boolean))
   if (t.kind === 'listen') nextTick(() => say(t.headword))
   else if (t.kind === 'dictation') nextTick(() => say(s.value.en))
   else if ((t.kind === 'sense' || t.kind === 'word') && settings.state.autoPlayAudio) nextTick(() => say(t.headword))
@@ -182,13 +184,15 @@ function finish (v) {
   }
 }
 
+/** The paper moves on in the same tap: a second tap of a double tap would land on the next item, unseen. */
+const tooSoon = () => props.exam && Date.now() - shownAt.value < 350
 function pick (i) {
-  if (phase.value !== 'ask') return
+  if (phase.value !== 'ask' || tooSoon()) return
   picked.value = i
   finish(judge(task.value, { optionIndex: i }))
 }
 function dontKnow () {
-  if (settled.value) return
+  if (settled.value || tooSoon()) return
   // after a first wrong try the grade is already a miss: this just ends it
   finish(verdict.value || judge(task.value, { unknown: true }))
 }
@@ -240,18 +244,33 @@ function unplace (i) {
   tiles.value = [...tiles.value, slots.value[i]]
   slots.value[i] = null
 }
+/**
+ * One letter, put in the first place that is not right yet. v7.0.5: the
+ * letter may be sitting in a later place (two letters swapped: m k a _ for
+ * make) — it is taken from there. It used to be looked for in the bank only:
+ * nothing was given, the answer still counted as helped, and the wrong tile
+ * ended up both in its place and in the bank.
+ */
 function hint () {
   if (settled.value) return
-  hinted.value = true
   for (let i = 0; i < target.value.length; i++) {
     const want = target.value[i]
     const have = slots.value[i]
     if (have && have.ch === want) continue
-    if (have) tiles.value = [...tiles.value, have]
-    const t = tiles.value.find(x => x.ch === want)
-    if (!t) return
+    let t = tiles.value.find(x => x.ch === want)
+    if (!t) {
+      const later = k => k > i && slots.value[k] && !slots.value[k].locked && slots.value[k].ch === want
+      let j = slots.value.findIndex((x, k) => later(k) && x.ch !== target.value[k])
+      if (j < 0) j = slots.value.findIndex((x, k) => later(k))
+      if (j < 0) return
+      t = slots.value[j]
+      slots.value[j] = null
+    } else {
+      tiles.value = tiles.value.filter(x => x.key !== t.key)
+    }
+    if (have) tiles.value = [...tiles.value, { ...have, locked: false }]
     slots.value[i] = { ...t, locked: true }
-    tiles.value = tiles.value.filter(x => x.key !== t.key)
+    hinted.value = true
     break
   }
   if (!slots.value.includes(null)) checkSpell()

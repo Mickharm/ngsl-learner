@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
@@ -14,6 +14,8 @@ import { feedbackFor, CAUSES } from '@/lib/explain'
 import { gradeFromAnswer, LADDER } from '@/lib/wordsrs'
 import { GRAMMAR_BY_ID } from '@/data/grammar'
 import { sfx } from '@/lib/sfx'
+import { prefetch } from '@/lib/tts'
+import { examSentences } from '@/lib/dayAudio'
 import SessionHeader from '@/components/SessionHeader.vue'
 import WordGame from '@/components/games/WordGame.vue'
 import GrammarGame from '@/components/grammar/GrammarGame.vue'
@@ -81,6 +83,13 @@ function compose () {
     grammar: grammar.learned, weakness: grammar.weakness, monthly: st.value.monthly
   })
 }
+
+// v7.0.5: the dictation sentences are made, in the paper's order, while the
+// cover is read — each one used to be asked for as its item appeared, and
+// the item played it at once: a wait of several seconds on every dictation
+watch(paper, p => {
+  if (p) prefetch(examSentences({ paper: p, wordOf: id => words.get(id), forms: words.forms, frames: words.frames }), { urgent: true })
+})
 
 const section = computed(() => paper.value?.sections[sIdx.value] || null)
 const item = computed(() => section.value?.items[iIdx.value] || null)

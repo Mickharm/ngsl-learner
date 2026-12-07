@@ -78,7 +78,7 @@ function countRequest () {
 function spentToday () { return todays(SPENT_KEY, { models: [] }).models }
 function markSpent (model) { const s = todays(SPENT_KEY, { models: [] }); if (!s.models.includes(model)) s.models.push(model); save(SPENT_KEY, s) }
 /** Tests: start a day afresh, on a key whose models are not known yet. */
-export function resetAllowance () { save(COUNT_KEY, null); save(SPENT_KEY, null); save(MODELS_KEY, null); recent.length = 0; namesMemo = null }
+export function resetAllowance () { save(COUNT_KEY, null); save(SPENT_KEY, null); save(MODELS_KEY, null); recent.length = 0; namesMemo = null; resting.clear() }
 const VOICES = { normal: 'Kore', second: 'Puck' }
 
 if (typeof caches !== 'undefined') caches.delete('ngsl-tts-v1').catch(() => {})
@@ -104,7 +104,9 @@ export function unlockAudio () {
     if (!C) return null
     try { ctx = new C() } catch { return null }
   }
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+  // 'suspended', or WebKit's 'interrupted' after a call, Siri or another app's
+  // audio: either way nothing plays until it is resumed (v7.0.5)
+  if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {})
   return ctx
 }
 
@@ -370,10 +372,40 @@ function slowed (buf, tempo) {
 
 /** The key's TTS models (asked for once, remembered per device); the best one not spent today. */
 let namesMemo = null   // also covers a browser whose localStorage refuses writes
+/**
+ * v7.0.5: model → when its per-minute allowance comes back. Each model has its
+ * own ten a minute; three learners on one key reach it together, and a tap
+ * used to wait it out (1.5 s, then 3.75 s, then system speech — silent on iOS
+ * 27). Now the next model answers instead.
+ */
+const resting = new Map()   // model → { until, told } (told: Google gave the time)
+function rest (model, ms, told) { resting.set(model, { until: Date.now() + ms, told }) }
+/** "retryDelay": "31s" in Google's 429, in ms (5–60 s); null when it does not say. */
+export function retryAfterMs (body) {
+  const m = String(body || '').match(/retryDelay"?\s*:\s*"?(\d+(?:\.\d+)?)s/)
+  return m ? Math.min(60, Math.max(5, Number(m[1]))) * 1000 : null
+}
+/** When the first model with any of today left is free again (0: one is free now). */
+function soonestWake () {
+  const now = Date.now()
+  let t = Infinity
+  for (const n of namesMemo || []) {
+    if (spentToday().includes(n)) continue
+    const r = resting.get(n)
+    // one free now, or one whose time Google did not give: the caller's own pause decides
+    if (!r || r.until <= now || !r.told) return 0
+    t = Math.min(t, r.until)
+  }
+  return t === Infinity ? 0 : t
+}
+const awakeOf = names => { const now = Date.now(); return names.filter(n => !spentToday().includes(n) && !(resting.get(n)?.until > now)) }
 function pickFrom (names) {
-  const pick = pickTtsModel(names.filter(n => !spentToday().includes(n)))
-  if (!pick) throw new AudioTtsError(names.length ? 'daily' : 'nomodel')
-  return pick
+  const left = names.filter(n => !spentToday().includes(n))
+  if (!left.length) throw new AudioTtsError(names.length ? 'daily' : 'nomodel')
+  // a model not resting for the minute; if all are, the best one — the caller
+  // only asks again after its own pause (a tap: 1.5 s, prefetching: 15 s +)
+  const awake = awakeOf(left)
+  return pickTtsModel(awake.length ? awake : left)
 }
 async function ttsModel (key) {
   if (!namesMemo) {
@@ -428,10 +460,18 @@ function cacheKey (voice, text) {
 
 const voiceFor = (pitch = 1) => (pitch > 1.05 ? VOICES.second : VOICES.normal)
 
-/** A sentence's samples: from this device's cache, or made by Gemini once. */
-function sentenceData (text, voice) {
+/** Clips known to be in this device's Cache Storage (filled as they are met). */
+const onDevice = new Set()
+
+/**
+ * A sentence's samples: from this device's cache, or made by Gemini once.
+ * `hold`: keep them in memory for a play that is about to happen (the day
+ * plan only needs them on the device — v7.0.5).
+ */
+function sentenceData (text, voice, { hold = true } = {}) {
   const k = cacheKey(voice, text)
   if (ready.has(k)) return Promise.resolve(ready.get(k))
+  const put = v => (hold ? keep(k, v) : v)
   return once(k, async () => {
     const key = (keyProvider() || '').trim()
     if (!key) throw new AudioTtsError('nokey')
@@ -439,7 +479,7 @@ function sentenceData (text, voice) {
     let cache = null
     try { cache = await caches.open(CACHE) } catch { /* private mode */ }
     const hit = cache && await cache.match(k).catch(() => null)
-    if (hit) return keep(k, { pcm: await hit.arrayBuffer(), rate: Number(hit.headers.get('x-rate')) || 24000 })
+    if (hit) { onDevice.add(k); return put({ pcm: await hit.arrayBuffer(), rate: Number(hit.headers.get('x-rate')) || 24000 }) }
 
     let res = null
     for (let tries = 0; ; tries++) {
@@ -453,11 +493,17 @@ function sentenceData (text, voice) {
       if (res.ok) break
       if (res.status === 404) { forgetModel(); throw new AudioTtsError('api', '404') }
       if (res.status !== 429) throw new AudioTtsError('api', `${res.status}`)
-      // which limit: the minute passes, the day does not — another model has its own day
+      // which limit: the minute passes, the day does not — another model has its own of both
       const why = typeof res.text === 'function' ? await res.text().catch(() => '') : ''
       if (/spend/i.test(why)) throw new AudioTtsError('cap', '429')
-      if (!/per_?day|PerDay/i.test(why) || tries >= 6) throw new AudioTtsError('quota', '429')
-      markSpent(model)
+      if (tries >= 6) throw new AudioTtsError('quota', '429')
+      if (/per_?day|PerDay/i.test(why)) markSpent(model)
+      else {
+        const told = retryAfterMs(why)
+        rest(model, told ?? 20000, told != null)
+        // the next model answers now; with none awake the caller waits, as before
+        if (!awakeOf(namesMemo || []).length) throw new AudioTtsError('quota', '429')
+      }
     }
     const json = await res.json()
     const part = json?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)
@@ -473,9 +519,10 @@ function sentenceData (text, voice) {
     if (wav) { pcm = wav.pcm; rate = wav.rate }
 
     if (cache) {
-      cache.put(k, new Response(pcm.slice(0), { headers: { 'content-type': 'audio/L16', 'x-rate': String(rate) } })).catch(() => {})
+      await cache.put(k, new Response(pcm.slice(0), { headers: { 'content-type': 'audio/L16', 'x-rate': String(rate) } }))
+        .then(() => onDevice.add(k), () => {})
     }
-    return keep(k, { pcm, rate })
+    return put({ pcm, rate })
   })
 }
 
@@ -486,13 +533,18 @@ async function geminiBuffer (text, { pitch = 1 } = {}) {
   const k = cacheKey(voice, text)
   if (decoded.has(k)) return decoded.get(k)
   let d
+  let waited = false
   for (let attempt = 0; ; attempt++) {
     try { d = await sentenceData(text, voice); break } catch (err) {
       // over the per-minute limit: the tap comes first — hold the prefetching
-      // back and ask again, twice, before giving up on this sentence
-      if (err?.code !== 'quota' || attempt >= 2) throw err
+      // back and ask again, twice, before giving up on this sentence. v7.0.5:
+      // when Google said when a model is free again and that is soon, wait for
+      // it, once — giving up means the system voice, which on iOS 27 is silence.
+      if (err?.code !== 'quota' || attempt >= 2 || waited) throw err
       holdPrefetch()
-      await sleep(attempt ? prefetchConfig.retryMs * 2.5 : prefetchConfig.retryMs)
+      const wakeIn = soonestWake() - Date.now()
+      if (wakeIn > 0 && wakeIn <= prefetchConfig.tapWaitMs) { waited = true; await sleep(wakeIn + 150) }
+      else await sleep(attempt ? prefetchConfig.retryMs * 2.5 : prefetchConfig.retryMs)
     }
   }
   const buf = d.wav ? await decode(d.wav.slice(0)) : pcmBuffer(d.pcm, d.rate)
@@ -505,17 +557,36 @@ async function geminiBuffer (text, { pitch = 1 } = {}) {
 /** Tunable so the tests do not have to wait out real back-offs. */
 export const prefetchConfig = {
   parallel: 2, backoffMs: 15000, maxBackoffMs: 120000, retryMs: 1500, maxUrgent: 80, maxNormal: 40,
-  // v7.0.1: the allowance (see the top of the file)
-  budget: 70, lazyBudget: 30, perMinute: 8, windowMs: 60000
+  // the allowance per device and quota day (v7.0.1; raised in v7.0.5 for the
+  // day plan — see the top of the file and lib/dayAudio.js). The key has five
+  // speech models at 100 a day each, and three learners share it.
+  // v7.0.5: 12 a minute from one device (the key's five models have ten a
+  // minute each, and a model at its limit hands over to the next); the day
+  // plan starts a clip only while fewer than 8 went out in the last minute —
+  // the rest is left to taps and to what the screen is about to play
+  budget: 150, lazyBudget: 60, planBudget: 130, perMinute: 12, windowMs: 60000,
+  planPerMinute: 8,
+  // a tap over every model's minute waits for the first one free, up to this long (v7.0.5)
+  tapWaitMs: 20000
 }
+const CAP = { urgent: 'budget', normal: 'budget', lazy: 'lazyBudget', plan: 'planBudget' }
 /**
  * May this prefetch still be made today? A tap does not ask. What is in
  * flight counts as made (it may not have reached the counter yet).
  */
-const withinBudget = lazy => requestsToday() + running < (lazy ? prefetchConfig.lazyBudget : prefetchConfig.budget)
+const withinBudget = kind => requestsToday() + running < prefetchConfig[CAP[kind] || 'budget']
 
-const lanes = { urgent: [], normal: [] }   // jobs: { key, run }
-const queued = new Set()
+/**
+ * Three lanes, served in this order:
+ *   urgent  what is about to play, in its order (a listening round, a paper);
+ *   normal  what this screen shows (a task's sentence, a button on screen);
+ *   plan    the rest of the day (lib/dayAudio.js) — made at a steady pace from
+ *           the first period on and kept on the device, not in memory.
+ * A clip asked for again in a sooner lane moves up to it.
+ */
+const lanes = { urgent: [], normal: [], plan: [] }   // jobs: { key, kind, run }
+const RANK = { urgent: 0, normal: 1, plan: 2 }
+const queued = new Map()   // key → lane
 let running = 0
 let pausedUntil = 0
 let backoff = 0
@@ -526,35 +597,65 @@ function holdPrefetch (ms = prefetchConfig.backoffMs) {
   pausedUntil = Math.max(pausedUntil, Date.now() + ms)
 }
 
+/** Run the queue again at `t` — or sooner, if something already asked for sooner. */
+let wakeT = 0
+function wakeAt (t) {
+  if (wake && wakeT <= t) return
+  clearTimeout(wake)
+  wakeT = t
+  wake = setTimeout(() => { wake = null; wakeT = 0; pump() }, Math.max(0, t - Date.now()) + 5)
+}
+
 function pump () {
   const wait = pausedUntil - Date.now()
-  if (wait > 0) {
-    if (!wake) wake = setTimeout(() => { wake = null; pump() }, wait + 5)
-    return
-  }
+  if (wait > 0) { wakeAt(pausedUntil); return }
   while (running < prefetchConfig.parallel) {
     // no more than `perMinute` requests in any window, taps included
     const now = Date.now()
     const inWindow = recent.filter(t => now - t < prefetchConfig.windowMs)
     if (inWindow.length >= prefetchConfig.perMinute) {
-      if (!wake) wake = setTimeout(() => { wake = null; pump() }, inWindow[0] + prefetchConfig.windowMs - now + 5)
+      wakeAt(inWindow[0] + prefetchConfig.windowMs)
       return
     }
-    const lane = lanes.urgent.length ? lanes.urgent : lanes.normal
+    const name = lanes.urgent.length ? 'urgent' : lanes.normal.length ? 'normal' : 'plan'
+    // the day plan keeps under its own, lower pace (the rest of the minute is for taps)
+    if (name === 'plan' && lanes.plan.length && inWindow.length >= prefetchConfig.planPerMinute) {
+      wakeAt(inWindow[inWindow.length - prefetchConfig.planPerMinute] + prefetchConfig.windowMs)
+      return
+    }
+    const lane = lanes[name]
     const job = lane.shift()
     if (!job) return
     queued.delete(job.key)
-    if (decoded.has(job.key) || ready.has(job.key)) continue
-    if (!withinBudget(job.lazy)) continue   // spent while it waited: a tap will ask
+    if (decoded.has(job.key) || ready.has(job.key) || onDevice.has(job.key)) continue
+    if (!withinBudget(job.kind)) continue   // spent while it waited: a tap will ask
     running++
     job.run().then(() => { backoff = 0 }, err => {
       if (err?.code !== 'quota') return   // dropped quietly: a tap asks again and reports
-      // over the limit: stop asking for a while, and keep the job for later
-      backoff = Math.min(prefetchConfig.maxBackoffMs, backoff ? backoff * 2 : prefetchConfig.backoffMs)
-      holdPrefetch(backoff)
-      if (!queued.has(job.key)) { queued.add(job.key); lane.unshift(job) }
+      // over the limit: stop asking until a model is free again (Google says
+      // when; v7.0.5) — or, when it did not say, back off — and keep the job
+      const wakeIn = soonestWake() - Date.now()
+      if (wakeIn > 0) holdPrefetch(Math.min(prefetchConfig.maxBackoffMs, wakeIn + 250))
+      else {
+        backoff = Math.min(prefetchConfig.maxBackoffMs, backoff ? backoff * 2 : prefetchConfig.backoffMs)
+        holdPrefetch(backoff)
+      }
+      if (!queued.has(job.key)) { queued.set(job.key, name); lane.unshift(job) }
     }).finally(() => { running--; pump() })
   }
+}
+
+/** Take a queued job out of its lane (to move it to a sooner one). */
+function unqueue (key) {
+  const name = queued.get(key)
+  if (!name) return null
+  queued.delete(key)
+  // a screenful asked for in this same instant is still in its batch
+  for (const list of [lanes[name], name === 'normal' ? batch : null]) {
+    const i = list ? list.findIndex(j => j.key === key) : -1
+    if (i >= 0) return list.splice(i, 1)[0]
+  }
+  return null
 }
 
 /**
@@ -563,50 +664,72 @@ function pump () {
  *
  *  - urgent: in the order given, ahead of everything else — a listening
  *    round, whose order of play is known.
+ *  - plan: the day's sentences (session.warmDayAudio), in the order given,
+ *    behind everything else, kept on the device only.
  *  - otherwise: the newest request first (what is on screen now matters more
- *    than what scrolled past), in order within one screenful.
+ *    than what scrolled past), in order within one screenful. `lazy` (a
+ *    button merely on screen) has the smaller daily budget.
  *
  * Headword files are small static files and are simply fetched. Failures are
  * silent here; the same clip asked for by a tap reports its own.
  */
-export function prefetchAudio (items, { urgent = false, lazy = false } = {}) {
+export function prefetchAudio (items, { urgent = false, lazy = false, plan = false } = {}) {
+  const name = urgent ? 'urgent' : plan ? 'plan' : 'normal'
+  const kind = urgent ? 'urgent' : plan ? 'plan' : lazy ? 'lazy' : 'normal'
   for (const it of items) {
     const text = String((it && it.text) ?? it ?? '').trim()
     if (!text) continue
     const w = headwordOf(text)
     if (w) {
-      if (!decoded.has(wordUrl(w))) wordData(w).catch(() => {})
+      // the day plan does not hold word files in memory: they are on the server's CDN and cached by the worker
+      if (!plan && !decoded.has(wordUrl(w))) wordData(w).catch(() => {})
       continue
     }
     const voice = voiceFor(it && it.pitch)
     const key = cacheKey(voice, text)
-    if (decoded.has(key) || ready.has(key) || pending.has(key) || queued.has(key)) continue
-    if (!withinBudget(lazy)) continue
-    queued.add(key)
-    const job = { key, lazy, run: () => sentenceData(text, voice) }
-    if (urgent) {
-      lanes.urgent.push(job)
-    } else {
-      if (!batch) {
-        batch = []
-        Promise.resolve().then(() => {
-          lanes.normal.unshift(...batch)
-          batch = null
-          for (const j of lanes.normal.splice(prefetchConfig.maxNormal)) queued.delete(j.key)
-          pump()
-        })
-      }
-      batch.push(job)
+    if (decoded.has(key) || ready.has(key) || pending.has(key) || onDevice.has(key)) continue
+    const was = queued.get(key)
+    if (was) {
+      if (RANK[name] >= RANK[was]) continue
+      // needed sooner than planned: move it up, keeping the budget it was queued under
+      const job = unqueue(key)
+      if (!job) continue
+      job.kind = kind === 'lazy' && job.kind === 'plan' ? 'plan' : kind
+      job.run = () => sentenceData(text, voice)
+      queue(name, job)
+      continue
     }
+    if (!withinBudget(kind)) continue
+    queue(name, { key, kind, run: plan ? () => sentenceData(text, voice, { hold: false }) : () => sentenceData(text, voice) })
   }
   for (const j of lanes.urgent.splice(prefetchConfig.maxUrgent)) queued.delete(j.key)
   pump()
 }
 
-/** Forget what has not been started (leaving the screen it was for). */
+function queue (name, job) {
+  queued.set(job.key, name)
+  if (name !== 'normal') { lanes[name].push(job); return }
+  if (!batch) {
+    batch = []
+    Promise.resolve().then(() => {
+      lanes.normal.unshift(...batch)
+      batch = null
+      for (const j of lanes.normal.splice(prefetchConfig.maxNormal)) queued.delete(j.key)
+      pump()
+    })
+  }
+  batch.push(job)
+}
+
+/** Forget what has not been started for the screen being left. The day plan stays. */
 export function cancelPrefetch () {
   for (const j of lanes.urgent.splice(0)) queued.delete(j.key)
   for (const j of lanes.normal.splice(0)) queued.delete(j.key)
+}
+
+/** For the tests and the settings page: what is waiting, by lane. */
+export function prefetchQueue () {
+  return { urgent: lanes.urgent.length, normal: lanes.normal.length + (batch?.length || 0), plan: lanes.plan.length, running }
 }
 
 /* ---------- playback ---------- */
@@ -631,7 +754,10 @@ function play (buf) {
     src.connect(c.destination)
     const me = { src, done: resolve }
     current = me
-    src.onended = () => { if (current === me) current = null; resolve(true) }
+    // an interrupted context never ends the clip: the button would stay lit and
+    // ignore taps. A clip is over by its length plus a margin, whatever happens.
+    const guard = setTimeout(() => { if (current === me) current = null; resolve(true) }, (buf.duration || 0) * 1000 + 2500)
+    src.onended = () => { clearTimeout(guard); if (current === me) current = null; resolve(true) }
     src.start()
   })
 }
@@ -646,7 +772,10 @@ export async function speakAudio (text, opts = {}) {
   stopAudio()
   const mine = gen
   const w = headwordOf(text)
+  const t0 = Date.now()
   let buf = w ? await wordBuffer(w) : await geminiBuffer(String(text).trim(), opts)
+  // the self-play run measures how long each play waited (scripts/play.mjs, AUDIO=1)
+  if (typeof window !== 'undefined' && window.__ttsTrace) window.__ttsTrace.push({ text: String(text).slice(0, 60), word: !!w, waited: Date.now() - t0, at: location.hash })
   // a newer tap (or a stop) arrived while this one was fetching
   if (mine !== gen) return false
   const tempo = tempoFor(opts.rate)

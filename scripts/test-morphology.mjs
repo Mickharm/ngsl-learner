@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import { PARTS, UNITS, EXAMPLES, EXAMPLE_BY_WORD, BASE_ZH, EXTRA_BASES, parseParts } from '../src/data/morphology.js'
 import { makeAnatomy } from '../src/lib/anatomy.js'
-import { partsRound, discoverOf, GAME_KINDS } from '../src/lib/partsGames.js'
+import { partsRound, discoverOf, GAME_KINDS, meaningsOverlap } from '../src/lib/partsGames.js'
 
 const base = JSON.parse(fs.readFileSync(new URL('../src/data/words.base.json', import.meta.url), 'utf8'))
 const affix = JSON.parse(fs.readFileSync(new URL('../src/data/affix.json', import.meta.url), 'utf8'))
@@ -125,6 +125,23 @@ for (const u of UNITS) {
     }
   }
 }
+
+// v7.0.5: a meaning question never offers a second option with the answer's meaning
+// ("不" next to "不、沒有" — up to a third of some units' questions before)
+for (const u of UNITS) {
+  for (let seed = 0; seed < 400; seed++) {
+    for (const it of partsRound(u, seed, 8)) {
+      if (it.kind !== 'choice') continue
+      const clash = it.options.filter(o => o !== it.answer && meaningsOverlap(o, it.answer))
+      if (clash.length) fails.push(`${u.id} seed ${seed}: "${it.prompt}" offers ${clash.join(' / ')} next to ${it.answer}`)
+      else pass++
+    }
+    const d = discoverOf(u, seed)
+    if (d.options.some(o => o !== d.answer && meaningsOverlap(o, d.answer))) fails.push(`${u.id} seed ${seed}: discovery offers a synonym of ${d.answer}`)
+    else pass++
+  }
+}
+ok(meaningsOverlap('不', '不、沒有') && meaningsOverlap('做這件事的人', '做這件事的人／機器') && !meaningsOverlap('再一次', '之前'), 'synonyms are recognised')
 
 if (fails.length) {
   console.error(fails.slice(0, 40).join('\n'))

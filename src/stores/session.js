@@ -8,10 +8,15 @@ import { useEssentials } from './essentials'
 import { useParts } from './parts'
 import { useAuth } from './auth'
 import { STATE } from '@/lib/srs'
+import { reviewedToday } from '@/lib/wordsrs'
 import { paceToday } from '@/lib/pacing'
 import { listenTargets } from '@/lib/listening'
 import { scoped, adopt } from '@/lib/userScope'
 import { examState, isFriday, pullForward } from '@/lib/exam'
+import { prefetch, activeEngine } from '@/lib/tts'
+import { dayAudioPlan, reviewSentences, learnTiers, partsWords, grammarSentences, storySentences, listenSentences } from '@/lib/dayAudio'
+import { planStory, storyLevel, storyKeys } from '@/lib/storyPlan'
+import PART2 from '@/data/part2'
 
 /**
  * The day's quest. Seven phases, each unlocked by the one before it, so the
@@ -54,10 +59,13 @@ export const PHASES = [
   // strand of 10-15 minutes rather than a unit taught once; here one unit is
   // a guess, a short teach and an 8-item game round.
   { key: 'parts',      label: '字首字尾',   route: '/parts?phase=1',   minutes: 7,  track: TRACK.BOTH },
-  { key: 'grammar',    label: '文法',       route: '/grammar',   minutes: 14, track: TRACK.A },
-  { key: 'essentials', label: '基礎知識',   route: '/essentials',      minutes: 12, track: TRACK.B },
+  // v7.0.5: ?phase=1 on every period a screen can also be opened from 課本目錄
+  // for — opened from there it is practice: it does not tick the period or
+  // hand on to the next one (listening used to hand on to 結算 mid-day)
+  { key: 'grammar',    label: '文法',       route: '/grammar?phase=1',    minutes: 14, track: TRACK.A },
+  { key: 'essentials', label: '基礎知識',   route: '/essentials?phase=1', minutes: 12, track: TRACK.B },
   // v5: a bounded role-play with the AI instead of one sentence per word
-  { key: 'write',      label: '主題對話',   route: '/talk',            minutes: 12, track: TRACK.B },
+  { key: 'write',      label: '主題對話',   route: '/talk?phase=1',       minutes: 12, track: TRACK.B },
   { key: 'read',       label: '讀故事',     route: '/story?phase=1',   minutes: 12, track: TRACK.A },
   // v4: a game on today's words, near the end of the day so it is a spaced
   // second retrieval rather than more of the same minute. The game rotates
@@ -67,7 +75,7 @@ export const PHASES = [
   // minutes the rest of the day did not use, so a light day is not a short
   // day and a heavy one does not overrun. Half a TOEIC score is listening and
   // the app had none of it.
-  { key: 'listen',     label: '聽力',     route: '/listen',     minutes: 10, track: TRACK.BOTH, elastic: true },
+  { key: 'listen',     label: '聽力',     route: '/listen?phase=1', minutes: 10, track: TRACK.BOTH, elastic: true },
   { key: 'summary',    label: '結算',     route: '/summary',    minutes: 3,  track: TRACK.BOTH }
 ]
 
@@ -128,6 +136,25 @@ export const useSession = defineStore('session', () => {
   })
   // the day changed while the app stayed open (progress.now is the clock)
   watch(() => progress.dayKey, () => rollIfNewDay())
+
+  /**
+   * v7.0.5 — the learner's data is in: cards, today's log, the grammar /
+   * essentials / parts rows, the dictionary. App.vue marks it (bootUserData)
+   * and holds every lesson screen until it is set.
+   *
+   * Every phase decides something the moment it opens — "nothing due, so this
+   * period is done, go on" (review), "these are today's new words" (learn),
+   * "this is today's unit" (grammar, essentials, parts). Opened before the
+   * stores had loaded, it decided from empty ones. That happened every time
+   * the page reloaded inside a lesson — and the page reloaded whenever a new
+   * version finished downloading, a few seconds after the app was opened:
+   * right about when the first review word had been answered. The review was
+   * marked done with one word answered and the learner was sent on to new
+   * words (2026-12-07, all three learners, every morning after a deploy).
+   */
+  const bootedFor = ref(null)
+  function markBooted (uid) { if (uid) bootedFor.value = uid }
+  const ready = computed(() => !!auth.userId && bootedFor.value === auth.userId)
 
   function rollIfNewDay () {
     if (phase.value.day !== todayKey()) {
@@ -215,15 +242,20 @@ export const useSession = defineStore('session', () => {
    * wait until Monday. They ride on up to a quarter over the cap.
    */
   const reviewCards = computed(() => {
-    const cap = settings.state.reviewCap
+    // v7.0.5: the cap is the day's, not the sitting's — reviews already given
+    // today count against it. Answered cards stop being due, so a review
+    // reopened (or reloaded) half-way used to fill back up to a full cap.
+    const given = progress.today.day === progress.dayKey ? (progress.today.review_count || 0) : 0
+    const cap = Math.max(0, settings.state.reviewCap - given)
     const due = progress.dueCards
     const urgent = due.filter(c => c.state === STATE.LEARNING || c.state === STATE.RELEARNING)
     const rest = due.filter(c => c.state !== STATE.LEARNING && c.state !== STATE.RELEARNING)
     const out = [...urgent, ...rest.slice(0, Math.max(0, cap - urgent.length))]
     if (exam.value.enabled && isFriday(progress.now)) {
-      const room = Math.max(0, Math.ceil(cap * 1.25) - out.length)
+      const room = Math.max(0, Math.ceil(settings.state.reviewCap * 1.25) - given - out.length)
+      // not a word already answered today (a miss is due tomorrow — Saturday — and would come straight back)
       const ahead = [...progress.cards.values()]
-        .filter(c => pullForward(c, progress.now))
+        .filter(c => pullForward(c, progress.now) && !reviewedToday(c, progress.now))
         .sort((a, b) => a.dueAt - b.dueAt)
         .slice(0, room)
       out.push(...ahead)
@@ -233,8 +265,20 @@ export const useSession = defineStore('session', () => {
 
   const reviewIds = computed(() => reviewCards.value.map(c => c.wordId))
 
-  /** Every word the day touches — what the article is built from. */
-  const dayWordIds = computed(() => [...new Set([...newIds.value, ...reviewIds.value])])
+  /**
+   * Every word the day touches — what the article, the game, the talk and the
+   * listening are built from. v7.0.5: with the words already answered today.
+   * Built from what is still DUE, the reviewed words dropped out as the review
+   * went on, and by the listening period "today's words" were the new ones
+   * only. In id order, so the set does not reshuffle as words move from due
+   * to answered (the listening round is seeded on it).
+   */
+  const dayWordIds = computed(() => {
+    const t = progress.now
+    const answered = []
+    for (const c of progress.cards.values()) if (reviewedToday(c, t)) answered.push(c.wordId)
+    return [...new Set([...newIds.value, ...reviewIds.value, ...answered])].sort((a, b) => a - b)
+  })
 
   /** Today's track, and the phases that belong to it. */
   const track = computed(() => { rollIfNewDay(); return trackFor(phase.value.day) })
@@ -259,9 +303,12 @@ export const useSession = defineStore('session', () => {
    * per review card assumed a reader who can take in an English example
    * sentence at a glance; this learner reads one in 10-20 seconds.
    */
+  // the day's reviews, given and still to give: the plan does not shrink (and
+  // listening grow) as the review is worked through (v7.0.5)
+  const reviewsGiven = computed(() => (progress.today.day === progress.dayKey ? progress.today.review_count || 0 : 0))
   const fixedMinutes = computed(() =>
     newIds.value.length * 1.4 +
-    reviewCards.value.length * 0.7 +
+    (reviewCards.value.length + reviewsGiven.value) * 0.7 +
     todayPhases.value
       .filter(p => p.key !== 'learn' && p.key !== 'review' && !p.elastic)
       .reduce((a, p) => a + p.minutes, 0)
@@ -320,8 +367,14 @@ export const useSession = defineStore('session', () => {
 
   function isDone (key) { rollIfNewDay(); return !!phase.value.done[key] }
 
-  function markDone (key) {
+  /**
+   * @param {string} key
+   * @param {string} [day] the day the screen was opened on: a period begun
+   *   before midnight and finished after it is not the new day's (v7.0.5)
+   */
+  function markDone (key, day) {
     rollIfNewDay()
+    if (day && day !== phase.value.day) return
     phase.value = { ...phase.value, done: { ...phase.value.done, [key]: true } }
     save()
   }
@@ -399,7 +452,10 @@ export const useSession = defineStore('session', () => {
   }
 
   const completedCount = computed(() => phaseStatus.value.filter(p => p.done).length)
-  const allDone = computed(() => phaseStatus.value.every(p => p.done))
+  // a period with nothing in it (no words due) is never opened, so never marked
+  // done: it must not keep the day from being over (v7.0.5 — after the summary
+  // the home screen had no card at all on such a day)
+  const allDone = computed(() => phaseStatus.value.every(p => p.done || p.empty))
 
   /* ---------------- time on task ---------------- */
 
@@ -448,6 +504,57 @@ export const useSession = defineStore('session', () => {
     return words.ensureEnriched(missing, { onProgress })
   }
 
+  /**
+   * v7.0.5 — make the rest of the day's sentences ahead of time (iOS 27, where
+   * every sentence is a Gemini request; elsewhere this does nothing). Called
+   * each time a period opens (App.vue): the plan is the day as it stands then
+   * — what is done is left out, what is already on the device is skipped by
+   * the prefetcher. The listening round is only planned once it is at most
+   * two periods away: it is built from the day's words as they are by then.
+   */
+  async function warmDayAudio () {
+    if (!ready.value || examDay.value || activeEngine() !== 'audio') return
+    let STORIES = []
+    let STUDIO = {}
+    try {
+      const [st, gs] = await Promise.all([import('@/data/stories'), import('@/data/grammar-studio')])
+      STORIES = st.default || []; STUDIO = gs.default || {}
+    } catch { /* a chunk that cannot load (offline, just after a deploy): plan without it */ }
+    if (!ready.value) return
+    const status = phaseStatus.value
+    const ahead = status.filter(p => !p.done && !p.empty).map(p => p.key)
+    const listenAt = ahead.indexOf('listen')
+    const wordOf = id => words.get(id)
+    const seed = Number(todayKey().replace(/-/g, '')) % 100000
+    const readLS = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') } catch { return {} } }
+    const list = dayAudioPlan({
+      phases: status,
+      parts: {
+        review: () => reviewSentences({ cards: reviewCards.value, wordOf, forms: words.forms, frames: words.frames }),
+        learn: () => learnTiers({ ids: newIds.value, wordOf, collocOf: id => words.links(id).colloc.map(c => c.en) }),
+        parts: () => partsWords(partsUnit.value),
+        grammar: () => grammarSentences(grammarPoint.value, STUDIO),
+        read: () => {
+          const keys = storyKeys(auth.userId)
+          const { story } = planStory({ day: todayKey(), stories: STORIES, level: storyLevel(progress.stats.seen), stars: readLS(keys.stars), log: readLS(keys.log) })
+          return storySentences(story)
+        },
+        listen: () => {
+          if (listenAt < 0 || listenAt > 2) return []
+          const dayWords = words.getMany(listenWordIds.value).filter(w => w.enriched)
+          return listenSentences({
+            dayWords,
+            pool: words.getMany([...progress.cards.keys()]).filter(w => w.enriched && w.meanings.length),
+            count: dayWords.length < 2 ? 0 : listenCount.value,
+            part2: PART2, part2Count: part2Count.value, part2Log: progress.part2Log,
+            known: new Set(progress.cards.keys()), lookup: words.lookup, seed
+          })
+        }
+      }
+    })
+    if (list.length) prefetch(list, { plan: true })
+  }
+
   function resetToday () {
     phase.value = { day: todayKey(), done: {}, startedAt: null, seconds: 0 }
     save()
@@ -459,6 +566,7 @@ export const useSession = defineStore('session', () => {
     learnStarted, newCountLocked, track, todayPhases, runsToday, nextRoute,
     phaseStatus, currentPhase, completedCount, allDone, minutesToday,
     fixedMinutes, listenMinutes, listenCount, part2Count, listenWordIds, pace, listenResult, setListenResult,
-    isDone, markDone, lockNewIds, startClock, stopClock, prepareData, resetToday, rollIfNewDay
+    isDone, markDone, lockNewIds, startClock, stopClock, prepareData, resetToday, rollIfNewDay,
+    ready, markBooted, warmDayAudio
   }
 })

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { generateDialogue } from '@/lib/gemini'
 import { useSettings } from '@/stores/settings'
@@ -8,7 +8,7 @@ import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
 import { useToast } from '@/stores/toast'
 import AudioButton from '@/components/AudioButton.vue'
-import { speak } from '@/lib/tts'
+import { speak, stopSpeaking } from '@/lib/tts'
 
 /**
  * Travel roleplay. This is the part of the app aimed at the actual goal —
@@ -117,9 +117,12 @@ async function playAll () {
 
 function close () {
   playing.value = false
+  stopSpeaking()
   active.value = null
   dialogue.value = null
 }
+// v7.0.5: 播放全部 used to play the whole dialogue on over whatever came next
+onUnmounted(() => { playing.value = false; stopSpeaking() })
 </script>
 
 <template>

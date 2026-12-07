@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { generateArticle } from '@/lib/gemini'
 import { idbGet, idbPut, STORE } from '@/lib/idb'
@@ -15,6 +15,7 @@ import AudioButton from '@/components/AudioButton.vue'
 import TappableText from '@/components/TappableText.vue'
 import WordPopover from '@/components/WordPopover.vue'
 import { normalizeOptionRefs } from '@/lib/format'
+import { stopSpeaking } from '@/lib/tts'
 
 /**
  * Reading phase. One article per day, built from exactly the words the day
@@ -32,6 +33,11 @@ const settings = useSettings()
 const auth = useAuth()
 const toast = useToast()
 const router = useRouter()
+const route = useRoute()
+// reached from today's story (?phase=1) it stands in for the reading period;
+// from 課本目錄 or the story shelf it is practice (v7.0.5)
+const inPhase = computed(() => route.query.phase === '1')
+const goBack = () => (window.history.state?.back ? router.back() : router.push('/courses'))
 
 const TOPICS = [
   { key: 'daily', label: '日常' },
@@ -89,7 +95,8 @@ const paragraphsZh = computed(() => (article.value?.body_zh || '').split(/\n{2,}
 
 async function loadCached () {
   const local = await idbGet(STORE.ARTICLES, cacheKey.value)
-  if (local?.payload) { article.value = local.payload; return true }
+  // another topic's answers do not belong to this article (v7.0.5)
+  if (local?.payload) { article.value = local.payload; picks.value = []; return true }
 
   if (!auth.userId) return false
   const { data } = await supabase.from('articles')
@@ -105,6 +112,8 @@ async function loadCached () {
       body: data.body, body_zh: data.body_zh,
       questions: data.questions || [], used_words: []
     }
+    // this article's own answers, if it was answered before (never another topic's)
+    picks.value = Array.isArray(data.answers) ? data.answers : []
     await idbPut(STORE.ARTICLES, { key: cacheKey.value, payload: article.value })
     return true
   }
@@ -269,16 +278,18 @@ function finishQuiz () {
 }
 
 function done () {
+  stopSpeaking()
+  session.markDone('article')
+  if (!inPhase.value) return goBack()
   // The AI article is the alternative to the day's story: either one
   // completes the reading phase.
-  session.markDone('article')
   session.markDone('read')
   router.push(session.nextRoute('read'))
 }
 
 function skipPhase () {
-  // The AI article is the alternative to the day's story: either one
-  // completes the reading phase.
+  stopSpeaking()
+  if (!inPhase.value) return goBack()
   session.markDone('article')
   session.markDone('read')
   router.push(session.nextRoute('read'))
@@ -291,7 +302,8 @@ onMounted(() => {
   topic.value = settings.state.articleTopics?.[0] || 'daily'
   generate()
 })
-onUnmounted(() => session.stopClock())
+// 朗讀全文 runs a minute or two: it stops with the screen (v7.0.5)
+onUnmounted(() => { session.stopClock(); stopSpeaking() })
 </script>
 
 <template>
@@ -317,7 +329,7 @@ onUnmounted(() => session.stopClock())
       <div class="row row-2 wrap">
         <button class="btn btn--primary zh" @click="generate(true)">重試</button>
         <RouterLink to="/settings" class="btn btn--ghost zh">前往設定</RouterLink>
-        <button class="btn btn--quiet zh" @click="skipPhase">跳過</button>
+        <button class="btn btn--quiet zh" @click="skipPhase">{{ inPhase ? '跳過' : '返回' }}</button>
       </div>
     </main>
 
@@ -358,7 +370,7 @@ onUnmounted(() => session.stopClock())
           ? `繼續作答（已答 ${answeredCount}/${questions.length}）`
           : `開始作答（${questions.length} 題）` }}
       </button>
-      <button class="btn btn--quiet btn--sm art__skip zh" @click="skipPhase">跳過這個階段</button>
+      <button class="btn btn--quiet btn--sm art__skip zh" @click="skipPhase">{{ inPhase ? '跳過這個階段' : '返回' }}</button>
     </main>
 
     <!-- quiz — the article stays on the page. Answering a comprehension
@@ -461,7 +473,7 @@ onUnmounted(() => session.stopClock())
         </div>
       </div>
 
-      <button class="btn btn--primary btn--block zh" @click="done">完成，看今日結算</button>
+      <button class="btn btn--primary btn--block zh" @click="done">{{ inPhase ? '完成，下一關' : '完成' }}</button>
       <button class="btn btn--ghost btn--block zh" @click="state = 'reading'">再讀一次文章</button>
     </main>
     <WordPopover

@@ -21,6 +21,8 @@ defineEmits(['close'])
 
 const WIDTH = 300
 
+// only real look-alikes (the dictionary also keeps collocations and relatives there) — v7.0.5
+const confusing = computed(() => (props.word?.confusables || []).filter(c => c?.word && (!c.kind || c.kind === 'confusable')))
 const style = computed(() => {
   if (!props.rect) return {}
   const vw = window.innerWidth
@@ -86,8 +88,8 @@ const style = computed(() => {
 
             <p v-if="word.adhoc" class="pop__note zh">不在 NGSL 2801 字表內，只提供解釋，不會進入複習卡。</p>
 
-            <p v-if="word.confusables?.length" class="pop__conf zh">
-              易混：<strong>{{ word.confusables[0].word }}</strong> — {{ word.confusables[0].diff }}
+            <p v-if="confusing.length" class="pop__conf zh">
+              易混：<strong>{{ confusing[0].word }}</strong> — {{ confusing[0].diff }}
             </p>
           </template>
         </div>

@@ -41,6 +41,9 @@ export default defineConfig({
     },
     VitePWA({
       registerType: 'autoUpdate',
+      // v7.0.5: src/lib/updater.js registers the worker itself and decides
+      // when the page reloads into a new build (not in the middle of a lesson)
+      injectRegister: false,
       includeAssets: ['icons/*.png'],
       manifest: {
         name: 'NGSL Learner',

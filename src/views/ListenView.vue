@@ -50,6 +50,14 @@ const router = useRouter()
 const route = useRoute()
 
 const free = computed(() => route.query.part2 === '1')
+/**
+ * Opened from the timetable (?phase=1): today's listening period. From 課本目錄
+ * the same round is practice — it keeps no day score, ticks nothing and does
+ * not hand on to the next period (v7.0.5: it used to hand on to 結算, which
+ * closed the day half-way through).
+ */
+const inPhase = computed(() => route.query.phase === '1' && !free.value)
+const practice = computed(() => !inPhase.value)
 
 const stage = ref('intro')        // intro | run | p2 | result
 const index = ref(0)
@@ -127,10 +135,10 @@ function start () {
     reset()
   } else if (p2Items.value.length) {
     startP2()
-  } else {
+  } else if (inPhase.value) {
     session.markDone('listen')
     router.replace(session.nextRoute('listen'))
-  }
+  } else router.replace('/courses')
 }
 
 function record (correct) {
@@ -155,7 +163,8 @@ function choose (i) {
 }
 
 function checkSpelling () {
-  if (settled.value) return
+  // Enter on an empty field went past the disabled button and counted as wrong (v7.0.5)
+  if (settled.value || !typed.value.trim()) return
   settled.value = true
   record(matchesAnswer(typed.value, item.value.answer))
 }
@@ -273,7 +282,7 @@ const totalCorrect = computed(() => correctCount.value + p2Correct.value)
 
 function finish () {
   stage.value = 'result'
-  if (!free.value) {
+  if (inPhase.value) {
     session.setListenResult({
       correct: totalCorrect.value, total: totalItems.value,
       words: { correct: correctCount.value, total: items.value.length },
@@ -283,7 +292,7 @@ function finish () {
 }
 
 function done () {
-  if (free.value) return router.push('/courses')
+  if (practice.value) return router.push('/courses')
   session.markDone('listen')
   router.push(session.nextRoute('listen'))
 }
@@ -291,7 +300,7 @@ function done () {
 function skipPhase () {
   p2Run++
   stopSpeaking()
-  if (free.value) return router.push('/courses')
+  if (practice.value) return router.push('/courses')
   session.markDone('listen')
   router.push(session.nextRoute('listen'))
 }
@@ -334,7 +343,7 @@ watch(
       :title="free ? '應答聽力' : '聽力'"
       :current="stage === 'run' ? index + 1 : stage === 'p2' ? items.length + p2Index + 1 : (stage === 'result' ? totalItems : 0)"
       :total="stage === 'intro' ? wordCount + p2Count : totalItems"
-      :exit-to="free ? '/courses' : '/'"
+      :exit-to="practice ? '/courses' : '/'"
     />
 
     <main class="shell lis">
@@ -373,7 +382,7 @@ watch(
           <p v-if="!ttsSupported" class="lis__warn zh">這個瀏覽器不支援語音合成，聽力關卡無法運作。</p>
         </div>
         <button class="btn btn--primary btn--block zh" :disabled="!ttsSupported" @click="start">開始</button>
-        <button class="btn btn--quiet btn--sm zh lis__skip" @click="skipPhase">{{ free ? '回課程' : '跳過這個階段' }}</button>
+        <button class="btn btn--quiet btn--sm zh lis__skip" @click="skipPhase">{{ practice ? '回課程' : '跳過這個階段' }}</button>
       </template>
 
       <!-- part 1: words and sentences -->
@@ -454,7 +463,7 @@ watch(
           <p v-if="item.zh" class="fb__zh">{{ item.zh }}</p>
         </AnswerSheet>
 
-        <button class="btn btn--quiet btn--sm lis__skip zh" @click="skipPhase">跳過這個階段</button>
+        <button class="btn btn--quiet btn--sm lis__skip zh" @click="skipPhase">{{ practice ? '結束' : '跳過這個階段' }}</button>
       </template>
 
       <!-- part 2: question → response -->
@@ -522,7 +531,7 @@ watch(
           <button class="btn btn--primary btn--block tx__next zh" @click="nextP2">{{ p2Index + 1 < p2Items.length ? '下一題' : '看結果' }}</button>
         </div>
 
-        <button class="btn btn--quiet btn--sm lis__skip zh" @click="skipPhase">{{ free ? '結束' : '跳過這個階段' }}</button>
+        <button class="btn btn--quiet btn--sm lis__skip zh" @click="skipPhase">{{ practice ? '結束' : '跳過這個階段' }}</button>
       </template>
 
       <!-- result -->
@@ -543,7 +552,7 @@ watch(
             </template>
           </p>
         </div>
-        <button class="btn btn--primary btn--block zh" @click="done">{{ free ? '回課程' : '繼續' }}</button>
+        <button class="btn btn--primary btn--block zh" @click="done">{{ practice ? '回課程' : '繼續' }}</button>
         <button class="btn btn--ghost btn--block zh" @click="start">再練一輪</button>
       </template>
     </main>

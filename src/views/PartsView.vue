@@ -44,6 +44,7 @@ const score = ref(0)
 const combo = ref(0)
 const best = ref(0)
 const result = ref(null)
+const submitted = new Set()
 
 const current = computed(() => items.value[idx.value] || null)
 
@@ -77,7 +78,12 @@ function onAnswer ({ correct }) {
 
 function onNext () {
   if (idx.value + 1 < items.value.length) { idx.value++; return }
-  result.value = parts.submit(unit.value.id, { correct: score.value, total: items.value.length })
+  // the sitting's first round is the unit's review; 再玩一次 is practice
+  // (v7.0.5 — three perfect replays used to make it "mastered" for 56 days)
+  if (!submitted.has(unit.value.id)) {
+    submitted.add(unit.value.id)
+    result.value = parts.submit(unit.value.id, { correct: score.value, total: items.value.length })
+  }
   stage.value = 'result'
   sfx(score.value / items.value.length >= 0.75 ? 'win' : 'soft')
   if (inPhase.value) session.markDone('parts')

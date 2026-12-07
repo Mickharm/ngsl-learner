@@ -9,7 +9,7 @@ import { useAuth } from '@/stores/auth'
 import STORIES, { LEVEL_LABEL } from '@/data/stories'
 import { shuffle, scramble } from '@/lib/game'
 import { speak, stopSpeaking } from '@/lib/tts'
-import { planStory, logOpen, logFinish } from '@/lib/storyPlan'
+import { planStory, logOpen, logFinish, storyLevel, storyKeys } from '@/lib/storyPlan'
 import { todayKey } from '@/stores/progress'
 import SessionHeader from '@/components/SessionHeader.vue'
 import AudioButton from '@/components/AudioButton.vue'
@@ -39,13 +39,13 @@ const auth = useAuth()
 const router = useRouter()
 const route = useRoute()
 
-const LS = () => `ngsl.stories.${auth.userId || 'anon'}`
+const LS = () => storyKeys(auth.userId).stars
 function readDone () { try { return JSON.parse(localStorage.getItem(LS()) || '{}') } catch { return {} } }
 const done = ref(readDone())
 function saveDone () { try { localStorage.setItem(LS(), JSON.stringify(done.value)) } catch { /* ignore */ } }
 
 /** When each story was opened and finished — what the rotation runs on. */
-const LOG = () => `ngsl.stories.log.${auth.userId || 'anon'}`
+const LOG = () => storyKeys(auth.userId).log
 function readLog () { try { return JSON.parse(localStorage.getItem(LOG()) || '{}') } catch { return {} } }
 const log = ref(readLog())
 function saveLog () { try { localStorage.setItem(LOG(), JSON.stringify(log.value)) } catch { /* ignore */ } }
@@ -53,10 +53,7 @@ function saveLog () { try { localStorage.setItem(LOG(), JSON.stringify(log.value
 const inPhase = computed(() => route.query.phase === '1')
 
 /** The learner's level by how many words they have met. */
-const myLevel = computed(() => {
-  const seen = progress.stats.seen
-  return seen >= 1800 ? 3 : seen >= 900 ? 2 : 1
-})
+const myLevel = computed(() => storyLevel(progress.stats.seen))
 const plan = computed(() => planStory({
   day: todayKey(), stories: STORIES, level: myLevel.value, stars: done.value, log: log.value
 }))
@@ -112,24 +109,39 @@ function toggleZh (i) {
   showZh.value = n
 }
 
+/*
+ * 讀給我聽 reads the page line by line. v7.0.5: every way off the page ends
+ * the reading — stopping only the line being spoken used to let the loop go
+ * on to the next line, which then played over the next screen (leaving the
+ * story, 跳過, 上一頁). Each reading has its own number, so a second start
+ * while the first is still fetching cannot run two loops.
+ */
 let reading = false
-async function readPage () {
-  if (reading) { stopSpeaking(); reading = false; readingLine.value = -1; return }
-  reading = true
-  for (let i = 0; i < pageObj.value.lines.length && reading; i++) {
-    readingLine.value = i
-    await speak(pageObj.value.lines[i].en, { rate: settings.state.ttsRate, voiceURI: settings.state.ttsVoiceURI, leadIn: settings.state.ttsLeadIn })
-  }
+let readRun = 0
+function stopReading () {
+  readRun++
   reading = false
   readingLine.value = -1
+  stopSpeaking()
+}
+async function readPage () {
+  if (reading) { stopReading(); return }
+  const run = ++readRun
+  reading = true
+  const lines = pageObj.value?.lines || []
+  for (let i = 0; i < lines.length && run === readRun; i++) {
+    readingLine.value = i
+    await speak(lines[i].en, { rate: settings.state.ttsRate, voiceURI: settings.state.ttsVoiceURI, leadIn: settings.state.ttsLeadIn })
+  }
+  if (run === readRun) { reading = false; readingLine.value = -1 }
 }
 
 function nextPage () {
-  stopSpeaking(); reading = false; readingLine.value = -1
+  stopReading()
   if (page.value + 1 < story.value.pages.length) page.value++
   else startSeq()
 }
-function prevPage () { if (page.value > 0) page.value-- }
+function prevPage () { stopReading(); if (page.value > 0) page.value-- }
 
 /* ---- word taps ---- */
 function glossFor (surface) {
@@ -137,26 +149,38 @@ function glossFor (surface) {
   const g = Object.entries(story.value?.gloss || {}).find(([w]) => k.startsWith(w))
   return g ? { headword: g[0], meanings: [{ pos: '', zh: g[1] }], examples: [], adhoc: true } : null
 }
+// v7.0.5: each tap is its own request — an answer that arrives after the card
+// was closed, or after another word was tapped, is dropped
+let popReq = 0
 async function openWord ({ id, surface, context, rect }) {
   if (stage.value === 'hunt') return hunt(id, surface)
+  const req = ++popReq
   popRect.value = rect
   popError.value = ''
-  const g = glossFor(surface)
-  if (g) { popWord.value = g; return }
+  popLoading.value = false
+  // an NGSL word opens its own card (the story's gloss list is for words
+  // outside it; checked first, it labelled bag, rain, menu… as not in the list)
   if (id) {
     popWord.value = words.get(id)
     if (popWord.value?.enriched || !settings.hasGeminiKey) return
     popLoading.value = true
-    try { await words.ensureEnriched([id]); popWord.value = words.get(id) } catch { /* card says it is missing */ } finally { popLoading.value = false }
+    try { await words.ensureEnriched([id]); if (req === popReq) popWord.value = words.get(id) } catch { /* card says it is missing */ } finally { if (req === popReq) popLoading.value = false }
     return
   }
+  const g = glossFor(surface)
+  if (g) { popWord.value = g; return }
   const cached = words.glossOf(surface)
   if (cached) { popWord.value = cached; return }
   popWord.value = { headword: surface, meanings: [], examples: [], adhoc: true }
   popLoading.value = true
-  try { const e = await words.gloss(surface, context); if (e) popWord.value = e } catch (e) { popError.value = e?.message || '查不到這個字' } finally { popLoading.value = false }
+  try {
+    const e = await words.gloss(surface, context)
+    if (req === popReq && e) popWord.value = e
+  } catch (e) {
+    if (req === popReq) popError.value = e?.message || '查不到這個字'
+  } finally { if (req === popReq) popLoading.value = false }
 }
-function closePop () { popWord.value = null }
+function closePop () { popReq++; popWord.value = null; popLoading.value = false }
 
 /* ---- sequence ---- */
 function startSeq () {
@@ -204,18 +228,22 @@ function qNext () {
 /* ---- hunt ---- */
 const fullText = computed(() => story.value ? story.value.pages.flatMap(p => p.lines.map(l => l.en)).join(' ') : '')
 const targetIds = computed(() => (story.value?.words || []).map(w => words.lookup(w) || w))
+let huntDone = false
 function startHunt () {
   huntFound.value = new Set()
   huntWrong.value = 0
+  huntDone = false
   stage.value = 'hunt'
 }
 function hunt (id, surface) {
+  // the last word found: one finish (a double tap used to count the story finished twice)
+  if (huntDone) return
   const key = id || String(surface).toLowerCase()
   const glossKey = Object.keys(story.value.gloss || {}).find(g => String(surface).toLowerCase().startsWith(g))
   const hit = targetIds.value.find(t => t === key || (glossKey && t === glossKey))
   if (hit !== undefined) {
     huntFound.value = new Set([...huntFound.value, hit])
-    if (huntFound.value.size === targetIds.value.length) setTimeout(finish, 600)
+    if (huntFound.value.size === targetIds.value.length) { huntDone = true; setTimeout(finish, 600) }
   } else {
     huntWrong.value++
   }
@@ -239,16 +267,28 @@ function finish () {
 }
 
 function leave () {
+  stopReading()
   if (inPhase.value) router.push(session.nextRoute('read'))
   else { stage.value = 'hub'; story.value = null }
 }
-function skipPhase () { session.markDone('read'); router.push(session.nextRoute('read')) }
+function skipPhase () { stopReading(); session.markDone('read'); router.push(session.nextRoute('read')) }
+/**
+ * The ‹ in the header. v7.0.5: opened from 課本目錄 it pushed '/story' — the
+ * screen it was already on — so it did nothing and there was no way out.
+ * Inside a story it goes back to the shelf; on the shelf, back to the courses.
+ */
+function exitStory () {
+  stopReading(); closePop()
+  if (inPhase.value) return router.push('/')
+  if (story.value && stage.value !== 'hub') { stage.value = 'hub'; story.value = null; return }
+  router.push('/courses')
+}
 
 onMounted(() => {
   session.startClock()
   if (inPhase.value && recommended.value) open(recommended.value)
 })
-onUnmounted(() => { session.stopClock(); stopSpeaking() })
+onUnmounted(() => { session.stopClock(); stopReading() })
 </script>
 
 <template>
@@ -257,7 +297,7 @@ onUnmounted(() => { session.stopClock(); stopSpeaking() })
       :title="story ? story.title : '故事屋'"
       :current="stage === 'read' ? page + 1 : 0"
       :total="stage === 'read' && story ? story.pages.length : 0"
-      :exit-to="inPhase ? '/' : '/story'"
+      :exit-action="exitStory"
     />
 
     <main class="shell story">
@@ -282,7 +322,7 @@ onUnmounted(() => { session.stopClock(); stopSpeaking() })
             </button>
           </div>
         </div>
-        <RouterLink v-if="settings.hasGeminiKey" to="/article" class="btn btn--ghost btn--block zh">讀今天的 AI 短文（用今天的單字生成）</RouterLink>
+        <RouterLink v-if="settings.hasGeminiKey" :to="inPhase ? '/article?phase=1' : '/article'" class="btn btn--ghost btn--block zh">讀今天的 AI 短文（用今天的單字生成）</RouterLink>
       </template>
 
       <!-- ================= READ ================= -->

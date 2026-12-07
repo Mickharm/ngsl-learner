@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
 import { useSession } from '@/stores/session'
@@ -62,6 +62,9 @@ const settings = useSettings()
 const auth = useAuth()
 const toast = useToast()
 const router = useRouter()
+const route = useRoute()
+// opened from the timetable (?phase=1) it is today's 主題對話; from 課本目錄, practice (v7.0.5)
+const inPhase = computed(() => route.query.phase === '1')
 
 const online = computed(() => settings.hasGeminiKey)
 const stage = ref('brief')          // brief | chat | report
@@ -174,7 +177,10 @@ function start () {
 }
 function reroll () { sfx('tap'); customTopic.value = null; shift.value++; replan() }
 
+// the screen is gone: a reply that arrives now is not spoken over the next one (v7.0.5)
+let gone = false
 function addAi (en, zh) {
+  if (gone) return
   messages.value = [...messages.value, { id: ++seq, who: 'ai', en, zh, showZh: false }]
   if (settings.state.autoPlayAudio) say(en)
   scrollDown()
@@ -337,16 +343,18 @@ function noteTalk (score) {
 
 function again () { noted = false; start(); window.scrollTo({ top: 0 }) }
 function done () {
+  if (!inPhase.value) return router.push('/courses')
   session.markDone('write')
   router.push(session.nextRoute('write'))
 }
 function skip () {
+  if (!inPhase.value) return router.push('/courses')
   session.markDone('write')
   router.push(session.nextRoute('write'))
 }
 
 onMounted(() => { session.startClock(); replan() })
-onUnmounted(() => { session.stopClock(); stopSpeaking() })
+onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
 </script>
 
 <template>

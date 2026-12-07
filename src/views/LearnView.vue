@@ -62,6 +62,8 @@ const session = useSession()
 const router = useRouter()
 
 const MATCH_EVERY = 4
+// the day this sitting belongs to: finished after midnight, it is not the new day's
+const openedOn = todayKey()
 
 const ids = ref([])
 const stage = ref('meet')          // meet | match | recall | done
@@ -172,7 +174,14 @@ function saveLab (patch) {
 }
 const resumed = ref(false)
 
+// the note is saved before moving on; a second tap meanwhile skipped a word (v7.0.5)
+let moving = false
 async function nextWord () {
+  if (moving) return
+  moving = true
+  try { await stepWord() } finally { moving = false }
+}
+async function stepWord () {
   const w = current.value
   if (w) await saveNote(w.id, note.value)
   saveLab({ met: Math.max(lab.value.met, meetIndex.value + 1) })
@@ -238,18 +247,36 @@ const correctFirst = computed(() => [...firstTry.value.values()].filter(Boolean)
 function finish () {
   stage.value = 'done'
   sfx('win')
-  session.markDone('learn')
+  session.markDone('learn', openedOn)
   try { localStorage.removeItem(labKey()) } catch { /* ignore */ }
 }
 
 function goNext () { router.push(session.nextRoute('learn')) }
-function skipPhase () { session.markDone('learn'); router.push('/') }
+function skipPhase () { session.markDone('learn', openedOn); router.push('/') }
 
+/**
+ * Today's words are picked (and frozen) from the cards and today's log, so
+ * not before they are loaded: picked from an empty store they are words 1–8,
+ * which the learner has long had, and "already started today" reads as no.
+ * App.vue holds lessons until the data is in (7.0.5); this waits as well.
+ */
+let waitLoaded = null
 onMounted(() => {
   session.startClock()
+  if (progress.loaded) begin()
+  else {
+    waitLoaded = watch(() => progress.loaded, v => {
+      if (!v) return
+      waitLoaded?.(); waitLoaded = null
+      begin()
+    })
+  }
+})
+
+function begin () {
   ids.value = session.lockNewIds()
   if (!ids.value.length) {
-    session.markDone('learn')
+    session.markDone('learn', openedOn)
     router.replace(session.nextRoute('learn'))
     return
   }
@@ -269,8 +296,8 @@ onMounted(() => {
     }
   }
   loadHooks()
-})
-onUnmounted(() => session.stopClock())
+}
+onUnmounted(() => { session.stopClock(); waitLoaded?.() })
 </script>
 
 <template>

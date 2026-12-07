@@ -10,6 +10,9 @@ const props = defineProps({
 })
 
 const settings = useSettings()
+// v7: the dictionary keeps collocations and relatives in `confusables` too
+// (kind 'colloc' / 'family'); only real look-alikes are 容易搞混 (v7.0.5)
+const confusing = computed(() => (props.word.confusables || []).filter(c => c?.word && (!c.kind || c.kind === 'confusable')))
 const audio = ref(null)
 
 const bandClass = computed(() => ({
@@ -82,7 +85,7 @@ watch(() => props.word.id, autoplay)
           </div>
         </section>
 
-        <section v-if="word.confusables?.length" class="wcard__block">
+        <section v-if="confusing.length" class="wcard__block">
           <div class="confuse">
             <div class="confuse__head">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -90,7 +93,7 @@ watch(() => props.word.id, autoplay)
               </svg>
               <span class="zh">容易搞混</span>
             </div>
-            <div v-for="(c, i) in word.confusables" :key="i" class="confuse__item">
+            <div v-for="(c, i) in confusing" :key="i" class="confuse__item">
               <div class="confuse__pair">
                 <span class="confuse__w">{{ word.headword }}</span>
                 <span class="confuse__vs">vs</span>

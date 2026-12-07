@@ -8,6 +8,9 @@ import { useProgress } from '@/stores/progress'
 import { useWords } from '@/stores/words'
 import { useSession } from '@/stores/session'
 import { useToast } from '@/stores/toast'
+import { useGrammar } from '@/stores/grammar'
+import { useEssentials } from '@/stores/essentials'
+import { useParts } from '@/stores/parts'
 import { testConnection, listModels, resolveModel, aiPerf } from '@/lib/gemini'
 import { whenVoicesReady, englishVoices, speak, ttsSupported, ttsEngineSetting, setTtsEngine, activeEngine } from '@/lib/tts'
 import { requestsToday } from '@/lib/audioTts'
@@ -136,6 +139,13 @@ async function hardReset () {
   if (!confirm('這會刪除你所有的學習進度、複習排程與錯題記錄，且無法復原。確定嗎？')) return
   if (!confirm('再確認一次：真的要清空全部進度？')) return
   await progress.resetAll()
+  // the grammar / essentials / parts rows went with it on the server; the copies
+  // in memory used to stay on screen and be uploaded again with the next answer
+  // (v7.0.5). And what was built from the old cards: a paper in progress, the
+  // new-word sitting, the weekend results.
+  await Promise.allSettled([useGrammar().load(), useEssentials().load(), useParts().load()])
+  for (const k of ['ngsl.exam', 'ngsl.lab']) { try { localStorage.removeItem(scoped(k, auth.userId)) } catch { /* ignore */ } }
+  settings.set({ exams: [] })
   session.resetToday()
   await auth.wipeDevice()
   localStorage.removeItem(scoped('ngsl.placed', auth.userId))

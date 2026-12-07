@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
 import { useSession } from '@/stores/session'
+import { todayKey } from '@/stores/progress'
 import { modeFor, ladderOf, gradeFromAnswer, LADDER, PRODUCE_FROM } from '@/lib/wordsrs'
 import { CAUSES } from '@/lib/explain'
 import SessionHeader from '@/components/SessionHeader.vue'
@@ -32,6 +33,8 @@ const progress = useProgress()
 const session = useSession()
 const router = useRouter()
 
+// the day this review belongs to: finished after midnight, it is not the new day's
+const openedOn = todayKey()
 const queue = ref([])            // { id, mode, graded, from }
 const step = ref(0)
 const stats = ref({ right: 0, wrong: 0, up: 0, down: 0, guessed: 0, unknown: 0 })
@@ -127,24 +130,46 @@ const missCauses = computed(() => {
 
 function finish () {
   finished.value = true
-  session.markDone('review')
+  session.markDone('review', openedOn)
 }
 
 function goNext () { router.push(session.nextRoute('review')) }
 function skipPhase () {
-  session.markDone('review')
+  session.markDone('review', openedOn)
   router.push(session.nextRoute('review'))
+}
+
+/**
+ * The queue is the due list as it stands when the screen opens. Reopened
+ * after a reload, that is simply the words not yet answered today — the ones
+ * already graded are no longer due — so the review picks up where it was.
+ *
+ * An empty queue ends the period, but only when it comes from loaded cards.
+ * Built from the empty store of a page that had just reloaded (until 7.0.5),
+ * it marked the review done after one answered word. App.vue now holds
+ * lessons until the data is in; this is the second lock on the same door.
+ */
+let waitLoaded = null
+function begin () {
+  build()
+  if (queue.value.length) return
+  if (!progress.loaded) {
+    waitLoaded = watch(() => progress.loaded, v => {
+      if (!v) return
+      waitLoaded?.(); waitLoaded = null
+      begin()
+    })
+    return
+  }
+  session.markDone('review', openedOn)
+  router.replace(session.nextRoute('review'))
 }
 
 onMounted(() => {
   session.startClock()
-  build()
-  if (!queue.value.length) {
-    session.markDone('review')
-    router.replace(session.nextRoute('review'))
-  }
+  begin()
 })
-onUnmounted(() => session.stopClock())
+onUnmounted(() => { session.stopClock(); waitLoaded?.() })
 </script>
 
 <template>

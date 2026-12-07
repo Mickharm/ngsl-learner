@@ -69,7 +69,8 @@ const weakestTask = computed(() => {
 })
 const tip = ref(null)
 
-onMounted(() => { progress.loadHistory(WEEKS * 7 + 7) })
+// the store keeps 120 days (the streak is counted from them): only ask for more (v7.0.5)
+onMounted(() => { if (WEEKS * 7 + 7 > 120) progress.loadHistory(WEEKS * 7 + 7) })
 
 /* ---------------- daily series ---------------- */
 const days = computed(() => {

@@ -226,6 +226,18 @@ export function scoreExam (paper, answers) {
 }
 
 /** Keep the record small: it rides in the learner's settings row. */
+/**
+ * The weekend results of two copies of the settings, one row per week (v7.0.5).
+ * A paper finished while its upload failed lives only in this device's copy;
+ * the server's copy, which wins on load, must not drop it.
+ */
+export function mergeExams (server = [], local = []) {
+  const byWeek = new Map()
+  for (const e of server || []) if (e?.week) byWeek.set(e.week, e)
+  for (const e of local || []) if (e?.week && !byWeek.has(e.week)) byWeek.set(e.week, e)
+  return [...byWeek.values()].sort((a, b) => (a.week < b.week ? -1 : 1)).slice(-60)
+}
+
 export function addExam (exams, result, { at = Date.now(), ms = 0 } = {}) {
   const row = { week: result.week, day: ymd(new Date(at)), monthly: result.monthly ? 1 : 0, pct: result.pct, s: result.sections, c: result.causes, ms: Math.round(ms / 1000) }
   return [...(exams || []).filter(e => e.week !== result.week), row].sort((a, b) => (a.week < b.week ? -1 : 1)).slice(-60)

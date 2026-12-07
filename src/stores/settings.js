@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { TOTAL_WORDS, DEFAULT_SETTINGS } from '@/config'
 import { onModelResolved } from '@/lib/gemini'
+import { mergeExams } from '@/lib/exam'
 import { useAuth } from './auth'
 
 const LOCAL_KEY = 'ngsl.settings'
@@ -19,9 +20,15 @@ function readLocal () {
   }
 }
 
-function writeLocal (value) {
-  try { localStorage.setItem(LOCAL_KEY, JSON.stringify(value)) } catch { /* private mode */ }
+/** Whose copy the local mirror is (it is one key for the whole device). */
+const OWNER_KEY = 'ngsl.settings.owner'
+function writeLocal (value, uid) {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(value))
+    if (uid) localStorage.setItem(OWNER_KEY, uid)
+  } catch { /* private mode */ }
 }
+function localOwner () { try { return localStorage.getItem(OWNER_KEY) || '' } catch { return '' } }
 
 const GLASS_KEY = 'ngsl.glass'
 
@@ -70,11 +77,18 @@ export const useSettings = defineStore('settings', () => {
       .maybeSingle()
 
     if (!error && data?.payload) {
-      // Remote wins on load; local is only the offline mirror.
-      state.value = { ...DEFAULT_SETTINGS, ...data.payload }
+      // Remote wins on load; local is only the offline mirror — except a
+      // weekend paper this learner finished here while the upload failed
+      // (v7.0.5: it was simply lost, and a new paper opened)
+      const remote = { ...DEFAULT_SETTINGS, ...data.payload }
+      const mine = localOwner() === auth.userId ? state.value.exams : []
+      const exams = mergeExams(remote.exams, mine)
+      const gained = exams.length > (remote.exams || []).length
+      state.value = { ...remote, exams }
       if (state.value.geminiModel === 'gemini-3.5-flash') state.value.geminiModel = 'gemini-1.5-flash'
-      writeLocal(state.value)
+      writeLocal(state.value, auth.userId)
       applyTheme()
+      if (gained) persist()
     } else if (!error && !data) {
       await persist()
     }
@@ -96,7 +110,7 @@ export const useSettings = defineStore('settings', () => {
 
   function set (patch) {
     state.value = { ...state.value, ...patch }
-    writeLocal(state.value)
+    writeLocal(state.value, auth.userId)
     if ('theme' in patch) applyTheme()
     clearTimeout(saveTimer)
     saveTimer = setTimeout(persist, 700)

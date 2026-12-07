@@ -55,6 +55,7 @@ const wrongSlots = computed(() => settled.value && props.item.type === 'blocks'
   : [])
 
 function reset () {
+  arrivedAt = Date.now()
   settled.value = false; correct.value = false; picked.value = null
   built.value = []; tapped.value = null
   sortIdx.value = 0; sortRight.value = 0; sortLast.value = null
@@ -82,13 +83,16 @@ function settle (ok) {
   emit('answer', { correct: ok, pointId: props.item.pointId, type: props.item.type })
 }
 
+// the paper moves on in the same tap: the second tap of a double tap would answer the next item unseen (v7.0.5)
+let arrivedAt = Date.now()
+const tooSoon = () => props.exam && Date.now() - arrivedAt < 350
 function pick (i) {
-  if (settled.value) return
+  if (settled.value || tooSoon()) return
   picked.value = i
   settle(i === props.item.answer)
 }
 function pickZone (z, i) {
-  if (settled.value) return
+  if (settled.value || tooSoon()) return
   picked.value = i
   settle(z === props.item.answer)
 }
@@ -115,7 +119,7 @@ function check () {
 
 /* tap */
 function tap (i) {
-  if (settled.value) return
+  if (settled.value || tooSoon()) return
   tapped.value = i
   settle(i === props.item.wrongIndex)
 }

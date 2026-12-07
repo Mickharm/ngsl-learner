@@ -42,10 +42,48 @@ watch([showStage, () => session.completedCount], ([on, n]) => {
   seenDone = n
 }, { immediate: true })
 
-async function bootUserData () {
-  await settings.load()
-  await Promise.all([words.hydrate(), progress.load(), grammar.load(), essentials.load(), parts.load()])
+/**
+ * Load the signed-in learner's data, once per learner, then say so
+ * (session.ready). It used to be started twice on a cold start (the userId
+ * watcher and onMounted), and nothing told the screens when it was done.
+ *
+ * A network that neither answers nor fails still gets its lessons after
+ * BOOT_WAIT_MS, from what is on the device (the card mirror, the settings
+ * copy) — the same thing every lesson did before 7.0.5.
+ */
+const BOOT_WAIT_MS = 12000
+let booting = null
+function bootUserData () {
+  const uid = auth.userId
+  if (!uid) return Promise.resolve()
+  if (booting?.uid === uid) return booting.done
+  const slow = setTimeout(() => { if (auth.userId === uid) session.markBooted(uid) }, BOOT_WAIT_MS)
+  const done = (async () => {
+    try {
+      await settings.load().catch(() => {})
+      await Promise.allSettled([words.hydrate(), progress.load(), grammar.load(), essentials.load(), parts.load()])
+    } finally {
+      clearTimeout(slow)
+      if (booting?.done === done) booting = null
+    }
+    if (auth.userId === uid) session.markBooted(uid)
+  })()
+  booting = { uid, done }
+  return done
 }
+
+/**
+ * A lesson opens only once the learner's data is in (session.ready). A
+ * lesson reached from the home screen finds it in already; one opened by a
+ * reload (an update, iOS restarting the page) waits here for a moment
+ * instead of deciding from empty stores.
+ */
+const holdLesson = r => r.meta.chrome === false && !r.meta.public && auth.signedIn && !session.ready
+
+// v7.0.5: the day's sentences start being made when a period opens (session.warmDayAudio)
+watch([() => route.fullPath, () => session.ready], ([, ok]) => {
+  if (ok && route.meta.chrome === false && !route.meta.public && route.name !== 'setup') session.warmDayAudio()
+})
 
 onMounted(async () => {
   settings.applyTheme()
@@ -73,12 +111,31 @@ watch(() => auth.user?.email, email => {
   <!-- Enter-only page transition: the old page leaves at once, the new one
        settles in over 140 ms. v3 faded out, waited, then faded in — 360 ms of
        blank screen on every tap. -->
-  <RouterView v-slot="{ Component }">
+  <RouterView v-slot="{ Component, route: r }">
     <Transition name="page">
-      <component :is="Component" />
+      <main v-if="holdLesson(r)" class="shell boot-wait" aria-busy="true">
+        <div class="boot-wait__dots" aria-hidden="true"><span /><span /><span /></div>
+        <p class="boot-wait__t zh">正在載入你的進度</p>
+      </main>
+      <component :is="Component" v-else />
     </Transition>
   </RouterView>
 
   <TabBar v-if="showChrome" />
   <ToastHost />
 </template>
+
+<style scoped>
+/* a lesson waiting for the learner's data (see holdLesson) */
+.boot-wait { min-height: 70dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); }
+.boot-wait__t { font-size: var(--step--1); color: var(--ink-2); }
+.boot-wait__dots { display: flex; gap: 6px; }
+.boot-wait__dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--jade); animation: boot-bounce 1.1s ease-in-out infinite; }
+.boot-wait__dots span:nth-child(2) { animation-delay: 0.14s; }
+.boot-wait__dots span:nth-child(3) { animation-delay: 0.28s; }
+@keyframes boot-bounce {
+  0%, 70%, 100% { transform: translateY(0); opacity: 0.4; }
+  35% { transform: translateY(-7px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .boot-wait__dots span { animation: none; opacity: 0.7; } }
+</style>

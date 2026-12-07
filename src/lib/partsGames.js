@@ -36,6 +36,29 @@ function focusTile (unit, ex) {
   return ex.tiles.find(t => own.has(t.ref) || own.has(PARTS[t.ref]?.of)) || null
 }
 
+/**
+ * Do two glosses share a meaning? "不" and "不、沒有", "做這件事的人" and
+ * "做這件事的人／機器" do: offered side by side, both are right and only one
+ * is marked so (v7.0.5 — up to a third of some units' meaning questions).
+ * Exported for the tests.
+ */
+export function meaningsOverlap (a, b) {
+  const senses = zh => String(zh || '').split(/[、，,／/；;]|或/).map(x => x.replace(/\s+/g, '').trim()).filter(Boolean)
+  const A = senses(a)
+  const B = senses(b)
+  return A.some(x => B.some(y => x === y || x.includes(y) || y.includes(x)))
+}
+/** Distractors that do not mean the answer, nor each other. */
+function distinctFrom (answer, pool, n) {
+  const out = []
+  for (const zh of pool) {
+    if (out.length >= n) break
+    if (meaningsOverlap(zh, answer) || out.some(o => meaningsOverlap(o, zh))) continue
+    out.push(zh)
+  }
+  return out
+}
+
 /* ------------------------------------------------------------------ */
 
 /**
@@ -71,10 +94,10 @@ export function discoverOf (unit, seed = 1) {
   const withPart = exs.filter(e => e.tiles.some(t => familyOf(t.ref) === fam))
   const words = shuffle(withPart, seed).slice(0, 4)
   const answer = PARTS[part].zh
-  const others = shuffle(
+  const others = distinctFrom(answer, shuffle(
     [...new Set(Object.values(PARTS).filter(p => p.kind === PARTS[part].kind && p.zh !== answer).map(p => p.zh))],
     seed + 2
-  ).slice(0, 3)
+  ), 3)
   return {
     words,
     focus: part,
@@ -88,7 +111,7 @@ export function discoverOf (unit, seed = 1) {
 /* ------------------------------------------------------------------ */
 
 function choiceMeaning (unit, ex, exs, seed) {
-  const others = shuffle(exs.filter(e => e.w !== ex.w && e.zh !== ex.zh), seed).slice(0, 3).map(e => e.zh)
+  const others = distinctFrom(ex.zh, shuffle(exs.filter(e => e.w !== ex.w && e.zh !== ex.zh), seed).map(e => e.zh), 3)
   return {
     kind: 'choice',
     variant: 'meaning',
@@ -107,7 +130,7 @@ function choicePart (unit, ex, seed) {
   const p = PARTS[f.ref]
   const answer = p.zh
   const pool = [...new Set(Object.values(PARTS).filter(q => q.kind === p.kind && q.zh !== answer).map(q => q.zh))]
-  const options = shuffle([answer, ...shuffle(pool, seed).slice(0, 3)], seed + 1)
+  const options = shuffle([answer, ...distinctFrom(answer, shuffle(pool, seed), 3)], seed + 1)
   return {
     kind: 'choice',
     variant: 'part',
