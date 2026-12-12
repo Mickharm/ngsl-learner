@@ -43,7 +43,10 @@ function describeStatus (status, body) {
   if (status === 400) return 'API Key 格式錯誤或請求無效（400）'
   if (status === 401 || status === 403) return 'API Key 無效或沒有權限（' + status + '）'
   if (status === 404) return '這個 API Key 沒有這個模型（404）'
-  if (status === 429) return '已達 Gemini 免費額度上限，請稍後再試（429）'
+  // v7.1: the project's monthly spending cap is not "wait a minute" — it lasts
+  // until the cap is raised (AI Studio › Spend) or the month turns
+  if (status === 429 && /spend/i.test(text)) return 'Gemini 這個月的花費上限到了（429）。到 AI Studio › Spend 調高上限，或等下個月 1 號重新計算'
+  if (status === 429) return 'Gemini 每分鐘或每天的次數上限到了，請稍後再試（429）'
   if (status >= 500) return 'Gemini 服務暫時異常（' + status + '）'
   return `Gemini 回應錯誤（${status}）${body ? '：' + String(body).slice(0, 160) : ''}`
 }
@@ -269,7 +272,7 @@ async function callGemini ({ key, model, tier = 'fast', kind = '', systemInstruc
     notePerf(kind, model, took(), false)
     throw new GeminiError(describeStatus(res.status, text), {
       status: res.status,
-      retryable: res.status === 429 || res.status >= 500
+      retryable: (res.status === 429 && !/spend/i.test(text)) || res.status >= 500
     })
   }
 

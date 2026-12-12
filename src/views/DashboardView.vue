@@ -25,13 +25,13 @@ import { gradeOf, weekStart } from '@/lib/exam'
  * the period that is on now, the only black button on the screen, and beside
  * it a glass ball of matcha that fills as the day's periods are done.
  *
- * Under it: the week as a strip (five weekdays, then the weekend's one
- * paper), because "did I study every day" is the question this app exists to
+ * Under it: the week as a strip (four class days, then the paper of
+ * Friday to Sunday — v7.1), because "did I study every day" is the question this app exists to
  * answer; the timetable with a pixel icon per period; one word part; the
  * long-run numbers.
  *
- * On Saturday and Sunday the card is the weekend paper, and after it is
- * handed in, the seal it earned and nothing else to do.
+ * On Friday, Saturday and Sunday the card is the week's paper, and after it
+ * is handed in, the seal it earned and nothing else to do.
  */
 const auth = useAuth()
 const progress = useProgress()
@@ -70,7 +70,7 @@ const needsKey = computed(() => progress.loaded && !settings.hasGeminiKey)
 const power = computed(() => levelOf(wordPower(progress.cards.values())))
 
 const META = {
-  exam: p => p.done ? '這個週末的考卷寫完了' : p.empty ? '還沒有學過的字可以考' : '這一週學的，加上以前的，一次考完；寫完才看詳解',
+  exam: p => p.done ? '這一週的考卷寫完了' : p.empty ? '還沒有學過的字可以考' : '這一週學的，加上以前的，一次考完；寫完才看詳解',
   review: p => p.empty ? '目前沒有到期的字' : `${session.plan.reviewCount} 個字，每個字換一種更難的考法`,
   learn: p => p.empty ? '今天沒有新字' : `${session.plan.newCount} 個新字：先猜意思，再看零件與例句`,
   parts: p => p.empty ? '今天沒有要上的單元' : session.plan.parts?.title || '',
@@ -99,14 +99,14 @@ const ICON = { review: 'cards', learn: 'sprout', parts: 'puzzle', grammar: 'brus
 const total = computed(() => session.todayPhases.length)
 const doneShare = computed(() => (total.value ? session.completedCount / total.value : 0))
 
-/** v7 — this week: which weekdays have work in them, and the weekend's paper. */
+/** v7 — this week: which class days have work in them, and the week's paper (v7.1: Mon–Thu, then Fri–Sun). */
 const week = computed(() => {
   const start = weekStart(progress.now)
   const done = new Set(progress.history.filter(h => h.total_count > 0).map(h => h.day))
   if (progress.today.total_count > 0) done.add(progress.today.day)
   const p = n => String(n).padStart(2, '0')
   const today = new Date(progress.now); today.setHours(0, 0, 0, 0)
-  return ['一', '二', '三', '四', '五'].map((label, i) => {
+  return ['一', '二', '三', '四'].map((label, i) => {
     const d = new Date(start + i * 86400000 + 43200000)
     const key = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
     const t0 = new Date(d); t0.setHours(0, 0, 0, 0)
@@ -147,7 +147,7 @@ onUnmounted(() => session.stopClock())
       <div class="hero__meta">
         <div>
           <p class="hero__date zh">{{ dateLine }}</p>
-          <h1 class="page-title">{{ session.examDay ? '週末' : '今天' }}</h1>
+          <h1 class="page-title">{{ session.examDay ? '考試日' : '今天' }}</h1>
         </div>
         <RouterLink to="/me" class="lvl glass" :aria-label="`字力等級 ${power.level}，連續 ${progress.streak} 天`">
           <span class="lvl__badge fig">Lv.{{ power.level }}</span>
@@ -162,23 +162,23 @@ onUnmounted(() => session.stopClock())
       還沒設定 Gemini API Key：句子的發音、答錯時的老師講解、對話與短文需要它。點這裡設定。
     </RouterLink>
 
-    <!-- ============ the weekend: one paper ============ -->
+    <!-- ============ Friday to Sunday: one paper ============ -->
     <section v-if="session.examDay && exam.done" class="now now--done">
       <div class="now__row">
         <div class="now__text">
-          <p class="now__n zh">{{ exam.monthly ? '月考' : '週末測驗' }}　已交卷</p>
+          <p class="now__n zh">{{ exam.monthly ? '月考' : '週考' }}　已交卷</p>
           <h2 class="now__t"><span class="fig">{{ exam.done.pct }}</span><small class="zh">分</small></h2>
           <p class="now__m zh">{{ examGrade.line }}</p>
         </div>
         <Seal :text="examGrade.seal" tone="red" :size="84" />
       </div>
-      <p class="now__rest zh">週末不用複習。星期一照常上課，錯的題目會先回來。</p>
+      <p class="now__rest zh">星期五到日不用複習。星期一照常上課，錯的題目會先回來。</p>
       <RouterLink to="/stats" class="btn btn--ghost btn--block zh">看歷次成績</RouterLink>
     </section>
     <section v-else-if="session.examDay && current" class="now">
       <div class="now__row">
         <div class="now__text">
-          <p class="now__n zh">週末只有這一件事</p>
+          <p class="now__n zh">星期五到日只有這一件事</p>
           <h2 class="now__t zh">{{ current.label }}</h2>
           <p class="now__m zh">{{ META.exam(current) }}</p>
         </div>
@@ -189,9 +189,9 @@ onUnmounted(() => session.stopClock())
       </button>
     </section>
     <section v-else-if="session.examDay" class="now now--done">
-      <p class="now__n zh">週末</p>
+      <p class="now__n zh">考試日</p>
       <h2 class="now__t zh">好好休息</h2>
-      <p class="now__m zh">還沒有學過的字可以考。星期一開始上課，下個週末就會有第一份考卷。</p>
+      <p class="now__m zh">還沒有學過的字可以考。星期一開始上課，下個星期五就會有第一份考卷。</p>
     </section>
 
     <!-- ============ a weekday: the period that is on now ============ -->
@@ -236,7 +236,7 @@ onUnmounted(() => session.stopClock())
       <RouterLink to="/exam" class="wk wk--exam" :class="{ 'wk--done': !!exam.done, 'wk--today': session.examDay && !exam.done }">
         <Seal v-if="exam.done" :text="examGrade.seal" tone="red" :size="30" />
         <span v-else class="wk__dot wk__dot--exam zh">考</span>
-        <span class="wk__l zh">六日</span>
+        <span class="wk__l zh">五六日</span>
       </RouterLink>
     </section>
 

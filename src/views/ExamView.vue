@@ -24,7 +24,7 @@ import AudioButton from '@/components/AudioButton.vue'
 import Seal from '@/components/ui/Seal.vue'
 
 /**
- * 週末測驗 (v7) — the weekend's one paper. What it is made of and why is in
+ * 週考 (v7; Friday to Sunday from v7.1) — the week's one paper. What it is made of and why is in
  * lib/exam.js; this screen runs it:
  *
  *   intro    what is in the paper, and the rules: no feedback until the end
@@ -35,7 +35,7 @@ import Seal from '@/components/ui/Seal.vue'
  *            every miss with its cause and explanation — the part of a test
  *            that teaches
  *
- * Opened on a weekday it shows the last result instead of a paper.
+ * Opened on a class day (Monday to Thursday) it shows the last result instead of a paper.
  */
 const words = useWords()
 const progress = useProgress()
@@ -195,7 +195,7 @@ const pctOf = pair => (pair?.[1] ? Math.round((pair[0] / pair[1]) * 100) : 0)
 onMounted(() => {
   session.startClock()
   if (st.value.done) { stage.value = 'closed'; return }
-  if (!st.value.weekend || !st.value.enabled) { stage.value = 'closed'; return }
+  if (!st.value.examDay || !st.value.enabled) { stage.value = 'closed'; return }
   const run = readRun()
   if (run?.paper?.sections?.length) paper.value = run.paper
   else compose()
@@ -208,7 +208,7 @@ onUnmounted(() => session.stopClock())
 <template>
   <div class="view">
     <SessionHeader
-      :title="st.monthly ? '月考' : '週末測驗'"
+      :title="st.monthly ? '月考' : '週考'"
       :current="stage === 'run' || stage === 'section' ? doneCount + (stage === 'run' ? 1 : 0) : 0"
       :total="stage === 'run' || stage === 'section' ? paper.total : 0"
       exit-to="/" exit-label="離開（作答會保留）"
@@ -219,10 +219,10 @@ onUnmounted(() => session.stopClock())
       <template v-if="stage === 'intro' && paper">
         <section class="ex__intro">
           <Seal :text="st.monthly ? '月' : '試'" tone="ink" :size="84" />
-          <h1 class="ex__title zh">{{ st.monthly ? '這個月的月考' : '這個週末的測驗' }}</h1>
+          <h1 class="ex__title zh">{{ st.monthly ? '這個月的月考' : '這一週的週考' }}</h1>
           <p class="ex__lead zh">
-            週末沒有課表，也不用複習——只有這一份考卷，六、日哪一天寫都可以。
-            {{ st.monthly ? '每個月第一個週末的考卷比較長，範圍也回頭多一些。' : '' }}
+            星期五到日沒有課表，也不用複習——只有這一份考卷，五、六、日哪一天寫都可以。
+            {{ st.monthly ? '每個月第一次的考卷比較長，範圍也回頭多一些。' : '' }}
           </p>
         </section>
 
@@ -333,18 +333,18 @@ onUnmounted(() => session.stopClock())
         <p v-else class="ex__perfect zh">全對。這一週學的都在。</p>
 
         <button class="btn btn--primary btn--block zh" @click="router.push('/')">回首頁</button>
-        <p class="ex__after zh">週末到這裡就結束了。想多練，課程和遊戲都開著；星期一照常上課。</p>
+        <p class="ex__after zh">這一週到這裡就結束了。想多練，課程和遊戲都開著；星期一照常上課。</p>
       </template>
 
-      <!-- ============ closed: not a weekend, or already taken ============ -->
+      <!-- ============ closed: a class day, or already taken ============ -->
       <template v-else>
         <section class="ex__intro">
           <Seal :text="last ? gradeOf(last.pct).seal : '試'" :tone="last ? 'red' : 'ink'" :size="84" />
-          <h1 class="ex__title zh">{{ st.done ? '這個週末的測驗寫完了' : '週末測驗' }}</h1>
-          <p v-if="st.done" class="ex__lead zh">成績 <b class="fig">{{ st.done.pct }}</b> 分。週末不用複習，星期一見。</p>
-          <p v-else-if="!st.enabled" class="ex__lead zh">週末測驗目前是關閉的，可以到「設定」打開。</p>
-          <p v-else-if="!st.weekend" class="ex__lead zh">考卷在星期六、日開放：這一週學過的字與文法，加上以前的，一次考完。</p>
-          <p v-else class="ex__lead zh">還沒有學過的字可以考。先上幾天課，下個週末再來。</p>
+          <h1 class="ex__title zh">{{ st.done ? '這一週的週考寫完了' : '週考' }}</h1>
+          <p v-if="st.done" class="ex__lead zh">成績 <b class="fig">{{ st.done.pct }}</b> 分。星期五到日不用複習，星期一見。</p>
+          <p v-else-if="!st.enabled" class="ex__lead zh">週考目前是關閉的，可以到「設定」打開。</p>
+          <p v-else-if="!st.examDay" class="ex__lead zh">考卷在星期五、六、日開放：這一週學過的字與文法，加上以前的，一次考完。</p>
+          <p v-else class="ex__lead zh">還沒有學過的字可以考。先上幾天課，下個星期五再來。</p>
         </section>
         <RouterLink to="/stats" class="btn btn--ghost btn--block zh">看歷次成績</RouterLink>
         <RouterLink to="/" class="btn btn--quiet btn--block zh">回首頁</RouterLink>

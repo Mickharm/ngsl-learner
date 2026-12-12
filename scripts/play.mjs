@@ -1,13 +1,15 @@
 /**
- * v7 — the app, played. A learner who lives through a Friday, a weekend and
- * the weekdays after it, in a real browser, against the built app.
+ * v7 — the app, played. A learner who lives through a Thursday (the last
+ * class day), Friday to Sunday (the week's paper — v7.1) and the class days
+ * after it, in a real browser, against the built app.
  *
  *   npm run build && node scripts/play.mjs            (or: npm run play)
  *   SHOTS=dir node scripts/play.mjs                   also save a screenshot of every new kind of screen
- *   DAYS=7 SEED=3 WRONG=0.3 node scripts/play.mjs     longer, another learner, more mistakes
+ *   DAYS=8 SEED=3 WRONG=0.3 node scripts/play.mjs     longer, another learner, more mistakes
+ *                                                    (DAYS=8: all four games and both tracks come round)
  *
  * Supabase and Gemini are answered here, in memory (rows are kept the way the
- * real tables keep them, so what Friday writes is what Monday reads); the
+ * real tables keep them, so what Thursday writes is what Monday reads); the
  * clock is moved from day to day; speech is recorded instead of spoken.
  *
  * The player knows the dictionary: it reads the sentence on the screen, finds
@@ -24,8 +26,8 @@
  *   · a console error or an uncaught exception, anywhere
  *   · a page wider than the screen
  *   · a screen that stops responding (no way forward for 40 steps)
- *   · a weekday that cannot be finished; a weekend that is not exactly one
- *     paper; a paper whose result is not kept; a streak the weekend broke
+ *   · a class day that cannot be finished; an exam day that is not exactly
+ *     one paper; a paper whose result is not kept; a streak the exam days broke
  *   · a vocabulary answer the app marks differently from the dictionary
  */
 // PW_MODULE: a newer Playwright, when the installed Safari engine is newer than this repo's (see BROWSER)
@@ -43,7 +45,7 @@ import WORDFORMS from '../src/data/wordforms.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BASE = '/ngsl-learner/'
 const PORT = Number(process.env.PORT || 4179)
-const DAYS = Number(process.env.DAYS || 5)
+const DAYS = Number(process.env.DAYS || 6)
 const WRONG = Number(process.env.WRONG ?? 0.25)
 const SHOTS = process.env.SHOTS || ''
 let rseed = Number(process.env.SEED || 1)
@@ -105,7 +107,7 @@ const USER_ID = '11111111-2222-3333-4444-555555555555'
 // WHO=2 plays as the third learner (玟廷, whose character is the cat); default Dai
 const LEARNERS = [{ name: 'Dai', email: 'dai@ngsl.app', avatar: 'him' }, { name: 'Xin', email: 'xin@ngsl.app', avatar: 'her' }, { name: '玟廷', email: 'wenting@ngsl.app', avatar: 'cat' }]
 const ME = LEARNERS[Number(process.env.WHO || 0)]
-const START = new Date(2026, 11, 4 + Number(process.env.FROM || 0), 9, 0, 0)        // Friday 4 December 2026, 09:00 (FROM=3 starts on the Monday)
+const START = new Date(2026, 11, 3 + Number(process.env.FROM || 0), 9, 0, 0)        // Thursday 3 December 2026, 09:00 (FROM=4 starts on the Monday)
 const DAY = 86400000
 const iso = t => new Date(t).toISOString()
 const SESSION = () => ({
@@ -113,7 +115,7 @@ const SESSION = () => ({
   expires_at: Math.floor(START.getTime() / 1000) + 40 * 86400,
   user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: ME.email, user_metadata: { display_name: ME.name }, app_metadata: {}, created_at: iso(START) }
 })
-// 150 words already in the deck, on every rung, some due, some due at the weekend, a few leeches
+// 150 words already in the deck, on every rung, some due, some due on the exam days, a few leeches
 const ids = base.map(w => w.id).filter(id => seed[id]).slice(20, 170)
 const cards = ids.map((id, i) => {
   const level = i % 5
@@ -673,7 +675,7 @@ for (let d = 0; d < DAYS; d++) {
   const date = new Date(START.getTime() + d * DAY)
   const tag = `${date.getMonth() + 1}/${date.getDate()}(${WEEKDAY[date.getDay()]})`
   dayLabel = tag
-  const weekend = date.getDay() === 6 || date.getDay() === 0
+  const examDay = [5, 6, 0].includes(date.getDay())   // v7.1: Friday to Sunday
   if (d > 0) {
     await setClock(date)
     await page.goto(URL0 + '#/', { waitUntil: 'networkidle' })
@@ -682,11 +684,11 @@ for (let d = 0; d < DAYS; d++) {
     await page.waitForTimeout(700)
   }
   let s = await state()
-  await shot(weekend ? (s.examDone ? 'home-weekend-done' : 'home-weekend') : (date.getDay() === 5 ? 'home-friday' : 'home-weekday'))
+  await shot(examDay ? (s.examDone ? 'home-exam-done' : 'home-exam') : (date.getDay() === 4 ? 'home-thursday' : 'home-weekday'))
   console.log(`${tag}: ${s.phases.map(p => p.key).join(' › ')}  (待複習 ${s.review}/${s.due} · 連續 ${s.streak})`)
 
-  if (weekend) {
-    check(`${tag}: a weekend day is one paper and nothing else`, s.examDay && s.phases.length === 1 && s.phases[0].key === 'exam', s.phases.map(p => p.key).join(','))
+  if (examDay) {
+    check(`${tag}: an exam day (Friday to Sunday) is one paper and nothing else`, s.examDay && s.phases.length === 1 && s.phases[0].key === 'exam', s.phases.map(p => p.key).join(','))
     if (!s.examDone) {
       const before = s.exams
       await tap('.now__go'); await page.waitForTimeout(400)
@@ -720,15 +722,15 @@ for (let d = 0; d < DAYS; d++) {
       await page.waitForTimeout(900)
       check(`${tag}: … and reaches the server with the settings`, (db.user_settings[0].payload.exams || saved).length === s.exams, JSON.stringify(db.user_settings[0].payload.exams || []))
       await page.goto(URL0 + '#/'); await page.waitForTimeout(500)
-      await shot('home-weekend-done')
+      await shot('home-exam-done')
     } else {
-      check(`${tag}: taken on Saturday, there is nothing left to do on Sunday`, s.allDone && !(await vis('.now__go')), JSON.stringify(s.phases))
+      check(`${tag}: taken on an earlier exam day, there is nothing left to do`, s.allDone && !(await vis('.now__go')), JSON.stringify(s.phases))
     }
-    if (streakBefore !== null) check(`${tag}: the streak is not broken by the weekend`, s.streak >= streakBefore, `${streakBefore} → ${s.streak}`)
+    if (streakBefore !== null) check(`${tag}: the streak is not broken by the exam days`, s.streak >= streakBefore, `${streakBefore} → ${s.streak}`)
   } else {
     // SKIP=review,learn starts the day with those periods already ticked (to get at a later one quickly)
     if (process.env.SKIP) await page.evaluate(keys => { const s = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('session'); keys.forEach(k => s.markDone(k)) }, process.env.SKIP.split(','))
-    if (date.getDay() === 5) check(`${tag}: Friday pulls in young cards due at the weekend`, s.review > s.due || s.review >= 24, `review ${s.review}, due ${s.due}`)
+    if (date.getDay() === 4) check(`${tag}: Thursday pulls in young cards due Friday to Sunday`, s.review > s.due || s.review >= 24, `review ${s.review}, due ${s.due}`)
     for (let k = 0; k < Number(process.env.ROUNDS || 14); k++) {
       s = await state()
       const cur = s.phases.find(p => p.current)

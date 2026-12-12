@@ -337,6 +337,7 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   resetAllowance(); refuse.clear(); refuse.set('gemini-3.8-flash-tts', CAP)
   before = asked.length
   ok(await speakAudio('W cap.').then(() => null, e => e.code) === 'cap' && asked.length === before + 1, 'the spending cap is reported as such, after one request')
+  ok(await speakAudio('W cap two.').then(() => null, e => e.code) === 'cap' && asked.length === before + 1, '… and for a while nothing more is asked (v7.1)')
 
   // the budget: buttons merely on screen stop first, the task's sentences later, a tap never
   resetAllowance(); refuse.clear()

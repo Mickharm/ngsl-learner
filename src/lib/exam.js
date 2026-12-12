@@ -1,10 +1,12 @@
 /**
- * The weekend test (v7). Pure.
+ * The week's test (v7; Friday to Sunday from v7.1). Pure.
  *
- * "六日不用複習，變成一次的考試這種感覺."
+ * "六日不用複習，變成一次的考試這種感覺."  (v7)
+ * "1-4 是練習，5-7 選一天考試."           (v7.1, 2026-12-12)
  *
- * Saturday and Sunday have no timetable. There is one paper for the weekend —
- * taken on either day, once — and nothing else is asked of the learner. It is
+ * Monday to Thursday are class days. Friday, Saturday and Sunday have no
+ * timetable: there is one paper for the week — taken on any one of the three
+ * days, once — and nothing else is asked of the learner. It is
  * not a reward and not a punishment: a test is the most effective review
  * there is (the testing effect holds in real classrooms, not only in labs:
  * Roediger et al. 2011; McDaniel et al. 2011), a weekly one is what
@@ -23,11 +25,11 @@
  *     spelled; a word that can be spelled has to be typed, or turned into
  *     another part of speech.
  *   · cumulative: about 60% this week's words, 40% older, the older ones
- *     chosen from what is weakest and what the weekend would have let slip.
+ *     chosen from what is weakest and what the exam days would have let slip.
  *   · the first paper of each month is longer and reaches further back.
  *
  * Every answer is a review for the scheduler (the caller grades the card),
- * so the two days without reviews are not two days without retrieval.
+ * so the three days without reviews are not three days without retrieval.
  */
 import { LADDER, ladderOf, retrievabilityV2, clozeSentences } from './wordsrs.js'
 import { shuffle, hashSeed } from './game.js'
@@ -37,14 +39,18 @@ import { STATE } from './srs.js'
 
 const DAY = 86400000
 
-/** Local-time date parts, so "Saturday" is the learner's Saturday. */
+/** Local-time date parts, so "Friday" is the learner's Friday. */
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export function isWeekend (now = Date.now()) {
-  const g = new Date(now).getDay()
-  return g === 6 || g === 0
-}
-export function isFriday (now = Date.now()) { return new Date(now).getDay() === 5 }
+/** Days with no timetable, only the paper (Date#getDay: 5 Fri, 6 Sat, 0 Sun). v7.1: Friday joined. */
+export const EXAM_DAYS = Object.freeze([5, 6, 0])
+/** The last class day before them (Thursday): it pulls in what would fall due on the exam days. */
+export const LAST_CLASS_DAY = 4
+/** How far the exam days start into the week, counted from Monday. */
+const EXAM_FROM = 4
+
+export function isExamDay (now = Date.now()) { return EXAM_DAYS.includes(new Date(now).getDay()) }
+export function isLastClassDay (now = Date.now()) { return new Date(now).getDay() === LAST_CLASS_DAY }
 
 /** The Monday (local midnight) of the week `now` falls in. */
 export function weekStart (now = Date.now()) {
@@ -53,26 +59,27 @@ export function weekStart (now = Date.now()) {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   return d.getTime()
 }
-/** A week's name: the date of its Monday, e.g. '2026-11-30'. Saturday and Sunday belong to it. */
+/** A week's name: the date of its Monday, e.g. '2026-11-30'. Its Friday, Saturday and Sunday belong to it. */
 export function weekKey (now = Date.now()) { return ymd(new Date(weekStart(now))) }
 
-/** The first weekend whose Saturday is in a new month carries the monthly paper. */
+/** The first week whose exam days open (on the Friday) in a new month carries the monthly paper. */
 export function isMonthlyWeek (now = Date.now()) {
-  const sat = new Date(weekStart(now) + 5 * DAY + 12 * 3600000)
-  return sat.getDate() <= 7
+  const fri = new Date(weekStart(now) + EXAM_FROM * DAY + 12 * 3600000)
+  return fri.getDate() <= 7
 }
 
-/** Midnight that starts next Monday: what "the weekend" ends at. */
+/** Midnight that starts next Monday: what the exam days end at. */
 export function nextMonday (now = Date.now()) { return weekStart(now) + 7 * DAY }
 
 /**
- * Where the learner stands with this weekend's paper.
+ * Where the learner stands with this week's paper.
  * @param {Array<{week:string}>} exams  past results (settings.exams)
  */
 export function examState ({ now = Date.now(), exams = [], enabled = true } = {}) {
   const week = weekKey(now)
   const done = (exams || []).find(e => e.week === week) || null
-  return { enabled, weekend: isWeekend(now), open: enabled && isWeekend(now) && !done, done, week, monthly: isMonthlyWeek(now) }
+  const examDay = isExamDay(now)
+  return { enabled, examDay, open: enabled && examDay && !done, done, week, monthly: isMonthlyWeek(now) }
 }
 
 export const EXAM_SIZE = Object.freeze({
@@ -109,9 +116,9 @@ export function composeExam ({ now = Date.now(), cards, reviews = [], wordOf, fo
   const size = monthly ? EXAM_SIZE.monthly : EXAM_SIZE.weekly
   const from = weekStart(now)
   const horizon = nextMonday(now)
-  // rank memories as they stood when the weekend began, so the paper is the
+  // rank memories as they stood when the exam days began, so the paper is the
   // same whichever day (and hour) it is opened
-  const ref = from + 5 * DAY
+  const ref = from + EXAM_FROM * DAY
 
   const held = [...cards].filter(c => c && c.state !== STATE.NEW)
     .map(c => ({ card: c, word: wordOf(c.wordId) }))
@@ -132,7 +139,7 @@ export function composeExam ({ now = Date.now(), cards, reviews = [], wordOf, fo
   const rank = list => shuffle(list, seed + 1).sort((a, b) =>
     (missed.has(b.card.wordId) - missed.has(a.card.wordId)) ||
     (isNewThisWeek(b.card) - isNewThisWeek(a.card)))
-  // older: what the weekend would let slip (due before Monday), then the weakest memories
+  // older: what the exam days would let slip (due before Monday), then the weakest memories
   const risk = x => (x.card.dueAt <= horizon ? 1 : 0)
   const rankOld = list => shuffle(list, seed + 2).sort((a, b) =>
     (risk(b) - risk(a)) || (retrievabilityV2(a.card, ref) - retrievabilityV2(b.card, ref)))
@@ -227,7 +234,7 @@ export function scoreExam (paper, answers) {
 
 /** Keep the record small: it rides in the learner's settings row. */
 /**
- * The weekend results of two copies of the settings, one row per week (v7.0.5).
+ * The weekly results of two copies of the settings, one row per week (v7.0.5).
  * A paper finished while its upload failed lives only in this device's copy;
  * the server's copy, which wins on load, must not drop it.
  */
@@ -244,11 +251,11 @@ export function addExam (exams, result, { at = Date.now(), ms = 0 } = {}) {
 }
 
 /**
- * Should a card be pulled into Friday's review because the weekend has none?
- * Only young memories: a word on a recognition rung, or with under a week of
- * stability, due before Monday. A mature card can wait two days (the optimal
- * gap grows with the retention goal — Cepeda et al. 2008); a three-day-old
- * one cannot.
+ * Should a card be pulled into Thursday's review because the exam days
+ * (Friday to Sunday) have none? Only young memories: a word on a recognition
+ * rung, or with under a week of stability, due before Monday. A mature card
+ * can wait three days (the optimal gap grows with the retention goal —
+ * Cepeda et al. 2008); a three-day-old one cannot.
  */
 export function pullForward (card, now = Date.now()) {
   if (!card || card.state === STATE.NEW) return false
@@ -257,13 +264,13 @@ export function pullForward (card, now = Date.now()) {
 }
 
 /**
- * The streak, with weekends as rest days: a Saturday or Sunday with nothing
- * done neither counts nor breaks it; a weekend day WITH work counts.
+ * The streak, with the exam days as rest days: a Friday, Saturday or Sunday
+ * with nothing done neither counts nor breaks it; one WITH work counts.
  * @param {Set<string>} done   'YYYY-MM-DD' days with work
  */
 export function streakWithRest (done, now = Date.now(), { rest = true } = {}) {
   const key = t => ymd(new Date(t))
-  const isRest = t => rest && isWeekend(t)
+  const isRest = t => rest && isExamDay(t)
   const at = new Date(now); at.setHours(12, 0, 0, 0)
   let t = at.getTime()
   let n = 0

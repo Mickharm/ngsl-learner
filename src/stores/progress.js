@@ -913,8 +913,8 @@ export const useProgress = defineStore('progress', () => {
   const streak = computed(() => {
     const done = new Set(history.value.filter(h => h.total_count > 0).map(h => h.day))
     if (today.value.total_count > 0) done.add(today.value.day)
-    // v7: with the weekend paper on, Saturday and Sunday are rest days — a
-    // weekend with nothing done neither counts nor breaks the streak; the day
+    // v7: with the week's paper on, Friday to Sunday (v7.1) are rest days —
+    // one with nothing done neither counts nor breaks the streak; the day
     // the paper is taken counts like any other.
     return streakWithRest(done, now.value, { rest: settings.state.weekendExam !== false })
   })

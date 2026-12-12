@@ -12,7 +12,7 @@ import { reviewedToday } from '@/lib/wordsrs'
 import { paceToday } from '@/lib/pacing'
 import { listenTargets } from '@/lib/listening'
 import { scoped, adopt } from '@/lib/userScope'
-import { examState, isFriday, pullForward } from '@/lib/exam'
+import { examState, isLastClassDay, pullForward } from '@/lib/exam'
 import { prefetch, activeEngine } from '@/lib/tts'
 import { dayAudioPlan, reviewSentences, learnTiers, partsWords, grammarSentences, storySentences, listenSentences } from '@/lib/dayAudio'
 import { planStory, storyLevel, storyKeys } from '@/lib/storyPlan'
@@ -49,8 +49,8 @@ export const TRACK = Object.freeze({ BOTH: 'both', A: 'A', B: 'B' })
  * about to be forgotten. Reading is now the bundled Story Time (levelled and
  * coverage-checked); the AI article stays reachable from inside it.
  */
-/** v7: the whole of a weekend day (lib/exam.js). Done once, it is done for both days. */
-export const EXAM_PHASE = Object.freeze({ key: 'exam', label: '週末測驗', route: '/exam', minutes: 25, track: 'both' })
+/** v7: the whole of an exam day — Friday to Sunday from v7.1 (lib/exam.js). Done once, it is done for all three. */
+export const EXAM_PHASE = Object.freeze({ key: 'exam', label: '週考', route: '/exam', minutes: 25, track: 'both' })
 
 export const PHASES = [
   { key: 'review',     label: '複習挑戰',   route: '/review',          minutes: 15, track: TRACK.BOTH },
@@ -226,20 +226,21 @@ export const useSession = defineStore('session', () => {
     save()
   })
 
-  /** v7: where the learner stands with this weekend's paper. */
+  /** v7: where the learner stands with this week's paper. */
   const exam = computed(() => examState({
     now: progress.now, exams: settings.state.exams || [], enabled: settings.state.weekendExam !== false
   }))
-  /** A weekend day with the paper switched on: no timetable. */
-  const examDay = computed(() => exam.value.enabled && exam.value.weekend)
+  /** Friday to Sunday (v7.1) with the paper switched on: no timetable. */
+  const examDay = computed(() => exam.value.enabled && exam.value.examDay)
 
   /**
    * Cards due for review, capped, weakest first. Learning-step cards always come.
    *
-   * v7: on a Friday, young cards that would fall due on Saturday or Sunday
-   * are brought in after the due ones (lib/exam.js `pullForward`) — the
-   * weekend has no review to catch them, and a three-day-old memory does not
-   * wait until Monday. They ride on up to a quarter over the cap.
+   * v7: on the last class day — Thursday from v7.1 — young cards that would
+   * fall due on Friday to Sunday are brought in after the due ones
+   * (lib/exam.js `pullForward`) — the exam days have no review to catch them,
+   * and a three-day-old memory does not wait until Monday. They ride on up to
+   * a quarter over the cap.
    */
   const reviewCards = computed(() => {
     // v7.0.5: the cap is the day's, not the sitting's — reviews already given
@@ -251,9 +252,9 @@ export const useSession = defineStore('session', () => {
     const urgent = due.filter(c => c.state === STATE.LEARNING || c.state === STATE.RELEARNING)
     const rest = due.filter(c => c.state !== STATE.LEARNING && c.state !== STATE.RELEARNING)
     const out = [...urgent, ...rest.slice(0, Math.max(0, cap - urgent.length))]
-    if (exam.value.enabled && isFriday(progress.now)) {
+    if (exam.value.enabled && isLastClassDay(progress.now)) {
       const room = Math.max(0, Math.ceil(settings.state.reviewCap * 1.25) - given - out.length)
-      // not a word already answered today (a miss is due tomorrow — Saturday — and would come straight back)
+      // not a word already answered today (a miss is due tomorrow — Friday — and would come straight back)
       const ahead = [...progress.cards.values()]
         .filter(c => pullForward(c, progress.now) && !reviewedToday(c, progress.now))
         .sort((a, b) => a.dueAt - b.dueAt)
@@ -283,7 +284,7 @@ export const useSession = defineStore('session', () => {
   /** Today's track, and the phases that belong to it. */
   const track = computed(() => { rollIfNewDay(); return trackFor(phase.value.day) })
   const todayPhases = computed(() => {
-    // v7: a weekend day is one paper and nothing else
+    // v7: an exam day (Friday to Sunday) is one paper and nothing else
     if (examDay.value) return [{ ...EXAM_PHASE, label: exam.value.monthly ? '月考' : EXAM_PHASE.label }]
     return PHASES.filter(p => p.track === TRACK.BOTH || p.track === track.value)
       .map(p => p.key === 'play' ? { ...p, route: `/games/${questGame(phase.value.day)}?phase=1`, game: questGame(phase.value.day) } : p)
@@ -417,7 +418,7 @@ export const useSession = defineStore('session', () => {
       // nothing learned yet → nothing to examine
       exam: (progress.stats.seen || 0) < 6
     }
-    // the paper is done for the WEEK, whichever weekend day it was taken on
+    // the paper is done for the WEEK, whichever exam day it was taken on
     const doneNow = key => !!phase.value.done[key] || (key === 'exam' && !!exam.value.done)
 
     let chainOpen = true

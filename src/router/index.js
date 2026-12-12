@@ -17,7 +17,7 @@ const routes = [
   { path: '/essentials', name: 'essentials', component: () => import('@/views/EssentialsView.vue'), meta: { chrome: false } },
   // v5: 造句 became 主題對話; /write stays as an alias for old links
   { path: '/talk', alias: '/write', name: 'write', component: () => import('@/views/TalkView.vue'), meta: { chrome: false } },
-  // v7: the weekend's one paper
+  // v7: the week's one paper (Friday to Sunday from v7.1)
   { path: '/exam', name: 'exam', component: () => import('@/views/ExamView.vue'), meta: { chrome: false } },
   { path: '/listen', name: 'listen', component: () => import('@/views/ListenView.vue'), meta: { chrome: false } },
   { path: '/article', name: 'article', component: () => import('@/views/ArticleView.vue'), meta: { chrome: false } },

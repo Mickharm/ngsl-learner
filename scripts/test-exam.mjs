@@ -1,7 +1,8 @@
 /**
- * v7: the weekend paper (lib/exam.js) — when it is open, what goes in it,
- * how it is marked, and the two rules that make a review-free weekend safe:
- * Friday's pull-forward and the streak's rest days.
+ * v7: the week's paper (lib/exam.js) — when it is open (Friday to Sunday
+ * from v7.1), what goes in it, how it is marked, and the two rules that make
+ * three review-free days safe: Thursday's pull-forward and the streak's rest
+ * days.
  */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ import { makeForms } from '../src/lib/forms.js'
 import { taskFor } from '../src/lib/tasks.js'
 import { LADDER } from '../src/lib/wordsrs.js'
 import {
-  isWeekend, isFriday, weekKey, weekStart, nextMonday, isMonthlyWeek, examState, composeExam, examMode,
+  isExamDay, isLastClassDay, weekKey, weekStart, nextMonday, isMonthlyWeek, examState, composeExam, examMode,
   scoreExam, addExam, gradeOf, pullForward, streakWithRest, EXAM_SIZE
 } from '../src/lib/exam.js'
 
@@ -28,19 +29,22 @@ const DAY = 864e5
 const at = (y, m, d, h = 10) => new Date(y, m - 1, d, h).getTime()
 
 /* ---- the calendar ---- */
-const FRI = at(2026, 12, 4); const SAT = at(2026, 12, 5); const SUN = at(2026, 12, 6); const MON = at(2026, 12, 7)
-ok(!isWeekend(FRI) && isWeekend(SAT) && isWeekend(SUN) && !isWeekend(MON), 'Saturday and Sunday are the weekend')
-ok(isFriday(FRI) && !isFriday(SAT), 'Friday is Friday')
-ok(weekKey(SAT) === '2026-11-30' && weekKey(SUN) === '2026-11-30' && weekKey(FRI) === '2026-11-30' && weekKey(MON) === '2026-12-07', 'a week is named by its Monday; the weekend belongs to it')
+const THU = at(2026, 12, 3); const FRI = at(2026, 12, 4); const SAT = at(2026, 12, 5); const SUN = at(2026, 12, 6); const MON = at(2026, 12, 7)
+ok(!isExamDay(THU) && isExamDay(FRI) && isExamDay(SAT) && isExamDay(SUN) && !isExamDay(MON), 'Friday, Saturday and Sunday are the exam days (v7.1)')
+ok(isExamDay(at(2026, 12, 4, 0)) && !isExamDay(at(2026, 12, 3, 23)) && !isExamDay(at(2026, 12, 7, 0)), 'from Friday 00:00 to Monday 00:00, local time')
+ok(isLastClassDay(THU) && !isLastClassDay(FRI) && !isLastClassDay(MON), 'Thursday is the last class day')
+ok(weekKey(SAT) === '2026-11-30' && weekKey(SUN) === '2026-11-30' && weekKey(FRI) === '2026-11-30' && weekKey(MON) === '2026-12-07', 'a week is named by its Monday; Friday to Sunday belong to it')
 ok(weekStart(at(2026, 12, 6, 23)) === at(2026, 11, 30, 0) && nextMonday(SAT) === at(2026, 12, 7, 0), 'the week runs Monday 00:00 to Monday 00:00')
-ok(isMonthlyWeek(SAT) && !isMonthlyWeek(at(2026, 12, 12)) && isMonthlyWeek(at(2027, 1, 2)), 'the first Saturday of a month is the monthly paper')
+ok(isMonthlyWeek(FRI) && isMonthlyWeek(SAT) && !isMonthlyWeek(at(2026, 12, 12)) && isMonthlyWeek(at(2027, 1, 2)), 'the first Friday of a month opens the monthly paper')
+ok(!isMonthlyWeek(at(2027, 5, 1)) && isMonthlyWeek(at(2027, 5, 7)), 'a month that begins on a Saturday: the paper of Friday the 30th is a weekly one, the next is the monthly')
 
-let st = examState({ now: SAT, exams: [] })
-ok(st.open && st.weekend && !st.done && st.week === '2026-11-30', 'the paper is open on Saturday')
+let st = examState({ now: FRI, exams: [] })
+ok(st.open && st.examDay && !st.done && st.week === '2026-11-30', 'the paper is open on Friday')
+ok(examState({ now: SAT, exams: [] }).open && examState({ now: SUN, exams: [] }).open, 'and on Saturday and Sunday')
 st = examState({ now: SUN, exams: [{ week: '2026-11-30', pct: 80 }] })
-ok(!st.open && st.done.pct === 80, 'taken on Saturday, it is done on Sunday too')
-ok(examState({ now: at(2026, 12, 12), exams: [{ week: '2026-11-30', pct: 80 }] }).open, 'and open again the next weekend')
-ok(!examState({ now: FRI, exams: [] }).open && !examState({ now: SAT, exams: [], enabled: false }).open, 'closed on weekdays and when switched off')
+ok(!st.open && st.done.pct === 80, 'taken on Friday, it is done on Saturday and Sunday too')
+ok(examState({ now: at(2026, 12, 11), exams: [{ week: '2026-11-30', pct: 80 }] }).open, 'and open again the next Friday')
+ok(!examState({ now: THU, exams: [] }).open && !examState({ now: MON, exams: [] }).open && !examState({ now: FRI, exams: [], enabled: false }).open, 'closed Monday to Thursday and when switched off')
 
 /* ---- composing ---- */
 const ids = base.map(w => w.id).filter(id => seed[id]).slice(0, 260)
@@ -91,6 +95,7 @@ ok(new Set(sec('grammar').items.map(g => g.q)).size === sec('grammar').items.len
 ok(new Set(sec('grammar').items.map(g => g.pointId)).size >= 4, 'grammar is spread over the learned points')
 
 ok(JSON.stringify(composeExam({ now: SUN, cards, reviews, wordOf, forms, grammar: learned, weakness: { g02: 0.6 }, monthly: false })) === JSON.stringify(paper), 'the same paper on Sunday as on Saturday')
+ok(JSON.stringify(composeExam({ now: FRI, cards, reviews, wordOf, forms, grammar: learned, weakness: { g02: 0.6 }, monthly: false })) === JSON.stringify(paper), 'and on Friday')
 ok(JSON.stringify(composeExam({ now: at(2026, 12, 12), cards, reviews, wordOf, forms, grammar: learned })) !== JSON.stringify(paper), 'a different one next week')
 const monthly = composeExam({ now: SAT, cards, reviews, wordOf, forms, grammar: learned, monthly: true })
 ok(monthly.total > paper.total && monthly.monthly, `the monthly paper is longer (${monthly.total} vs ${paper.total})`)
@@ -121,22 +126,24 @@ ok(book.length === 1 && book[0].pct === 99, 'one result per week')
 for (let i = 1; i <= 70; i++) book = addExam(book, { ...res, week: weekKey(SAT + i * 7 * DAY) }, { at: SAT + i * 7 * DAY })
 ok(book.length === 60 && book[59].week > book[0].week, 'sixty weeks are kept, oldest dropped, in order')
 
-/* ---- Friday: young cards due at the weekend are pulled in ---- */
-const young = { state: 'review', stepIndex: 101, intervalDays: 3, dueAt: SAT + 2 * 3600e3 }
-ok(pullForward(young, FRI), 'a young card due on Saturday is pulled into Friday')
-ok(!pullForward({ ...young, dueAt: FRI - 3600e3 }, FRI), 'one already due is not (it is in the queue anyway)')
-ok(!pullForward({ ...young, dueAt: MON + 3600e3 }, FRI), 'one due on Monday waits')
-ok(!pullForward({ state: 'review', stepIndex: 104, intervalDays: 30, dueAt: SAT }, FRI), 'a mature card can wait two days')
-ok(pullForward({ state: 'review', stepIndex: 104, intervalDays: 5, dueAt: SUN }, FRI), 'a top-rung card with a short memory cannot')
-ok(!pullForward({ state: 'new', stepIndex: 100, dueAt: SAT }, FRI), 'a new card is not a review')
+/* ---- Thursday: young cards due Friday to Sunday are pulled in ---- */
+const young = { state: 'review', stepIndex: 101, intervalDays: 3, dueAt: FRI + 2 * 3600e3 }
+ok(pullForward(young, THU), 'a young card due on Friday is pulled into Thursday')
+ok(pullForward({ ...young, dueAt: SUN + 3600e3 }, THU), 'and one due on Sunday')
+ok(!pullForward({ ...young, dueAt: THU - 3600e3 }, THU), 'one already due is not (it is in the queue anyway)')
+ok(!pullForward({ ...young, dueAt: MON + 3600e3 }, THU), 'one due on Monday waits')
+ok(!pullForward({ state: 'review', stepIndex: 104, intervalDays: 30, dueAt: SAT }, THU), 'a mature card can wait three days')
+ok(pullForward({ state: 'review', stepIndex: 104, intervalDays: 5, dueAt: SUN }, THU), 'a top-rung card with a short memory cannot')
+ok(!pullForward({ state: 'new', stepIndex: 100, dueAt: SAT }, THU), 'a new card is not a review')
 
-/* ---- the streak rests at the weekend ---- */
+/* ---- the streak rests Friday to Sunday ---- */
 const days = (...d) => new Set(d)
-ok(streakWithRest(days('2026-12-04', '2026-12-03', '2026-12-02'), MON) === 3, 'Fri-Thu-Wed done, weekend empty, Monday morning: still 3')
-ok(streakWithRest(days('2026-12-07', '2026-12-04', '2026-12-03'), MON) === 3, 'Monday done: 3, the weekend neither counts nor breaks')
-ok(streakWithRest(days('2026-12-07', '2026-12-05', '2026-12-04'), MON) === 3, 'a weekend day with the paper counts')
-ok(streakWithRest(days('2026-12-04', '2026-12-02'), MON) === 1, 'a missed weekday still breaks it')
-ok(streakWithRest(days('2026-12-04', '2026-12-03'), MON, { rest: false }) === 0, 'with the paper off, weekends are ordinary days')
-ok(streakWithRest(days(), MON) === 0 && streakWithRest(days('2026-12-05'), SUN) === 1, 'edges')
+ok(streakWithRest(days('2026-12-03', '2026-12-02', '2026-12-01'), MON) === 3, 'Thu-Wed-Tue done, Friday to Sunday empty, Monday morning: still 3')
+ok(streakWithRest(days('2026-12-07', '2026-12-03', '2026-12-02'), MON) === 3, 'Monday done: 3, the exam days neither count nor break')
+ok(streakWithRest(days('2026-12-07', '2026-12-04', '2026-12-03'), MON) === 3, 'a Friday with the paper counts')
+ok(streakWithRest(days('2026-12-07', '2026-12-06', '2026-12-03'), MON) === 3, 'so does a Sunday')
+ok(streakWithRest(days('2026-12-03', '2026-12-01'), MON) === 1, 'a missed class day still breaks it')
+ok(streakWithRest(days('2026-12-03', '2026-12-02'), MON, { rest: false }) === 0, 'with the paper off, Friday to Sunday are ordinary days')
+ok(streakWithRest(days(), MON) === 0 && streakWithRest(days('2026-12-05'), SUN) === 1 && streakWithRest(days('2026-12-03'), SAT) === 1, 'edges')
 
 console.log(`exam: ${n} checks ok (weekly ${paper.total} items, monthly ${monthly.total})`)

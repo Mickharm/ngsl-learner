@@ -142,7 +142,7 @@ async function hardReset () {
   // the grammar / essentials / parts rows went with it on the server; the copies
   // in memory used to stay on screen and be uploaded again with the next answer
   // (v7.0.5). And what was built from the old cards: a paper in progress, the
-  // new-word sitting, the weekend results.
+  // new-word sitting, the weekly results.
   await Promise.allSettled([useGrammar().load(), useEssentials().load(), useParts().load()])
   for (const k of ['ngsl.exam', 'ngsl.lab']) { try { localStorage.removeItem(scoped(k, auth.userId)) } catch { /* ignore */ } }
   settings.set({ exams: [] })
@@ -307,15 +307,15 @@ async function checkUpdate () {
 
       <div class="field">
         <div class="row between">
-          <label class="label zh" for="wk">週末改成一張考卷</label>
+          <label class="label zh" for="wk">星期五到日改成一張考卷</label>
           <button
             id="wk" class="toggle" :data-on="String(s.weekendExam !== false)" :aria-pressed="s.weekendExam !== false"
             @click="settings.set({ weekendExam: s.weekendExam === false })"
           />
         </div>
         <p class="note zh">
-          打開時，星期六、日沒有課表也不用複習，只有一份週末測驗（六、日擇一天寫，每月第一個週末是月考）。
-          星期五會把週末到期、還沒記牢的字先拉進來複習；週末沒上課不會中斷連續天數。關掉就是七天都照常上課。
+          打開時，星期一到四上課；星期五、六、日沒有課表也不用複習，只有一份週考（三天擇一天寫，每月第一次是月考）。
+          星期四會把五到日到期、還沒記牢的字先拉進來複習；五到日沒上課不會中斷連續天數。關掉就是七天都照常上課。
         </p>
       </div>
     </section>

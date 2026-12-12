@@ -101,7 +101,7 @@ async function submit () {
       <section class="brand">
         <p class="brand__kicker zh">每天一點點的</p>
         <h1 class="brand__title"><span class="staff brand__staff">English</span></h1>
-        <p class="brand__sub zh">高頻 2801 字・文法・聽力，平日上課，週末一張考卷</p>
+        <p class="brand__sub zh">高頻 2801 字・文法・聽力，星期一到四上課，五到日一張考卷</p>
       </section>
 
       <!-- ---------- who is it ---------- -->

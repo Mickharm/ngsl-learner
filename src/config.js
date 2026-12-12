@@ -100,8 +100,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   // Highest NGSL rank this phase covers. 0 means "no ceiling", which is what
   // an account that has not been placed yet gets.
   targetWords: 0,
-  // v7: Saturday and Sunday have no timetable, only one paper for the weekend
-  // (lib/exam.js). Off = seven ordinary days a week, as before.
+  // v7: Saturday and Sunday have no timetable, only one paper for the week;
+  // v7.1: Friday too (lib/exam.js). Off = seven ordinary days a week. The
+  // name stays: it is the key the learners' settings rows already carry.
   weekendExam: true,
   // results of past papers, newest last (lib/exam.js addExam); synced with the
   // rest of the settings so the growth chart is the same on every device

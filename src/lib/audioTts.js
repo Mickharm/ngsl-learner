@@ -77,8 +77,16 @@ function countRequest () {
 }
 function spentToday () { return todays(SPENT_KEY, { models: [] }).models }
 function markSpent (model) { const s = todays(SPENT_KEY, { models: [] }); if (!s.models.includes(model)) s.models.push(model); save(SPENT_KEY, s) }
+/**
+ * v7.1: the project's monthly spending cap answers every model and every
+ * request alike, until the learner raises it or the month turns. After one
+ * such answer nothing is asked for a while — v7.0.5 went on sending the whole
+ * day plan into it, one refused request per sentence.
+ */
+const CAP_PAUSE_MS = 10 * 60000
+let cappedUntil = 0
 /** Tests: start a day afresh, on a key whose models are not known yet. */
-export function resetAllowance () { save(COUNT_KEY, null); save(SPENT_KEY, null); save(MODELS_KEY, null); recent.length = 0; namesMemo = null; resting.clear() }
+export function resetAllowance () { save(COUNT_KEY, null); save(SPENT_KEY, null); save(MODELS_KEY, null); recent.length = 0; namesMemo = null; resting.clear(); cappedUntil = 0 }
 const VOICES = { normal: 'Kore', second: 'Puck' }
 
 if (typeof caches !== 'undefined') caches.delete('ngsl-tts-v1').catch(() => {})
@@ -475,6 +483,7 @@ function sentenceData (text, voice, { hold = true } = {}) {
   return once(k, async () => {
     const key = (keyProvider() || '').trim()
     if (!key) throw new AudioTtsError('nokey')
+    if (Date.now() < cappedUntil) throw new AudioTtsError('cap')
 
     let cache = null
     try { cache = await caches.open(CACHE) } catch { /* private mode */ }
@@ -495,7 +504,7 @@ function sentenceData (text, voice, { hold = true } = {}) {
       if (res.status !== 429) throw new AudioTtsError('api', `${res.status}`)
       // which limit: the minute passes, the day does not — another model has its own of both
       const why = typeof res.text === 'function' ? await res.text().catch(() => '') : ''
-      if (/spend/i.test(why)) throw new AudioTtsError('cap', '429')
+      if (/spend/i.test(why)) { cappedUntil = Date.now() + CAP_PAUSE_MS; throw new AudioTtsError('cap', '429') }
       if (tries >= 6) throw new AudioTtsError('quota', '429')
       if (/per_?day|PerDay/i.test(why)) markSpent(model)
       else {
