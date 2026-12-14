@@ -59,7 +59,7 @@
  */
 
 import { claimPlaybackSession } from './audioSession.js'
-import { speakAudio, stopAudio, unlockAudio, prefetchAudio, cancelPrefetch as cancelAudioPrefetch } from './audioTts.js'
+import { speakAudio, stopAudio, unlockAudio, prefetchAudio, cancelPrefetch as cancelAudioPrefetch, hasRecorded } from './audioTts.js'
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
 
@@ -128,13 +128,21 @@ export function activeEngine () {
 }
 
 /**
- * Get speech ready before it is asked for (v6.2.5). Only the audio engine has
- * anything to fetch; with system speech this does nothing at all.
+ * v7.2: may a recording be played on this device although its own voice
+ * works? Yes, unless system speech was chosen by hand in the settings.
+ */
+const recordedFirst = () => ttsEngineSetting() === 'auto'
+
+/**
+ * Get speech ready before it is asked for (v6.2.5). With the audio engine,
+ * everything; with system speech, only what is recorded (v7.2) — the rest is
+ * spoken by the device and has nothing to fetch.
  * `items`: a text, `{ text, pitch }`, or a list of either.
  */
 export function prefetch (items, opts) {
-  if (activeEngine() !== 'audio') return
-  prefetchAudio(Array.isArray(items) ? items : [items], opts)
+  const list = Array.isArray(items) ? items : [items]
+  if (activeEngine() === 'audio') prefetchAudio(list, opts)
+  else if (recordedFirst()) prefetchAudio(list, { ...opts, recordedOnly: true })
 }
 export function cancelPrefetch () { cancelAudioPrefetch() }
 
@@ -239,7 +247,7 @@ function pickVoice (voiceURI) {
  */
 export function primeAudio () {
   if (primed) return
-  if (activeEngine() === 'audio') unlockAudio()
+  if (activeEngine() === 'audio' || recordedFirst()) unlockAudio()
   if (!synth) return
   primed = true
   claimPlaybackSession()
@@ -373,7 +381,8 @@ function utter (text, { rate, voiceURI, pitch, volume, leadIn }) {
  * Speak a phrase. Resolves when speech ends (or immediately if unsupported).
  *
  * @param {string} text
- * @param {{rate?:number, voiceURI?:string, pitch?:number, volume?:number, leadIn?:number}} opts
+ * @param {{rate?:number, voiceURI?:string, pitch?:number, volume?:number, leadIn?:number, own?:boolean}} opts
+ *   `own`: the device's own voice even where there is a recording (the settings page's voice test)
  */
 export function speak (text, opts = {}) {
   if (!text) return Promise.resolve(false)
@@ -386,11 +395,21 @@ export function speak (text, opts = {}) {
       return speakSystem(text, opts)
     })
   }
+  // v7.2: where the device's own voice works, a recording is still the better
+  // one — the same voice as on the phones. What is not recorded is spoken by
+  // the device as before: nothing is asked of Gemini from here.
+  if (!opts.own && recordedFirst() && hasRecorded(text, opts.pitch ?? 1)) {
+    unlockAudio()
+    try { if (synth && (synth.speaking || synth.pending)) synth.cancel() } catch { /* ignore */ }
+    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1, recordedOnly: true })
+      .catch(() => speakSystem(text, opts))
+  }
   return speakSystem(text, opts)
 }
 
 function speakSystem (text, opts) {
   if (!synth) return Promise.resolve(false)
+  stopAudio()   // v7.2: a recording may be playing on this device too
 
   const settings = {
     rate: opts.rate ?? 0.9,

@@ -5,7 +5,7 @@ import App from './App.vue'
 import router from './router'
 import './styles/main.css'
 import base from './data/words.base.json'
-import { setHeadwords, setKeyProvider } from './lib/audioTts'
+import { setHeadwords, setKeyProvider, expectRecorded, setRecorded } from './lib/audioTts'
 import { setFallbackNotifier } from './lib/tts'
 import { setTutorKey } from './lib/tutor'
 import { useSettings } from './stores/settings'
@@ -18,15 +18,19 @@ app.use(router)
 
 // v6.2.0: audio-file speech for devices whose Web Speech is silent (iOS 27)
 setHeadwords(base.map(w => w.h))
+// v7.2.0: which sentences are recorded — a chunk of its own, so the first paint does not wait for it;
+// until it is in, nothing is asked of Gemini (audioTts.recordedReady)
+expectRecorded()
+import('./data/recorded.js').then(m => setRecorded(m.default), () => setRecorded(null))
 setKeyProvider(() => useSettings().state.geminiKey)
 setTutorKey(() => useSettings().state.geminiKey)
 const FALLBACK = {
-  nokey: '句子發音需要 Gemini API Key（設定頁），先改用系統語音',
+  nokey: '這一句沒有預錄的語音，要 Gemini API Key 才能唸（設定頁）；先改用系統語音',
   quota: 'Gemini 語音每分鐘的上限到了，等幾秒再按一次',
   daily: '今天的句子語音額度用完了（台灣時間 16:00 重新計算）；單字發音不受影響',
   cap: 'Gemini 這個月的花費上限到了（AI Studio › Spend 可以調高），句子語音先暫停；單字發音不受影響',
   nomodel: '這把 Gemini Key 沒有可用的語音模型，句子先改用系統語音',
-  nofile: '單字音檔下載失敗（網路？），先改用系統語音'
+  nofile: '音檔下載失敗（網路？），先改用系統語音'
 }
 setFallbackNotifier(code => useToast().push(FALLBACK[code] || '語音產生失敗，先改用系統語音', { kind: 'warn', ms: 4200 }))
 

@@ -10,8 +10,11 @@ import { speechIsSilent } from '../src/lib/tts.js'
 import {
   setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsRequest, fadeEdges, readWav, stretch, tempoFor,
   setKeyProvider, speakAudio, prefetchAudio, cancelPrefetch, prefetchConfig,
-  quotaDay, requestsToday, resetAllowance, retryAfterMs, unlockAudio, prefetchQueue
+  quotaDay, requestsToday, resetAllowance, retryAfterMs, unlockAudio, prefetchQueue,
+  setRecorded, expectRecorded, hasRecorded, clipId, recordedUrl, pruneMadeClips, clearSpeechFiles
 } from '../src/lib/audioTts.js'
+import { sha1 } from '../src/lib/sha1.js'
+import { createHash } from 'node:crypto'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 let n = 0
@@ -40,11 +43,12 @@ ok(headwordOf('  Be. ') === 'be', 'case, spaces and end punctuation are ignored'
 ok(headwordOf('to be') === null, 'a phrase is not a headword (goes to Gemini)')
 ok(headwordOf('xyzzy') === null, 'an unknown word is not a headword')
 ok(headwordOf('') === null, 'empty is not a headword')
-ok(wordUrl('be').endsWith('audio/words/be.m4a'), 'file path')
+ok(wordUrl('be').endsWith('audio/w2/be.m4a'), 'file path (v7.2: w2 — the words recorded again in the sentences\' voice)')
 
 /* every headword has its file */
-const dir = join(root, 'public/audio/words')
-ok(existsSync(dir), 'public/audio/words exists (run scripts/build-word-audio.mjs on a Mac)')
+const dir = join(root, 'public/audio/w2')
+ok(existsSync(dir), 'public/audio/w2 exists (tools/voice/README.md)')
+ok(!existsSync(join(root, 'public/audio/words')), 'the old word files (the Mac\'s own voice) are gone')
 const files = new Set(readdirSync(dir))
 const missing = base.filter(w => !files.has(`${w.h}.m4a`)).map(w => w.h)
 ok(missing.length === 0, `every headword has audio — missing ${missing.length}: ${missing.slice(0, 10).join(', ')}`)
@@ -167,7 +171,7 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   const answer = Buffer.from(wav({ samples: speech, trailer: jumbf })).toString('base64')
   globalThis.fetch = async (url, init) => {
     url = String(url)
-    if (url.includes('/audio/words/')) { wordHits.push(url.split('/').pop()); return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(64) } }
+    if (url.includes('/audio/w2/')) { wordHits.push(url.split('/').pop()); return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(64) } }
     if (url.includes('?pageSize')) return { ok: true, status: 200, json: async () => ({ models: [{ name: 'models/gemini-3.8-flash-tts' }] }) }
     const body = JSON.parse(init.body)
     const text = body.contents[0].parts[0].text
@@ -480,6 +484,108 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   const s0 = Date.now()
   ok(await speakAudio('Day M1.') === true && Date.now() - s0 < 4000, `a clip that never reports its end is over after its length and a margin (${Date.now() - s0} ms)`)
   c.createBufferSource = realSource
+}
+
+/* v7.2.0 — recorded sentences: a text the app holds is a static file, and Gemini is not asked */
+{
+  const sleep = ms => new Promise(r => setTimeout(r, ms))
+  for (const t of ['', 'abc', 'normal\nAt ten o’clock.', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'é“quoted”一二三'.repeat(9)]) {
+    ok(sha1(t) === createHash('sha1').update(t, 'utf8').digest('hex'), `sha1 agrees with node:crypto (${t.length} chars)`)
+  }
+  ok(clipId('normal', 'A b.') !== clipId('second', 'A b.') && /^[0-9a-f]{12}$/.test(clipId('normal', 'A b.')), 'a clip is named after its voice and its text')
+  ok(/audio\/s\/[0-9a-f]{2}\/[0-9a-f]{12}\.m4a$/.test(recordedUrl(clipId('normal', 'A b.'))) && recordedUrl('abcdef012345').includes('/ab/abcdef012345'), 'and filed under its first two characters')
+
+  const REC = 'The passport is in my black bag.'
+  const REC2 = 'At ten o’clock.'           // recorded in the second voice only
+  const GONE = 'This clip is listed but its file is missing.'
+  const LIVE = 'Something the talk partner just said.'
+  const index = list => Buffer.from(list.map(([v, t]) => clipId(v, t)).sort().join(''), 'hex').toString('base64')
+  const files = []      // static files fetched
+  const asked = []      // sentences Gemini was asked for
+  globalThis.fetch = async (url, init) => {
+    url = String(url)
+    if (/\/audio\/(s|w2)\//.test(url)) {
+      files.push(url)
+      await sleep(5)
+      if (url === recordedUrl(clipId('normal', GONE))) return { ok: false, status: 404 }
+      return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(64) }
+    }
+    if (url.includes('?pageSize')) return { ok: true, status: 200, json: async () => ({ models: [{ name: 'models/gemini-3.8-flash-tts' }] }) }
+    asked.push(JSON.parse(init.body).contents[0].parts[0].text)
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: Buffer.from(wav({ samples: speech })).toString('base64') } }] } }] }) }
+  }
+  resetAllowance()
+  cancelPrefetch()
+  Object.assign(prefetchConfig, { budget: 1e6, lazyBudget: 1e6, planBudget: 1e6, perMinute: 1e6, planPerMinute: 1e6, parallel: 2 })
+  const fileOf = (v, t) => files.filter(u => u === recordedUrl(clipId(v, t))).length
+
+  // without an index nothing changes (every check above ran that way)
+  ok(!hasRecorded(REC) && hasRecorded('be'), 'no index: only headwords have files')
+  setRecorded(index([['normal', REC], ['second', REC2], ['normal', GONE]]))
+  ok(hasRecorded(REC) && hasRecorded(`  ${REC} `) && !hasRecorded(LIVE), 'with the index, a recorded sentence is known — and one that is not')
+  ok(!hasRecorded(REC2) && hasRecorded(REC2, 1.12) && !hasRecorded(REC, 1.12), 'the second speaker has recordings of its own')
+
+  // no key at all: a recorded sentence still plays, and nothing is asked of Gemini
+  setKeyProvider(() => '')
+  ok(await speakAudio(REC) === true && fileOf('normal', REC) === 1 && asked.length === 0 && requestsToday() === 0, 'a recorded sentence plays from its file: no key, no request, nothing counted')
+  ok(await speakAudio(REC) === true && fileOf('normal', REC) === 1, '… and is fetched once')
+  ok(await speakAudio(REC2, { pitch: 1.12 }) === true && fileOf('second', REC2) === 1 && asked.length === 0, 'the second voice plays its own file')
+  ok(await speakAudio(LIVE).then(() => 'played', e => e.code) === 'nokey', 'what is not recorded still needs the key (and says so)')
+  ok(await speakAudio(LIVE, { recordedOnly: true }).then(() => 'played', e => e.code) === 'nofile' && asked.length === 0, 'a caller that only wants recordings is told there is none, without a request')
+
+  setKeyProvider(() => 'test-key')
+  ok(await speakAudio(LIVE) === true && asked.join() === LIVE, '… and with the key Gemini makes it, as before')
+  // a listed clip whose file will not load: Gemini, as before 7.2 — unless only the recording was wanted
+  ok(await speakAudio(GONE, { recordedOnly: true }).then(() => 'played', e => e.code) === 'nofile' && asked.length === 1, 'a recording that will not load is reported to a recordings-only caller')
+  ok(await speakAudio(GONE) === true && asked.at(-1) === GONE, '… and otherwise made by Gemini')
+
+  // prefetching: recorded clips are fetched at once and never enter the paced lanes
+  const A = 'Recorded A.'; const B = 'Recorded B.'; const C = 'Recorded C.'; const D = 'Not recorded D.'
+  setRecorded(index([['normal', A], ['normal', B], ['normal', C]]))
+  let before = asked.length
+  Object.assign(prefetchConfig, { perMinute: 0 })   // nothing may be asked of Gemini this minute
+  prefetchAudio([A, D, { text: B }], { urgent: true })
+  ok(prefetchQueue().urgent === 1, 'only the sentence without a recording is queued for Gemini')
+  await sleep(60)
+  ok(fileOf('normal', A) === 1 && fileOf('normal', B) === 1 && asked.length === before, 'recorded clips are fetched whatever the pace allows')
+  before = files.length
+  ok(await speakAudio(A) === true && files.length === before, 'a prefetched recording plays without another fetch')
+  cancelPrefetch()
+  // the day plan: fetched onto the device (the worker keeps it), not held; a recordings-only device skips the rest
+  prefetchAudio([C, D], { plan: true, recordedOnly: true })
+  await sleep(60)
+  ok(fileOf('normal', C) === 1 && prefetchQueue().plan === 0 && asked.length === before - before + asked.length, 'the day plan warms recorded clips; a recordings-only device queues nothing else')
+  prefetchAudio([C], { plan: true })
+  await sleep(30)
+  ok(fileOf('normal', C) === 1, '… once')
+  Object.assign(prefetchConfig, { perMinute: 1e6 })
+
+  // the index arrives after the first screen asked: decisions wait for it instead of going to Gemini
+  const E = 'Recorded E, asked before the index came.'
+  setRecorded(null)
+  expectRecorded()
+  before = asked.length
+  prefetchAudio([E], { urgent: true })
+  const playing = speakAudio(E)
+  await sleep(40)
+  ok(asked.length === before && prefetchQueue().urgent === 0, 'while the index is on its way nothing is asked of Gemini')
+  setRecorded(index([['normal', E]]))
+  ok(await playing === true && asked.length === before && fileOf('normal', E) === 1, '… and when it is in, the recording plays')
+
+  // what Gemini made on this device before 7.2: clips of sentences that are recorded now are dropped, the rest kept
+  const kept = new Map()
+  const key = (voice, text) => `https://tts.invalid/${voice}/${encodeURIComponent(text)}`
+  for (const k of [key('Kore', A), key('Puck', REC2), key('Kore', LIVE), key('Kore', REC2), 'https://tts.invalid/Kore/%E0%A4%A']) kept.set(k, 1)
+  const deleted = []
+  globalThis.caches = {
+    open: async () => ({ keys: async () => [...kept.keys()].map(url => ({ url })), delete: async r => kept.delete(r.url), match: async () => undefined, put: async () => {} }),
+    delete: async name => { deleted.push(name); return true }
+  }
+  setRecorded(index([['normal', A], ['second', REC2]]))
+  ok(await pruneMadeClips() === 2 && !kept.has(key('Kore', A)) && !kept.has(key('Puck', REC2)), 'clips Gemini once made of sentences that are recorded now are removed from the device')
+  ok(kept.has(key('Kore', LIVE)) && kept.has(key('Kore', REC2)) && kept.size === 3, '… a clip of a text that is not recorded (or not in that voice) stays, and a broken key is left alone')
+  ok(await clearSpeechFiles() === true && deleted.join() === 'speech-audio,ngsl-tts-v2', 'the settings page can clear both kinds of speech file')
+  setRecorded(null)
 }
 
 console.log(`audio-tts: ${n} checks passed`)

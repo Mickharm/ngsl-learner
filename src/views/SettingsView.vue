@@ -13,7 +13,7 @@ import { useEssentials } from '@/stores/essentials'
 import { useParts } from '@/stores/parts'
 import { testConnection, listModels, resolveModel, aiPerf } from '@/lib/gemini'
 import { whenVoicesReady, englishVoices, speak, ttsSupported, ttsEngineSetting, setTtsEngine, activeEngine } from '@/lib/tts'
-import { requestsToday } from '@/lib/audioTts'
+import { requestsToday, deviceStorage, clearSpeechFiles } from '@/lib/audioTts'
 import { TOTAL_WORDS } from '@/config'
 import { soundEnabled, setSoundEnabled, sfx } from '@/lib/sfx'
 
@@ -94,6 +94,23 @@ function setEngine (v) {
 /** Gemini speech requests from this device today (v7.0.1; the day turns at 16:00 in Taiwan). */
 const ttsToday = ref(requestsToday())
 
+/* ---- v7.2: the speech files kept on this device ---- */
+const deviceUse = ref('—')
+const clearing = ref(false)
+async function readDeviceUse () {
+  const bytes = await deviceStorage()
+  deviceUse.value = bytes == null ? '—' : `${(bytes / 1048576).toFixed(1)} MB`
+}
+async function clearSpeech () {
+  clearing.value = true
+  const ok = await clearSpeechFiles()
+  await readDeviceUse()
+  clearing.value = false
+  if (ok) toast.info('語音檔清掉了，之後要聽的時候會再下載')
+  else toast.error('清不掉（瀏覽器不允許），可以到系統設定清除網站資料')
+}
+onMounted(readDeviceUse)
+
 /* ---- voices ---- */
 const voices = ref([])
 onMounted(async () => {
@@ -114,7 +131,10 @@ function previewVoice () {
   speak(TEST_PHRASE, {
     rate: s.value.ttsRate,
     voiceURI: s.value.ttsVoiceURI,
-    leadIn: s.value.ttsLeadIn
+    leadIn: s.value.ttsLeadIn,
+    // the voice menu and the lead-in are about the device's own voice: where that voice is in use, test it
+    // (v7.2 — the phrase has a recording too, which is what an audio-engine device plays)
+    own: engineNow.value !== 'audio'
   })
 }
 
@@ -403,18 +423,28 @@ async function checkUpdate () {
         <div class="field">
           <label class="label zh" for="engine">發音來源</label>
           <select id="engine" class="input" :value="engine" @change="setEngine($event.target.value)">
-            <option value="auto">自動（iOS 27 改用音檔）</option>
-            <option value="system">系統語音</option>
-            <option value="audio">音檔</option>
+            <option value="auto">自動（預錄音檔優先）</option>
+            <option value="system">只用系統語音</option>
+            <option value="audio">音檔（沒預錄的句子用 Gemini）</option>
           </select>
           <p class="note zh">
-            目前使用：<strong>{{ engineNow === 'audio' ? '音檔' : '系統語音' }}</strong>。
-            iOS 27 的 Safari 網頁語音會「有在唸但沒有聲音」，所以改播音檔：單字是預錄的，
-            句子用 Gemini 產生（需要 API Key，每句只產生一次、存在這台裝置）。
-            音檔模式下語速只分「一般／慢」（語速調到 0.85 以下才會放慢），下面的語音選單與前置留白不適用。
+            目前使用：<strong>{{ engineNow === 'audio' ? '預錄音檔，沒預錄的句子用 Gemini' : engine === 'system' ? '系統語音' : '預錄音檔，沒預錄的句子用系統語音' }}</strong>。
+            App 裡固定的內容——單字、例句、搭配詞、文法、故事、聽力，約兩萬段——都是預錄的，不需要 API Key，也不用等。
+            只有 AI 臨時寫的句子（對話的回覆、短文、自訂情境）沒有預錄：iOS 27 的 Safari 網頁語音「有在唸但沒有聲音」，
+            所以在 iOS 27 這些句子用 Gemini 產生（需要 API Key，每句只產生一次、存在這台裝置），其他裝置用系統語音。
+            音檔的語速只分「一般／慢」（語速調到 0.85 以下才會放慢）；下面的語音選單與前置留白只影響系統語音。
           </p>
+          <div class="kv">
+            <span class="label zh">這台裝置上存的資料</span>
+            <span class="kv__v num">{{ deviceUse }}</span>
+          </div>
+          <p class="note zh">
+            聽過的語音會留在這台裝置上（重新整理、關掉再開都還在，沒有網路也能播），不會一次全部下載，一段平均 8 KB。
+            清除不影響學習紀錄，下次要聽的時候會再下載。
+          </p>
+          <button class="btn btn--ghost btn--sm zh" :disabled="clearing" @click="clearSpeech">清除這台裝置上的語音檔</button>
           <p v-if="engineNow === 'audio'" class="note zh">
-            今天這台裝置產生了 <strong class="num">{{ ttsToday }}</strong> 句語音（台灣時間 16:00 重新計算）。
+            今天這台裝置向 Gemini 要了 <strong class="num">{{ ttsToday }}</strong> 句語音（台灣時間 16:00 重新計算；預錄的不算）。
             Gemini 語音每個模型一天 100 句、每分鐘 10 句；預先準備最多用到 70 句，其餘留給你按的時候，
             一個模型用完會自動換下一個。
           </p>

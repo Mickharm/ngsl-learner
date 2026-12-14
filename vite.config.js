@@ -73,10 +73,12 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            // v6.2.0: headword audio, fetched on first play, then offline
-            urlPattern: /\/audio\/words\/[a-z]+\.m4a$/,
+            // v6.2.0: headword audio, fetched on first play, then offline.
+            // v7.2.0: recorded again (w2/), and every fixed sentence with them (s/):
+            // about 20,000 small files, kept on the device as they are met
+            urlPattern: /\/audio\/(w2\/[a-z]+|s\/[0-9a-f]{2}\/[0-9a-f]{12})\.m4a$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'word-audio', expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 365 } }
+            options: { cacheName: 'speech-audio', expiration: { maxEntries: 24000, maxAgeSeconds: 60 * 60 * 24 * 365, purgeOnQuotaError: true } }
           },
           {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,

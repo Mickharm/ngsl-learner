@@ -9,8 +9,9 @@
  * the app does to the utterance can help; the audio has to be produced
  * elsewhere and played through Web Audio, which works.
  *
- *  - Headwords (all 2801): pre-recorded files, public/audio/words/<w>.m4a,
- *    built with scripts/build-word-audio.mjs. Instant, offline once cached.
+ *  - Headwords (all 2801): pre-recorded files — public/audio/words/<w>.m4a from
+ *    the Mac's `say` until v7.2.0, public/audio/w2/ since (see "Recorded
+ *    sentences" below). Instant, offline once cached.
  *  - Anything else (examples, stories, articles, dialogues): Gemini TTS with
  *    the learner's own key, cached per device in Cache Storage so a sentence
  *    costs one request ever. Without a key, or out of quota, the caller falls
@@ -40,7 +41,22 @@
  * is on screen. The learner's key has quota to spare, so a clip that is never
  * played is an accepted cost. A tap and a prefetch of the same clip share one
  * request; a tap never queues behind prefetching.
+ *
+ * ── Recorded sentences (v7.2.0) ────────────────────────────────────────────
+ * Every text the app itself holds — the dictionary's sentences and phrases,
+ * the grammar points, the stories, the listening items, the talk scripts,
+ * and the 2801 headwords again — is now recorded ahead on the Mac with an
+ * open model (Kokoro-82M, voice "Heart"; the second speaker is "Michael") and
+ * served as a static file: tools/voice/ makes them, src/data/recorded.js
+ * lists them. A text with a recording never reaches Gemini: no key, no
+ * quota, no wait, the same voice on every device. Gemini is left with what
+ * is written on the spot (the talk partner's replies, an article, a custom
+ * scene). Why: three learners on one key made each sentence three times, the
+ * month's spending cap was reached on 2026-12-11 and every sentence fell
+ * back to the phone's own voice, which the learners find poor.
  */
+import { sha1 } from './sha1.js'
+
 const BASE = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models'
 /** v2: v1 entries have the spoken instruction and the static baked in. */
@@ -89,7 +105,10 @@ let cappedUntil = 0
 export function resetAllowance () { save(COUNT_KEY, null); save(SPENT_KEY, null); save(MODELS_KEY, null); recent.length = 0; namesMemo = null; resting.clear(); cappedUntil = 0 }
 const VOICES = { normal: 'Kore', second: 'Puck' }
 
-if (typeof caches !== 'undefined') caches.delete('ngsl-tts-v1').catch(() => {})
+if (typeof caches !== 'undefined') {
+  caches.delete('ngsl-tts-v1').catch(() => {})
+  caches.delete('word-audio').catch(() => {})   // v7.2: the worker's cache of the old word files
+}
 
 let headwords = new Set()
 /** Called once from main.js; kept out of imports so Node tests can load this file. */
@@ -124,7 +143,111 @@ export function headwordOf (text) {
   return headwords.has(w) ? w : null
 }
 
-export function wordUrl (w) { return `${BASE}audio/words/${w}.m4a` }
+/** v7.2: `w2` — recorded again in the sentences' voice; `words/` held the Mac's Samantha. */
+export function wordUrl (w) { return `${BASE}audio/w2/${w}.m4a` }
+
+/* ---------- recorded sentences (v7.2.0) ---------- */
+
+let recorded = null       // Set of clip ids, or null: no index (tests, or it failed to load)
+let recSettled = true     // false between expectRecorded() and setRecorded()
+const recWaiters = []
+const recIdMemo = new Map()
+/** main.js: the index is on its way (its own chunk); what to fetch is decided once it is here. */
+export function expectRecorded () { recSettled = false }
+/** The index: base64 of the clip ids, 6 bytes each (src/data/recorded.js). '' or null: none. */
+export function setRecorded (b64) {
+  recorded = null
+  recIdMemo.clear()
+  if (b64) {
+    try {
+      const bin = atob(b64)
+      const set = new Set()
+      for (let i = 0; i + 6 <= bin.length; i += 6) {
+        let h = ''
+        for (let j = 0; j < 6; j++) h += bin.charCodeAt(i + j).toString(16).padStart(2, '0')
+        set.add(h)
+      }
+      recorded = set
+    } catch { recorded = null }
+  }
+  recSettled = true
+  for (const f of recWaiters.splice(0)) f()
+  // once the first screen has what it needs: drop what this device no longer has a use for
+  if (recorded && typeof window !== 'undefined') setTimeout(() => { pruneMadeClips() }, 8000)
+}
+
+/**
+ * v7.2: the clips Gemini made on this device for sentences that are recorded
+ * now. Nothing asks for them again, and they are raw samples — about 48 KB a
+ * second, six times a recording. Clips of texts that are not recorded (a talk
+ * reply, an article) stay: making them again would cost a request.
+ * Returns how many were removed. Exported for tests.
+ */
+export async function pruneMadeClips () {
+  if (!recorded || typeof caches === 'undefined') return 0
+  let n = 0
+  try {
+    const cache = await caches.open(CACHE)
+    for (const req of await cache.keys()) {
+      const m = String(req?.url || req).match(/^https:\/\/tts\.invalid\/([^/]+)\/(.*)$/)
+      if (!m) continue
+      let text = ''
+      try { text = decodeURIComponent(m[2]) } catch { continue }
+      if (recordedIdOf(text, m[1] === VOICES.second ? 1.12 : 1) && await cache.delete(req)) n++
+    }
+  } catch { /* private mode: nothing was kept */ }
+  return n
+}
+
+/** What this site keeps on this device, in bytes — speech files are most of it. null: the browser will not say. */
+export async function deviceStorage () {
+  try { return (await navigator.storage.estimate()).usage ?? null } catch { return null }
+}
+
+/**
+ * Remove every speech file kept on this device: the recordings fetched so far
+ * (the service worker's `speech-audio`) and the clips Gemini made. Nothing is
+ * lost — a clip is fetched, or made, again the next time it is needed.
+ */
+export async function clearSpeechFiles () {
+  decoded.clear()
+  ready.clear()
+  readyBytes = 0
+  onDevice.clear()
+  warmed.clear()
+  let ok = true
+  for (const name of ['speech-audio', CACHE]) {
+    try { await caches.delete(name) } catch { ok = false }
+  }
+  return ok
+}
+const recordedReady = () => (recSettled ? Promise.resolve() : new Promise(resolve => recWaiters.push(resolve)))
+/** The name of a clip: what it says and in which voice ('normal' | 'second'). tools/voice/ uses the same rule. */
+export function clipId (voice, text) { return sha1(`${voice}\n${text}`).slice(0, 12) }
+const recVoice = (pitch = 1) => (pitch > 1.05 ? 'second' : 'normal')
+/** The recording of `text` (trimmed) at this pitch's voice, or null. */
+function recordedIdOf (text, pitch) {
+  if (!recorded) return null
+  const voice = recVoice(pitch)
+  const k = `${voice}\n${text}`
+  let id = recIdMemo.get(k)
+  if (id === undefined) {
+    id = clipId(voice, text)
+    if (!recorded.has(id)) id = null
+    recIdMemo.set(k, id)
+    if (recIdMemo.size > 4000) recIdMemo.delete(recIdMemo.keys().next().value)
+  }
+  return id
+}
+export function recordedUrl (id) { return `${BASE}audio/s/${id.slice(0, 2)}/${id}.m4a` }
+/**
+ * Is there a file for this text — a headword's, or a recorded sentence's?
+ * Synchronous (lib/tts.js asks inside the tap); false until the index is in.
+ */
+export function hasRecorded (text, pitch = 1) {
+  const t = String(text || '').trim()
+  return !!t && (!!headwordOf(t) || !!recordedIdOf(t, pitch))
+}
 
 const decoded = new Map()   // url/key → AudioBuffer, small LRU
 function remember (k, buf) {
@@ -171,8 +294,8 @@ async function decode (bytes) {
   })
 }
 
-function wordData (w) {
-  const url = wordUrl(w)
+/** A static audio file (a headword, a recorded sentence): its bytes, fetched once. */
+function fileData (url) {
   if (ready.has(url)) return Promise.resolve(ready.get(url))
   return once(url, async () => {
     const res = await fetch(url).catch(() => { throw new AudioTtsError('nofile', 'network') })
@@ -181,13 +304,37 @@ function wordData (w) {
   })
 }
 
-async function wordBuffer (w) {
-  const url = wordUrl(w)
+async function fileBuffer (url) {
   if (decoded.has(url)) return decoded.get(url)
-  const d = await wordData(w)
+  const d = await fileData(url)
   const buf = await decode(d.bytes.slice(0))   // decoding detaches what it is given
   drop(url)
   return remember(url, buf)
+}
+const wordData = w => fileData(wordUrl(w))
+const wordBuffer = w => fileBuffer(wordUrl(w))
+
+/**
+ * The day plan's recorded clips: fetched so that the service worker keeps
+ * them on the device, a few at a time, and not held in memory.
+ */
+const warmed = new Set()
+const warmQueue = []
+let warming = 0
+function warmFile (url) {
+  if (warmed.has(url) || decoded.has(url) || ready.has(url)) return
+  warmed.add(url)
+  warmQueue.push(url)
+  pumpWarm()
+}
+function pumpWarm () {
+  while (warming < 4 && warmQueue.length) {
+    const url = warmQueue.shift()
+    warming++
+    Promise.resolve().then(() => fetch(url)).then(r => (r && r.ok && r.arrayBuffer ? r.arrayBuffer() : null))
+      .catch(() => { warmed.delete(url) })
+      .finally(() => { warming--; pumpWarm() })
+  }
 }
 
 /* ---------- what Gemini sends back ---------- */
@@ -679,10 +826,14 @@ function unqueue (key) {
  *    than what scrolled past), in order within one screenful. `lazy` (a
  *    button merely on screen) has the smaller daily budget.
  *
- * Headword files are small static files and are simply fetched. Failures are
- * silent here; the same clip asked for by a tap reports its own.
+ * Headword files and recorded sentences (v7.2) are small static files and are
+ * simply fetched; `recordedOnly` stops there (a device that speaks the rest
+ * with its own voice). Failures are silent here; the same clip asked for by a
+ * tap reports its own.
  */
-export function prefetchAudio (items, { urgent = false, lazy = false, plan = false } = {}) {
+export function prefetchAudio (items, { urgent = false, lazy = false, plan = false, recordedOnly = false } = {}) {
+  // which texts have a recording is not known yet (the index is a chunk of its own): decide when it is
+  if (!recSettled) { recordedReady().then(() => prefetchAudio(items, { urgent, lazy, plan, recordedOnly })); return }
   const name = urgent ? 'urgent' : plan ? 'plan' : 'normal'
   const kind = urgent ? 'urgent' : plan ? 'plan' : lazy ? 'lazy' : 'normal'
   for (const it of items) {
@@ -694,6 +845,15 @@ export function prefetchAudio (items, { urgent = false, lazy = false, plan = fal
       if (!plan && !decoded.has(wordUrl(w))) wordData(w).catch(() => {})
       continue
     }
+    // v7.2: a recorded sentence is a static file too — no key, no budget, no pacing
+    const rec = recordedIdOf(text, it && it.pitch)
+    if (rec) {
+      const url = recordedUrl(rec)
+      if (plan) warmFile(url)
+      else if (!decoded.has(url)) fileData(url).catch(() => {})
+      continue
+    }
+    if (recordedOnly) continue   // system speech says the rest (lib/tts.js)
     const voice = voiceFor(it && it.pitch)
     const key = cacheKey(voice, text)
     if (decoded.has(key) || ready.has(key) || pending.has(key) || onDevice.has(key)) continue
@@ -781,10 +941,22 @@ export async function speakAudio (text, opts = {}) {
   stopAudio()
   const mine = gen
   const w = headwordOf(text)
+  const t = String(text).trim()
   const t0 = Date.now()
-  let buf = w ? await wordBuffer(w) : await geminiBuffer(String(text).trim(), opts)
+  if (!w) await recordedReady()
+  const rec = w ? null : recordedIdOf(t, opts.pitch)
+  let buf
+  if (w) buf = await wordBuffer(w)
+  else if (rec) {
+    // a recording that will not load (offline and never fetched): as before 7.2 —
+    // unless the caller only wanted the recording (lib/tts.js: its own voice says it then)
+    buf = await fileBuffer(recordedUrl(rec)).catch(err => { if (opts.recordedOnly) throw err; return geminiBuffer(t, opts) })
+  } else {
+    if (opts.recordedOnly) throw new AudioTtsError('nofile')
+    buf = await geminiBuffer(t, opts)
+  }
   // the self-play run measures how long each play waited (scripts/play.mjs, AUDIO=1)
-  if (typeof window !== 'undefined' && window.__ttsTrace) window.__ttsTrace.push({ text: String(text).slice(0, 60), word: !!w, waited: Date.now() - t0, at: location.hash })
+  if (typeof window !== 'undefined' && window.__ttsTrace) window.__ttsTrace.push({ text: String(text).slice(0, 60), word: !!w, recorded: !!rec, waited: Date.now() - t0, at: location.hash })
   // a newer tap (or a stop) arrived while this one was fetching
   if (mine !== gen) return false
   const tempo = tempoFor(opts.rate)
