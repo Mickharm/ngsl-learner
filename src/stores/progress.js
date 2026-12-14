@@ -8,6 +8,7 @@ import {
   ladderOf, isV2, easeToDifficulty, V2_BASE, reviewedToday
 } from '@/lib/wordsrs'
 import { measuredRetention } from '@/lib/pacing'
+import { placementStamps, metForStage } from '@/lib/lane'
 import { recordConfusion, topConfusions, settleConfusion, pruneConfusions, contrastRound, isRealConfusion } from '@/lib/confusion'
 import { recordPart2, missedPart2 } from '@/lib/part2'
 import { streakWithRest } from '@/lib/exam'
@@ -63,6 +64,12 @@ function cardToRow (c, userId) {
     introduced_at: c.introducedAt ? new Date(c.introducedAt).toISOString() : null
   }
 }
+
+/**
+ * The kinds of error_log row the notebook reads (open rows). Anything else is
+ * a detail row (logDetail) and is never loaded as an open mistake.
+ */
+const OPEN_KINDS = Object.freeze(['word', 'cloze', 'listen', 'grammar', 'article', 'write', 'parts', 'essential'])
 
 export const useProgress = defineStore('progress', () => {
   const auth = useAuth()
@@ -347,6 +354,7 @@ export const useProgress = defineStore('progress', () => {
     const { data } = await supabase
       .from('error_log').select('*')
       .eq('user_id', auth.userId)
+      .in('kind', OPEN_KINDS)
       .is('resolved_at', null)
       .order('created_at', { ascending: false })
       .limit(300)
@@ -434,16 +442,20 @@ export const useProgress = defineStore('progress', () => {
           .upsert([...byWord.values()], { onConflict: 'user_id,word_id' })
         if (error) throw error
       }
+      // v7.3: each kind comes off the queue as soon as its own rows are in. They used to be settled
+      // together after all three inserts, so an error_log insert that failed sent the review_log rows
+      // of the same batch again on every retry (duplicate reviews in the statistics).
+      await settle(batch.filter(i => i.kind === 'card' || i.kind === 'card-delete'))
       if (logRows.length) {
         const { error } = await supabase.from('review_log').insert(logRows)
         if (error) throw error
       }
+      await settle(batch.filter(i => i.kind === 'review'))
       if (errRows.length) {
         const { error } = await supabase.from('error_log').insert(errRows)
         if (error) throw error
       }
-      // sent: off the queue now, so a failure below cannot insert these rows twice
-      await settle(batch.filter(i => i.kind !== 'day'))
+      await settle(batch.filter(i => i.kind === 'error'))
 
       // the newest item of each day; items from before 7.0.5 carry no day (they mean today)
       const days = new Map()
@@ -484,6 +496,9 @@ export const useProgress = defineStore('progress', () => {
   }
 
   const seenIds = computed(() => new Set(cards.value.keys()))
+
+  /** v7.3: the instants a placement test wrote its cards at (lib/lane.js) — those words were not met in a lesson. */
+  const placedAt = computed(() => placementStamps(cards.value.values()))
 
   const dueCards = computed(() => {
     const t = now.value
@@ -529,9 +544,10 @@ export const useProgress = defineStore('progress', () => {
       let graduated = 0
       for (let id = from; id <= to; id++) {
         const c = cards.value.get(id)
-        // Answered correctly at least once after being introduced — a word
-        // that was only ever shown does not open the next stage.
-        if (c && c.state === STATE.REVIEW && ladderOf(c) >= 1) graduated++
+        // Answered at least once after being introduced — a word that was
+        // only ever shown does not open the next stage. v7.3: a word missed
+        // later still counts as met (lib/lane.js metForStage).
+        if (c && metForStage(c, ladderOf(c))) graduated++
       }
       if (graduated / STAGE_SIZE >= STAGE_UNLOCK_RATIO && to < 2801) stage++
       else break
@@ -627,7 +643,7 @@ export const useProgress = defineStore('progress', () => {
    * Call this once per word per sitting — repeats inside a sitting are
    * practice and must not reach the scheduler.
    */
-  function gradeCard (wordId, grade, { mode = 'card', elapsedMs = null, level, keepRung = false, hold = false, cause = '', given = '', confusedWith = null } = {}) {
+  function gradeCard (wordId, grade, { mode = 'card', elapsedMs = null, level, keepRung = false, hold = false, cause = '', given = '', confusedWith = null, task = '', sent = '', hinted = false, guessed = false, unknown = false } = {}) {
     const existing = cards.value.get(wordId) || newCard(wordId)
     // The word has had today's review already: this answer is practice. It
     // changes nothing in the schedule and nothing in the day's counts.
@@ -660,6 +676,14 @@ export const useProgress = defineStore('progress', () => {
       if (cause) payload.cause = cause
       if (given) payload.given = String(given).slice(0, 40)
       if (confusedWith) payload.other = confusedWith
+      // v7.3: what the answer event already knew and the row used to drop — for the analysis between
+      // content updates (which kind of task, on which sentence, guessed or hinted, how long it took)
+      if (task) payload.task = String(task)
+      if (sent) payload.sent = String(sent)
+      if (hinted) payload.hinted = 1
+      if (guessed) payload.guessed = 1
+      if (unknown) payload.unknown = 1
+      if (Number.isFinite(elapsedMs)) payload.ms = Math.round(elapsedMs)
       logError('word', String(wordId), payload)
     }
     return updated
@@ -728,6 +752,23 @@ export const useProgress = defineStore('progress', () => {
     errors.value = [{ ...row, id: `local-${Date.now()}-${Math.random()}` }, ...errors.value]
     if (kind === 'word' || kind === 'listen') missLog.value = [{ ...row, local: true }, ...missLog.value]
     enqueue({ kind: 'error', row })
+  }
+
+  /**
+   * v7.3 — a detail for the analysis between content updates, not a mistake
+   * to work off: which grammar item was missed and what was picked, which
+   * Part 2 trap caught the learner. Written ALREADY RESOLVED and kept out of
+   * `errors`: the notebook loads the newest 300 open rows, and open rows that
+   * nothing ever closes push the real ones out of that window (it happened
+   * with listening misses, see listenErrors). The payload is copied to plain
+   * values — a reactive object in the outbox makes the whole write fail.
+   */
+  function logDetail (kind, refId, payload = {}) {
+    if (OPEN_KINDS.includes(kind)) return
+    let plain = {}
+    try { plain = JSON.parse(JSON.stringify(payload)) } catch { return }
+    const at = new Date().toISOString()
+    enqueue({ kind: 'error', row: { kind, ref_id: String(refId), payload: plain, created_at: at, resolved_at: at } })
   }
 
   async function resolveError (id) {
@@ -902,6 +943,31 @@ export const useProgress = defineStore('progress', () => {
     if (auth.userId) idbPut(STORE.META, plain(next), `part2:${auth.userId}`)
   }
 
+  /**
+   * v7.3: this word's misses of the last `days` days BEFORE TODAY — how many,
+   * and what was answered instead. From missLog (resolved or not): a word got
+   * right once in between is still a word that keeps being missed. Decides
+   * whether the tutor is asked at once (lib/tutor.js tutorTriage) and what it
+   * is told. Today's own misses are left out: a word missed in the review is
+   * asked once more at the end of the same sitting, and that second miss, two
+   * minutes after the first, is not "missed again in two weeks".
+   */
+  function recentMisses (wordId, days = 14) {
+    const day0 = new Date(now.value); day0.setHours(0, 0, 0, 0)
+    const until = day0.getTime()
+    const since = until - days * 86400000
+    const given = []
+    let n = 0
+    for (const e of missLog.value) {
+      if (e.kind !== 'word' || Number(e.ref_id) !== Number(wordId)) continue
+      const at = Date.parse(e.created_at)
+      if (!(at >= since && at < until)) continue
+      n++
+      if (e.payload?.given) given.push(String(e.payload.given))
+    }
+    return { n, given }
+  }
+
   /** Clear the open word-level errors once a word is answered well again. */
   function clearWordErrors (wordId) {
     const open = errors.value.filter(
@@ -945,19 +1011,20 @@ export const useProgress = defineStore('progress', () => {
     await idbClear(STORE.CARDS)
     await idbDelete(STORE.META, `confusions:${auth.userId}`)
     await idbDelete(STORE.META, `part2:${auth.userId}`)
+    await idbDelete(STORE.META, `grammarLog:${auth.userId}`)
   }
 
   return {
-    cards, today, history, errors, loaded, syncing,
+    cards, today, history, errors, loaded, syncing, placedAt,
     now, dayKey, tick, wake, refresh,
     reviews, retention30, retention7, weakestIds,
     listenErrors, unitErrors, resolveErrorsFor, clearListenErrors,
-    missLog, leeches,
+    missLog, leeches, recentMisses,
     confusions, confusedPairs, drillablePairs, noteConfusion, settlePair, part2Log, part2Missed, notePart2,
     seenIds, dueCards, learningCards, stats, unlockedStage, streak, dayAccuracy,
     troubleWords, troubleWordIds, questionErrors, mistakeCount, clearWordErrors,
     load, loadDay, loadHistory, loadErrors, flush,
-    cardOf, newCandidates, clearUntouchedPrefill, gradeCard, markKnown, bumpDay, setDay,
+    cardOf, newCandidates, clearUntouchedPrefill, gradeCard, markKnown, bumpDay, setDay, logDetail,
     logError, resolveError, resetAll,
     retrievability: retrievabilityV2, hardness, daysBetween
   }

@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 import GRAMMAR, { GRAMMAR_BY_ID } from '@/data/grammar'
 import { newCard, schedule, GRADE, STATE, isMastered, gradeFromRatio, CONCEPT_SRS } from '@/lib/srs'
+import { pickGrammar, noteSlot } from '@/lib/grammarPlan'
+import { idbGet, idbPut, STORE } from '@/lib/idb'
 import { useAuth } from './auth'
 import { useProgress } from './progress'
 
@@ -21,9 +23,21 @@ export const useGrammar = defineStore('grammar', () => {
 
   const rows = ref(new Map())    // grammarId -> record
   const loaded = ref(false)
+  /**
+   * v7.3: the slots taken so far (lib/grammarPlan.js) — this learner, this
+   * device, like the confusion and 應答 records. Not in the settings row: that
+   * row is written whole, and a routine write from a phone that last read it
+   * days ago would put back old settings over newer ones. A second device
+   * that does not know the last turn opens a new point where a review was
+   * due; nothing is lost by that.
+   */
+  const slotLog = ref([])
+  const logKey = () => `grammarLog:${auth.userId}`
 
   async function load () {
+    slotLog.value = []
     if (!auth.userId) { loaded.value = true; return }
+    try { const saved = await idbGet(STORE.META, logKey()); if (Array.isArray(saved)) slotLog.value = saved } catch { /* no store: an empty log */ }
     // The essentials store shares this table; ids are g01… vs e01… so each
     // side filters by its own prefix rather than needing a second table.
     const { data } = await supabase
@@ -97,14 +111,15 @@ export const useGrammar = defineStore('grammar', () => {
    *
    * There is exactly one slot and it runs every other day, so "due reviews
    * always win" starves the syllabus: point 1 comes back, wins the slot, gets
-   * rescheduled, comes back again — and points 2-30 never open. A single due
-   * point therefore yields to a new one; the backlog takes the slot only once
-   * two or more points are actually waiting, which is when it is real.
+   * rescheduled, comes back again — and points 2-30 never open. v7.3: "a new
+   * point unless two are due" starved it just the same (two were always due);
+   * the slot now alternates new and review, and the review is the weakest due
+   * point (lib/grammarPlan.js).
    */
-  const todayPoint = computed(() => {
-    if (nextNew.value && dueList.value.length < 2) return nextNew.value
-    return dueList.value[0] || nextNew.value || null
-  })
+  const accuracyOf = id => { const r = rows.value.get(id); return r?.attempts ? r.correct / r.attempts : 1 }
+  const todayPoint = computed(() => pickGrammar({
+    due: dueList.value, next: nextNew.value, log: slotLog.value, accuracy: accuracyOf
+  }))
 
   const stats = computed(() => {
     let started = 0, mastered = 0, correct = 0, attempts = 0
@@ -120,13 +135,18 @@ export const useGrammar = defineStore('grammar', () => {
   /**
    * Record a completed drill set. `ratio` is the share answered correctly,
    * which maps onto the same four-grade scale the vocabulary cards use.
+   * `slot` (v7.3): this was the day's grammar slot — it takes a turn in the
+   * alternation. A point practised again from the notebook or the course list
+   * is graded all the same but takes no turn: it would otherwise count as the
+   * review, and the weakest point would lose its turn to a new one.
    */
-  function submit (grammarId, { correct, total }) {
+  function submit (grammarId, { correct, total, slot = true }) {
     const g = GRAMMAR_BY_ID[grammarId]
     if (!g) return null
 
     const grade = gradeFromRatio(correct, total)
 
+    const isNew = !rows.value.has(grammarId)
     const base = rows.value.get(grammarId) || { ...newCard(grammarId), grammarId, correct: 0, attempts: 0 }
     const scheduled = schedule(base, grade, Date.now(), CONCEPT_SRS)
     const rec = {
@@ -140,6 +160,11 @@ export const useGrammar = defineStore('grammar', () => {
     next.set(grammarId, rec)
     rows.value = next
     persist(rec)
+    // whose turn the next slot is (todayPoint)
+    if (slot) {
+      slotLog.value = noteSlot(slotLog.value, { id: grammarId, isNew, day: progress.dayKey })
+      if (auth.userId) idbPut(STORE.META, JSON.parse(JSON.stringify(slotLog.value)), logKey())
+    }
 
     progress.bumpDay({ grammar_correct: correct, grammar_total: total })
     if (grade === GRADE.AGAIN) progress.logError('grammar', grammarId, { correct, total })

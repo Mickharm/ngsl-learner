@@ -9,3 +9,4 @@ scripts/.checkpoint.json
 .shots/
 src/data/words.generated.json
 dist-dev
+dist-robot

@@ -108,9 +108,12 @@ const ENGINE_KEY = 'ngsl.ttsEngine'
  * Exported for scripts/test-audio-tts.mjs.
  */
 export function speechIsSilent (ua = '', touchPoints = 0) {
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)
   const v = Number((ua.match(/Version\/(\d+)/) || [])[1] || 0)
-  return ios && v >= 27
+  return isIOS(ua, touchPoints) && v >= 27
+}
+/** An iPhone or iPad, whatever the browser (an iPad reports itself as a Mac with a touch screen). */
+export function isIOS (ua = '', touchPoints = 0) {
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)
 }
 
 /** 'auto' | 'system' | 'audio' — per device, not synced. */
@@ -119,6 +122,14 @@ export function ttsEngineSetting () {
 }
 export function setTtsEngine (v) {
   try { v === 'auto' ? localStorage.removeItem(ENGINE_KEY) : localStorage.setItem(ENGINE_KEY, v) } catch { /* ignore */ }
+}
+/**
+ * v7.3: can this device's own voice be trusted to make a sound when a file fails? Not on iOS: 27 is silent,
+ * and whether this is 27 cannot always be read (another browser, the home-screen app). Asked only where
+ * files are the engine in use — there, on iOS, a clip that failed is reported as not played.
+ */
+function ownVoiceUnsure () {
+  return typeof navigator !== 'undefined' && isIOS(navigator.userAgent, navigator.maxTouchPoints || 0)
 }
 export function activeEngine () {
   const set = ttsEngineSetting()
@@ -132,6 +143,8 @@ export function activeEngine () {
  * works? Yes, unless system speech was chosen by hand in the settings.
  */
 const recordedFirst = () => ttsEngineSetting() === 'auto'
+/** Is there anything for this device to fetch ahead (the audio engine: everything; otherwise the recordings)? */
+export const prefetchesSpeech = () => activeEngine() === 'audio' || recordedFirst()
 
 /**
  * Get speech ready before it is asked for (v6.2.5). With the audio engine,
@@ -318,7 +331,7 @@ export function warmUpText (leadIn = 2) {
 }
 
 /** Queue one utterance and resolve when it finishes. Never awaits first. */
-function utter (text, { rate, voiceURI, pitch, volume, leadIn }) {
+function utter (text, { rate, voiceURI, pitch, volume, leadIn, onStart }) {
   return new Promise(resolve => {
     let keepalive = null
     let settled = false
@@ -371,6 +384,7 @@ function utter (text, { rate, voiceURI, pitch, volume, leadIn }) {
 
       lastAudioAt = Date.now()
       synth.speak(u)
+      try { onStart?.() } catch { /* the caller's */ }
     } catch {
       finish(false)
     }
@@ -381,17 +395,33 @@ function utter (text, { rate, voiceURI, pitch, volume, leadIn }) {
  * Speak a phrase. Resolves when speech ends (or immediately if unsupported).
  *
  * @param {string} text
- * @param {{rate?:number, voiceURI?:string, pitch?:number, volume?:number, leadIn?:number, own?:boolean}} opts
+ * @param {{rate?:number, voiceURI?:string, pitch?:number, volume?:number, leadIn?:number, own?:boolean, onStart?:Function, onSilent?:Function}} opts
  *   `own`: the device's own voice even where there is a recording (the settings page's voice test)
+ *   v7.3 — for a caller that must know whether its clip was HEARD (a listening item). The promise cannot
+ *   say: `false` is "stopped by a newer tap" as well as "nothing could be played", and `true` comes only
+ *   at the end, when the learner may long have answered.
+ *   `onStart`: sound is beginning now (a file starts playing; the device's own voice is handed the text).
+ *   `onSilent`: nothing could be played at all.
  */
 export function speak (text, opts = {}) {
   if (!text) return Promise.resolve(false)
   if (activeEngine() === 'audio') {
     // inside the tap: the context has to be resumed before any await
     unlockAudio()
-    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1 }).catch(err => {
+    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1, onStart: opts.onStart }).catch(err => {
       const code = err?.code || 'api'
       if (!told.has(code)) { told.add(code); onFallback(code) }
+      // v7.3: on iOS this engine is in use because the device's own voice makes no sound (27), or because the
+      // learner chose files (the documented route for other browsers on iOS, whose voice is just as silent).
+      // Handing a failed clip to that voice "played" nothing and reported success — a listening item was then
+      // marked wrong for a clip nobody heard. Whatever went wrong (the file would not load or decode, no
+      // key, a refused request): it did not play. Say so; the caller offers to try again.
+      if (ownVoiceUnsure()) {
+        if (code === 'nofile') told.delete(code)   // said every time: the toast asks for another tap
+        try { opts.onSilent?.() } catch { /* the caller's */ }
+        return false
+      }
+      // anywhere else (files chosen by hand on a computer): its own voice works, as before
       return speakSystem(text, opts)
     })
   }
@@ -401,14 +431,20 @@ export function speak (text, opts = {}) {
   if (!opts.own && recordedFirst() && hasRecorded(text, opts.pitch ?? 1)) {
     unlockAudio()
     try { if (synth && (synth.speaking || synth.pending)) synth.cancel() } catch { /* ignore */ }
-    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1, recordedOnly: true })
-      .catch(() => speakSystem(text, opts))
+    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1, recordedOnly: true, onStart: opts.onStart })
+      .catch(() => {
+        // v7.3: an iPhone on iOS 27 that the version test did not recognise lands here, and its own voice would
+        // "say" the clip in silence. A caller that has to know (it passed onSilent — a listening item) is told
+        // the clip did not play on ANY iOS device; on one whose voice does work, that costs a replay, not a mark.
+        if (opts.onSilent && ownVoiceUnsure()) { try { opts.onSilent() } catch { /* the caller's */ } return false }
+        return speakSystem(text, opts)
+      })
   }
   return speakSystem(text, opts)
 }
 
 function speakSystem (text, opts) {
-  if (!synth) return Promise.resolve(false)
+  if (!synth) { try { opts.onSilent?.() } catch { /* the caller's */ } return Promise.resolve(false) }
   stopAudio()   // v7.2: a recording may be playing on this device too
 
   const settings = {
@@ -416,7 +452,8 @@ function speakSystem (text, opts) {
     voiceURI: opts.voiceURI ?? '',
     pitch: opts.pitch ?? 1,
     volume: opts.volume ?? 1,
-    leadIn: opts.leadIn ?? 2
+    leadIn: opts.leadIn ?? 2,
+    onStart: opts.onStart
   }
 
   // Fast path — the common one, and the one the first tap has to stay on.

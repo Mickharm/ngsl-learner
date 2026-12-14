@@ -166,7 +166,10 @@ export function composeExam ({ now = Date.now(), cards, reviews = [], wordOf, fo
 
   const wordItem = (x, mode, i) => ({
     type: 'word', wordId: x.card.wordId, mode, level: ladderOf(x.card),
-    seed: seed + x.card.wordId * 7 + i, turn: (x.card.reps || 0) + 1
+    // v7.3: `reps`, not `reps + 1`. Answering the paper adds one to reps, so with `+ 1` the review after the
+    // paper asked the paper's own sentence again; now the paper uses the sentence whose turn it is and the
+    // next review moves on.
+    seed: seed + x.card.wordId * 7 + i, turn: (x.card.reps || 0)
   })
   const listenItems = [
     ...listen.map((x, i) => wordItem(x, 'listen', i)),
@@ -215,7 +218,8 @@ export const gradeOf = pct => GRADES.find(g => pct >= g.min) || GRADES[GRADES.le
 /**
  * Mark the paper.
  * @param {object} paper   composeExam()
- * @param {Array<{ section:string, index:number, correct:boolean, cause?:string, skipped?:boolean }>} answers
+ * @param {Array<{ section:string, index:number, correct:boolean, cause?:string, void?:boolean }>} answers
+ *   `void` (v7.3): a listening item whose sound could not be played — it is in neither side of the fraction
  */
 export function scoreExam (paper, answers) {
   const sections = {}
@@ -224,8 +228,9 @@ export function scoreExam (paper, answers) {
   for (const s of paper.sections) {
     const mine = answers.filter(a => a.section === s.key)
     const r = mine.filter(a => a.correct).length
-    sections[s.key] = [r, s.items.length]
-    right += r; total += s.items.length
+    const n = Math.max(0, s.items.length - mine.filter(a => a.void).length)
+    sections[s.key] = [r, n]
+    right += r; total += n
     for (const a of mine) if (!a.correct && a.cause) causes[a.cause] = (causes[a.cause] || 0) + 1
   }
   const pct = total ? Math.round((right / total) * 100) : 0

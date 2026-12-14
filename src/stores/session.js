@@ -7,14 +7,14 @@ import { useGrammar } from './grammar'
 import { useEssentials } from './essentials'
 import { useParts } from './parts'
 import { useAuth } from './auth'
-import { STATE } from '@/lib/srs'
 import { reviewedToday } from '@/lib/wordsrs'
-import { paceToday } from '@/lib/pacing'
+import { paceToday, PACE_VERSION, reopensLesson } from '@/lib/pacing'
+import { laneDue, orderReviews } from '@/lib/lane'
 import { listenTargets } from '@/lib/listening'
 import { scoped, adopt } from '@/lib/userScope'
 import { examState, isLastClassDay, pullForward } from '@/lib/exam'
-import { prefetch, activeEngine } from '@/lib/tts'
-import { dayAudioPlan, reviewSentences, learnTiers, partsWords, grammarSentences, storySentences, listenSentences } from '@/lib/dayAudio'
+import { prefetch, prefetchesSpeech } from '@/lib/tts'
+import { dayAudioPlan, reviewSentences, learnTiers, partsWords, grammarSentences, storySentences, listenSentences, listenWarm } from '@/lib/dayAudio'
 import { planStory, storyLevel, storyKeys } from '@/lib/storyPlan'
 import PART2 from '@/data/part2'
 
@@ -182,24 +182,36 @@ export const useSession = defineStore('session', () => {
    */
   const livePace = computed(() => paceToday({
     newPerDay: settings.state.newPerDay,
-    dueCount: progress.dueCards.length,
+    // v7.3: only the words being learned can hold back new ones (lib/lane.js)
+    dueCount: laneDue(progress.dueCards, { now: progress.now, placed: progress.placedAt }),
+    dueAll: progress.dueCards.length,
     reviewCap: settings.state.reviewCap,
     retention: progress.retention7.retention,
     sample: progress.retention7.n,
     auto: settings.state.autoPace !== false
   }))
+  // `v`: a pace decided under older rules (stored this morning, before the app updated) is decided again —
+  // otherwise the day the gate is repaired would still be a day without new words
+  const paceKept = (p, auto) => !!p && p.v === PACE_VERSION && p.base === settings.state.newPerDay && p.auto === auto
   const pace = computed(() => {
     const p = phase.value.pace
-    if (p && p.base === settings.state.newPerDay && p.auto === (settings.state.autoPace !== false)) return p
-    return { ...livePace.value, auto: settings.state.autoPace !== false }
+    if (paceKept(p, settings.state.autoPace !== false)) return p
+    return { ...livePace.value, auto: settings.state.autoPace !== false, v: PACE_VERSION }
   })
   function fixPace () {
     rollIfNewDay()
     if (!progress.loaded || !auth.userId) return
     const auto = settings.state.autoPace !== false
-    const p = phase.value.pace
-    if (p && p.base === settings.state.newPerDay && p.auto === auto) return
-    phase.value = { ...phase.value, pace: { ...livePace.value, auto } }
+    const was = phase.value.pace
+    if (paceKept(was, auto)) return
+    const next = { ...phase.value, pace: { ...livePace.value, auto, v: PACE_VERSION } }
+    // the day the rules changed: an empty lesson ticked off under the old ones is open again (lib/pacing.js)
+    if (reopensLesson(was, next.pace, { learnedToday: progress.today.new_count || 0, learnDone: !!next.done?.learn })) {
+      const done = { ...next.done }; delete done.learn
+      next.done = done
+      delete next.newIds
+    }
+    phase.value = next
     save()
   }
   watch(() => [progress.loaded, progress.dayKey, auth.userId, settings.state.newPerDay, settings.state.autoPace], fixPace, { immediate: true })
@@ -234,7 +246,11 @@ export const useSession = defineStore('session', () => {
   const examDay = computed(() => exam.value.enabled && exam.value.examDay)
 
   /**
-   * Cards due for review, capped, weakest first. Learning-step cards always come.
+   * Cards due for review, capped. v7.3: the words being learned first, a fifth
+   * of the day kept for the rest, each weakest first (lib/lane.js). Through 7.2
+   * it was "learning-step cards, then weakest first" — but no card is ever in a
+   * learning step (the scheduler has none), and the weakest are always the
+   * oldest overdue: the words learned last week never got their turn.
    *
    * v7: on the last class day — Thursday from v7.1 — young cards that would
    * fall due on Friday to Sunday are brought in after the due ones
@@ -248,10 +264,7 @@ export const useSession = defineStore('session', () => {
     // reopened (or reloaded) half-way used to fill back up to a full cap.
     const given = progress.today.day === progress.dayKey ? (progress.today.review_count || 0) : 0
     const cap = Math.max(0, settings.state.reviewCap - given)
-    const due = progress.dueCards
-    const urgent = due.filter(c => c.state === STATE.LEARNING || c.state === STATE.RELEARNING)
-    const rest = due.filter(c => c.state !== STATE.LEARNING && c.state !== STATE.RELEARNING)
-    const out = [...urgent, ...rest.slice(0, Math.max(0, cap - urgent.length))]
+    const out = orderReviews(progress.dueCards, { cap, now: progress.now, placed: progress.placedAt })
     if (exam.value.enabled && isLastClassDay(progress.now)) {
       const room = Math.max(0, Math.ceil(settings.state.reviewCap * 1.25) - given - out.length)
       // not a word already answered today (a miss is due tomorrow — Friday — and would come straight back)
@@ -444,12 +457,19 @@ export const useSession = defineStore('session', () => {
    * Where a phase hands off to. Views used to hardcode the next route, which
    * meant the chain had to be edited in six files whenever the day's shape
    * changed — and silently broke the moment a phase stopped running daily.
+   *
+   * v7.3: the next period that is not done yet. No screen asks whether its
+   * period is already done — it opens the next unit, the next grammar point —
+   * so a period finished out of order (or a lesson reopened on the day the
+   * pacing rules changed, see fixPace) used to hand off into a period the
+   * learner had finished, and 下一關 by 下一關 the day was done twice.
    */
   function nextRoute (key) {
     const list = todayPhases.value
     const i = list.findIndex(p => p.key === key)
-    if (i < 0 || i === list.length - 1) return '/'
-    return list[i + 1].route
+    if (i < 0) return '/'
+    const next = list.slice(i + 1).find(p => !phase.value.done?.[p.key])
+    return next ? next.route : '/'
   }
 
   const completedCount = computed(() => phaseStatus.value.filter(p => p.done).length)
@@ -510,11 +530,17 @@ export const useSession = defineStore('session', () => {
    * every sentence is a Gemini request; elsewhere this does nothing). Called
    * each time a period opens (App.vue): the plan is the day as it stands then
    * — what is done is left out, what is already on the device is skipped by
-   * the prefetcher. The listening round is only planned once it is at most
-   * two periods away: it is built from the day's words as they are by then.
+   * the prefetcher. The listening round was only planned once it was at most
+   * two periods away (each sentence was a paid request, and the round is built
+   * from the day's words as they are by then). v7.3: its sentences are
+   * recorded files now, so everything a round could play for the day's words
+   * is fetched with the rest of the day (dayAudio.listenWarm); the round as it
+   * would be dealt right now leads, so its clips come first.
+   * v7.3: also on devices that speak with their own voice — there the
+   * prefetcher takes the recordings and leaves the rest (lib/tts.js).
    */
   async function warmDayAudio () {
-    if (!ready.value || examDay.value || activeEngine() !== 'audio') return
+    if (!ready.value || examDay.value || !prefetchesSpeech()) return
     let STORIES = []
     let STUDIO = {}
     try {
@@ -541,15 +567,18 @@ export const useSession = defineStore('session', () => {
           return storySentences(story)
         },
         listen: () => {
-          if (listenAt < 0 || listenAt > 2) return []
+          if (listenAt < 0) return []
           const dayWords = words.getMany(listenWordIds.value).filter(w => w.enriched)
-          return listenSentences({
-            dayWords,
-            pool: words.getMany([...progress.cards.keys()]).filter(w => w.enriched && w.meanings.length),
-            count: dayWords.length < 2 ? 0 : listenCount.value,
-            part2: PART2, part2Count: part2Count.value, part2Log: progress.part2Log,
-            known: new Set(progress.cards.keys()), lookup: words.lookup, seed
-          })
+          return {
+            first: listenSentences({
+              dayWords,
+              pool: words.getMany([...progress.cards.keys()]).filter(w => w.enriched && w.meanings.length),
+              count: dayWords.length < 2 ? 0 : listenCount.value,
+              part2: PART2, part2Count: part2Count.value, part2Log: progress.part2Log,
+              known: new Set(progress.cards.keys()), lookup: words.lookup, seed
+            }),
+            later: listenWarm({ dayWords })
+          }
         }
       }
     })

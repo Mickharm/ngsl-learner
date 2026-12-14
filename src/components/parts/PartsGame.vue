@@ -48,7 +48,7 @@ function settle (ok) {
   sfx(ok ? 'good' : 'bad')
   if (!ok) buzz(40)
   say(props.item.word)
-  emit('answer', { correct: ok })
+  emit('answer', { correct: ok, word: props.item.word, kind: props.item.kind || '' })
 }
 
 function choose (o) {

@@ -303,7 +303,7 @@ async function checkUpdate () {
           id="cap" class="slider" type="range" min="20" max="150" step="5"
           :value="s.reviewCap" @input="settings.set({ reviewCap: +$event.target.value })"
         >
-        <p class="note zh">超過上限的到期卡片會順延到隔天，優先保留最快忘記的那些。</p>
+        <p class="note zh">超過上限的到期卡片會順延到隔天。正在學的字（答錯還沒補回來的、這兩個月在課上學的）先排，另外留五分之一給其他到期的字。</p>
       </div>
 
       <div class="field">
@@ -315,7 +315,7 @@ async function checkUpdate () {
           />
         </div>
         <p class="note zh">
-          待複習超過一天的上限時新字減半，超過一倍半時當天不加新字；最近七天複習答對率低於 65% 也會減半。
+          「正在學的字」（這兩個月在課上學的、答錯還沒補回來的）等著複習的數量超過一天的上限時新字減半，超過一倍半時只給四分之一；最近七天複習答對率低於 65% 也會減半，低於 50% 而且欠的超過一倍半時當天不加新字。很久以前學的字欠著，不會擋新字。
           只會往下調，回到正常後自動恢復，首頁會寫出當天的原因。想完全照上面的數字走就關掉。
         </p>
       </div>

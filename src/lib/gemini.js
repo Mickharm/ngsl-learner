@@ -566,6 +566,21 @@ ${list}`
   return items.map(w => byWord.get(String(w.headword).toLowerCase().trim()) || null)
 }
 
+/** What the tutor is asked (pure, so it can be read and tested without a request). `history` is v7.3. */
+export function explainMissPrompt ({ headword, pos = '', zh = '', sentence = '', sentenceZh = '', given = '', givenZh = '', task = '', cause = '', history = '' } = {}) {
+  const what = given
+    ? `學生的答案：${given}${givenZh ? `（${givenZh}）` : ''}`
+    : '學生答不出來（按了不知道）'
+  return `一位台灣成人學英文（A2–B1）答錯了一題${task ? `「${task}」` : ''}。
+正確答案：${headword}${pos ? `（${pos}` : ''}${zh ? `${pos ? ' ' : '（'}${zh}）` : pos ? '）' : ''}
+${sentence ? `句子：${sentence}${sentenceZh ? `（${sentenceZh}）` : ''}\n` : ''}${what}
+${cause ? `初步判斷的原因：${cause}\n` : ''}${history ? `${history}一般的說明對這位學生不夠，第三行要給一個具體、好記的方法。\n` : ''}
+用繁體中文寫三行，每行不超過 32 個字，不要編號、不要客套話、不要重複題目：
+第一行：為什麼不對（或這個字的重點）。
+第二行：${given ? '兩者的差別' : '一個最常見的用法'}，可以夾一個很短的英文例子。
+第三行：下次怎麼判斷或怎麼記的訣竅。`
+}
+
 /**
  * v7: a teacher's three lines on one wrong answer — why it was wrong, how
  * the two differ, how to tell next time. Plain text, three short lines.
@@ -575,18 +590,8 @@ ${list}`
  * can add. Measured at about 0.6 s on the fast tier, so it is asked for the
  * moment the miss happens and simply appears.
  */
-export async function explainMiss ({ headword, pos = '', zh = '', sentence = '', sentenceZh = '', given = '', givenZh = '', task = '', cause = '', key, signal } = {}) {
-  const what = given
-    ? `學生的答案：${given}${givenZh ? `（${givenZh}）` : ''}`
-    : '學生答不出來（按了不知道）'
-  const prompt = `一位台灣成人學英文（A2–B1）答錯了一題${task ? `「${task}」` : ''}。
-正確答案：${headword}${pos ? `（${pos}` : ''}${zh ? `${pos ? ' ' : '（'}${zh}）` : pos ? '）' : ''}
-${sentence ? `句子：${sentence}${sentenceZh ? `（${sentenceZh}）` : ''}\n` : ''}${what}
-${cause ? `初步判斷的原因：${cause}\n` : ''}
-用繁體中文寫三行，每行不超過 32 個字，不要編號、不要客套話、不要重複題目：
-第一行：為什麼不對（或這個字的重點）。
-第二行：${given ? '兩者的差別' : '一個最常見的用法'}，可以夾一個很短的英文例子。
-第三行：下次怎麼判斷或怎麼記的訣竅。`
+export async function explainMiss ({ key, signal, ...q } = {}) {
+  const prompt = explainMissPrompt(q)
   const text = await callGemini({ key, signal, tier: 'fast', kind: '答錯講解', prompt, temperature: 0.3, maxTokens: 400 })
   return String(text).split('\n').map(l => l.replace(/^\s*(?:[-•*]|\d+[.、)]|第[一二三]行[:：]?)\s*/, '').trim()).filter(Boolean).slice(0, 3)
 }

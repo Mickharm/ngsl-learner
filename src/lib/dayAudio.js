@@ -22,7 +22,7 @@
  */
 import { taskFor } from './tasks.js'
 import { modeFor } from './wordsrs.js'
-import { buildListenRound } from './listening.js'
+import { buildListenRound, listenChoices } from './listening.js'
 import { selectPart2, layoutPart2, lineOf } from './part2.js'
 
 /** What GrammarView speaks for one line of a discovery set ("✗ He go (wrong)" → "He go"). */
@@ -109,6 +109,22 @@ export function listenSentences ({ dayWords, pool, count, part2, part2Count, par
     ...round.map(it => it.audio),
     ...laid.flatMap(it => ['q', ...it.options.map((_, i) => i)].map(which => lineOf(it, which)))
   ].filter(Boolean)
+}
+
+/**
+ * v7.3 — everything the listening round MAY play for these words: each word
+ * and every sentence of it a round can use. The round itself depends on a
+ * shuffle of the day's words, and a card falling due at noon reshuffles which
+ * word carries which kind of item; these are recorded files, a few kilobytes
+ * each, so the whole set is fetched and the shuffle stops mattering.
+ */
+export function listenWarm ({ dayWords }) {
+  const out = []
+  for (const w of dayWords || []) {
+    if (w?.headword) out.push(w.headword)
+    for (const e of listenChoices(w)) out.push(e.en)
+  }
+  return out
 }
 
 /** The weekend paper: the sentences its dictation items play, in the paper's order. */

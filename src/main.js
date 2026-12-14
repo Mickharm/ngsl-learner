@@ -25,14 +25,14 @@ import('./data/recorded.js').then(m => setRecorded(m.default), () => setRecorded
 setKeyProvider(() => useSettings().state.geminiKey)
 setTutorKey(() => useSettings().state.geminiKey)
 const FALLBACK = {
-  nokey: '這一句沒有預錄的語音，要 Gemini API Key 才能唸（設定頁）；先改用系統語音',
+  nokey: '這一句沒有預錄的語音，要 Gemini API Key 才能唸（設定頁）',
   quota: 'Gemini 語音每分鐘的上限到了，等幾秒再按一次',
   daily: '今天的句子語音額度用完了（台灣時間 16:00 重新計算）；單字發音不受影響',
   cap: 'Gemini 這個月的花費上限到了（AI Studio › Spend 可以調高），句子語音先暫停；單字發音不受影響',
-  nomodel: '這把 Gemini Key 沒有可用的語音模型，句子先改用系統語音',
-  nofile: '音檔下載失敗（網路？），先改用系統語音'
+  nomodel: '這把 Gemini Key 沒有可用的語音模型，沒有預錄的句子暫時唸不出來',
+  nofile: '音檔下載失敗（網路不穩？），可以再按一次播放'
 }
-setFallbackNotifier(code => useToast().push(FALLBACK[code] || '語音產生失敗，先改用系統語音', { kind: 'warn', ms: 4200 }))
+setFallbackNotifier(code => useToast().push(FALLBACK[code] || '這一句的語音暫時產生不出來，可以再按一次', { kind: 'warn', ms: 4200 }))
 
 app.mount('#app')
 

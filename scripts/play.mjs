@@ -115,15 +115,17 @@ const SESSION = () => ({
   expires_at: Math.floor(START.getTime() / 1000) + 40 * 86400,
   user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: ME.email, user_metadata: { display_name: ME.name }, app_metadata: {}, created_at: iso(START) }
 })
-// 150 words already in the deck, on every rung, some due, some due on the exam days, a few leeches
+// 150 words already in the deck, on every rung, some due, some due on the exam days, a few leeches.
+// v7.3: the first 90 were met in lessons (each at its own time — they are in the learning lane), the last 60
+// were written by a placement test in one instant (they are not); a few were answered wrong last time.
 const ids = base.map(w => w.id).filter(id => seed[id]).slice(20, 170)
 const cards = ids.map((id, i) => {
   const level = i % 5
   const due = i < 14 ? -1 : i < 26 ? 1 + (i % 2) : 3 + (i % 9)
   return {
     user_id: USER_ID, word_id: id, state: 'review', ease: 5 + (i % 3), interval_days: 1.5 + (i % 12), step_index: 100 + level,
-    due_at: iso(START.getTime() + due * DAY), reps: 2 + (i % 5), lapses: i % 23 === 0 ? 3 : i % 11 === 0 ? 1 : 0, streak: 1, last_grade: 2,
-    last_reviewed_at: iso(START.getTime() - (2 + (i % 6)) * DAY), introduced_at: iso(START.getTime() - (i < 30 ? 2 : 30) * DAY), updated_at: iso(START)
+    due_at: iso(START.getTime() + due * DAY), reps: 2 + (i % 5), lapses: i % 23 === 0 ? 3 : i % 11 === 0 ? 1 : 0, streak: 1, last_grade: i % 17 === 3 ? 0 : 2,
+    last_reviewed_at: iso(START.getTime() - (2 + (i % 6)) * DAY), introduced_at: iso(START.getTime() - (i < 30 ? 2 : 30) * DAY - (i < 90 ? i * 60000 : 0)), updated_at: iso(START)
   }
 })
 // Two more, on the top rung, due today, whose next task is a collocation that
@@ -296,7 +298,7 @@ const routeNow = () => page.evaluate(() => location.hash.replace(/^#/, '').split
 const pinia = fn => page.evaluate(fn)
 
 /* ---------------- the vocabulary player ---------------- */
-const stats = { word: 0, right: 0, wrong: 0, idk: 0, guess: 0, retry: 0, mismatch: 0, also: 0, twin: 0, cueless: 0, helped: 0, kinds: {}, causes: {} }
+const stats = { word: 0, right: 0, wrong: 0, idk: 0, guess: 0, retry: 0, mismatch: 0, also: 0, twin: 0, cueless: 0, helped: 0, kinds: {}, causes: {}, askShown: 0, asked: 0, askAnswered: 0, noteNow: 0 }
 /** Read the word task on screen and say what the right answer is. */
 async function readTask () {
   return page.evaluate(() => {
@@ -476,6 +478,20 @@ async function playWord () {
     if (!tag || head.length < 6) check('a wrong answer is told why', false, `${t.kind} ${hit?.head}: tag "${tag}" head "${head}"`)
     stats.causes[tag] = (stats.causes[tag] || 0) + 1
     if (stats.causes[tag] === 1) { await page.waitForTimeout(250); await shot(`why-${Object.keys(stats.causes).length}`) }
+    // v7.3: the tutor is asked at once about a wrong idea; about a slip only if 問老師 is tapped
+    await page.waitForTimeout(120)
+    if (await vis('.as .tutor')) stats.noteNow++
+    else if (await vis('.as .tutor-ask')) {
+      stats.askShown++
+      if (stats.asked < 6 && chance(0.5)) {
+        stats.asked++
+        const before = ai.tutor
+        await tap('.as .tutor-ask')
+        await page.locator('.as .tutor p').first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => {})
+        if (await vis('.as .tutor p') && !(await vis('.as .tutor-ask'))) stats.askAnswered++
+        else check('問老師 brings the note', false, `${t.kind} ${hit?.head}: requests ${before} → ${ai.tutor}`)
+      }
+    }
   }
   if (TAP) await listenTo('.as .reveal__ex .audio')
   await tap('.as__next')
@@ -708,7 +724,9 @@ for (let d = 0; d < DAYS; d++) {
           check(`${tag}: leaving the paper half-way does not finish it`, !mid.examDone)
           await page.goto(URL0 + '#/exam'); await page.waitForTimeout(500)
           const resumed = await page.locator('.shead__count').innerText().catch(() => '')
-          check(`${tag}: coming back resumes at the next item`, /^1\d\s*\/|^10\s*\//.test(resumed.replace(/\s+/g, ' ')) || /1\d\/\d+/.test(resumed.replace(/\s/g, '')), `header says "${resumed}"`)
+          // nine answered: the tenth item is next ("10/37") — or, when the first section has exactly nine items,
+          // the next section's opening page, whose header counts what is done ("9/37")
+          check(`${tag}: coming back resumes at the next item`, /^(9|1\d)\/\d+/.test(resumed.replace(/\s/g, '')), `header says "${resumed}"`)
           answered++
         }
       }
@@ -767,6 +785,10 @@ for (const [route, name] of [['#/errors', 'errors'], ['#/stats', 'stats'], ['#/c
 }
 
 check('the tutor was asked about misses, and only about misses', ai.tutor > 0 && ai.tutor <= stats.wrong + stats.idk + 5, `${ai.tutor} notes for ${stats.wrong} misses`)
+// v7.3: not about every miss — a slip, a guess, 不知道 and a new word's first miss wait for 問老師
+check('the tutor is not asked about every miss', stats.askShown > 0 && ai.tutor < stats.wrong, `${ai.tutor} requests for ${stats.wrong} misses; asked at once ${stats.noteNow}, 問老師 offered ${stats.askShown}, tapped ${stats.asked}, answered ${stats.askAnswered}`)
+check('問老師, when tapped, is answered', stats.asked === 0 || stats.askAnswered === stats.asked, `${stats.askAnswered} of ${stats.asked}`)
+check('a miss carries its task and its sentence to the server', db.error_log.filter(e => e.kind === 'word' && e.payload?.task).length > 3 && db.error_log.some(e => e.kind === 'word' && /^[0-9a-f]{12}$/.test(e.payload?.sent || '')), `${db.error_log.filter(e => e.kind === 'word' && e.payload?.task).length} with a task, ${db.error_log.filter(e => e.kind === 'word' && e.payload?.sent).length} with a sentence`)
 check('every way of being wrong was exercised', stats.idk > 0 && stats.guess > 0 && stats.retry > 0 && stats.wrong > 5 && stats.right > 20, JSON.stringify({ ...stats, kinds: undefined, causes: undefined }))
 check('the ladder asked in many shapes', Object.keys(stats.kinds).length >= 7, JSON.stringify(stats.kinds))
 check('misses were given several different causes', Object.keys(stats.causes).length >= 4, JSON.stringify(stats.causes))

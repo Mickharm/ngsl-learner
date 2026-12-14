@@ -5,6 +5,7 @@ import { UNITS, UNIT_BY_ID, PARTS, EXAMPLES } from '@/data/morphology'
 import { discoverOf, partsRound } from '@/lib/partsGames'
 import { useParts } from '@/stores/parts'
 import { useSession } from '@/stores/session'
+import { useProgress } from '@/stores/progress'
 import { isMastered } from '@/lib/srs'
 import { sfx } from '@/lib/sfx'
 import SessionHeader from '@/components/SessionHeader.vue'
@@ -27,6 +28,7 @@ import Stamp from '@/components/ui/Stamp.vue'
 const route = useRoute()
 const router = useRouter()
 const parts = useParts()
+const progressStore = useProgress()
 const session = useSession()
 
 const inPhase = computed(() => route.query.phase === '1')
@@ -67,7 +69,9 @@ function startPlay () {
   stage.value = 'play'
 }
 
-function onAnswer ({ correct }) {
+function onAnswer ({ correct, word, kind }) {
+  // v7.3: which word of the unit was missed, in which game — the unit's row only keeps totals
+  if (!correct && unit.value) progressStore.logDetail('item', unit.value.id, { src: 'parts', type: kind || '', key: String(word || '').slice(0, 40) })
   if (correct) {
     score.value++
     combo.value++

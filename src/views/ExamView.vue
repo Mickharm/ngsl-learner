@@ -127,6 +127,8 @@ function record (a) {
 
 function onWord (a) {
   const it = item.value
+  // v7.3: a listening item whose sound never played is left out of the paper: no review, no mark
+  if (a.void) return record({ correct: false, void: true, kind: a.kind })
   // every answer in the paper is the word's review for the day. It was asked
   // above its rung, so a miss does not cost the rung it had; a hit earns the
   // rung it was asked at.
@@ -137,7 +139,7 @@ function onWord (a) {
     // asked BELOW its rung (a listening item for a word that is already
     // spelled): a hit is a review, not a promotion
     hold: a.correct && rung.level < it.level,
-    keepRung: !a.correct, cause: a.cause, given: a.given, confusedWith: a.confusedWith
+    keepRung: !a.correct, cause: a.cause, given: a.given, confusedWith: a.confusedWith, task: a.kind, sent: a.sent, hinted: a.hinted, guessed: a.guessed, unknown: a.unknown
   })
   if (a.correct) progress.clearWordErrors(it.wordId)
   record({ correct: a.correct, unknown: a.unknown, cause: a.cause || '', given: a.given || '', other: a.confusedWith || null, kind: a.kind })
@@ -168,7 +170,7 @@ const review = computed(() => {
   if (!paper.value) return []
   const out = []
   for (const a of answers.value) {
-    if (a.correct) continue
+    if (a.correct || a.void) continue
     const sec = paper.value.sections.find(s => s.key === a.section)
     const it = sec?.items[a.index]
     if (!it) continue

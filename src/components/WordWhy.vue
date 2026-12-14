@@ -20,9 +20,12 @@ const props = defineProps({
   fb: { type: Object, required: true },           // lib/explain.js feedbackFor()
   note: { type: Array, default: null },           // the tutor's lines, or null
   noteLoading: { type: Boolean, default: false },
+  canAsk: { type: Boolean, default: false },      // v7.3: the tutor was not asked for this miss; a tap asks
   usage: { type: String, default: '' },
   compact: { type: Boolean, default: false }
 })
+
+defineEmits(['ask'])
 
 const tone = computed(() => props.fb.tone || 'plain')
 const tip = computed(() => (props.fb.cause ? CAUSES[props.fb.cause]?.tip : ''))
@@ -95,6 +98,10 @@ const colloc = computed(() => props.fb.colloc?.[0] || null)
       <template v-if="note"><p v-for="(l, i) in note" :key="i" class="zh">{{ l }}</p></template>
       <template v-else><i /><i /><i /></template>
     </div>
+    <button v-else-if="canAsk" class="tutor-ask zh" @click="$emit('ask')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.8c0 1.6-2.4 2-2.4 3.4M12 16.6v.1" /></svg>
+      還是不懂？問老師
+    </button>
 
     <p v-if="fb.cause && fb.misses >= 2" class="why__n zh" :class="{ 'why__n--leech': fb.leech }">
       {{ fb.leech ? `這個字已經錯 ${fb.misses} 次，列入「頑固字」——錯題本有它的特訓。` : `這個字錯第 ${fb.misses} 次了（${LEECH_AT} 次會列入頑固字）。` }}
@@ -150,6 +157,9 @@ const colloc = computed(() => props.fb.colloc?.[0] || null)
 .tutor--wait i { display: block; height: 10px; margin: 5px 0; border-radius: 5px; background: linear-gradient(90deg, var(--surface-3), var(--surface-2), var(--surface-3)); background-size: 200% 100%; animation: shimmer 1.1s linear infinite; }
 .tutor--wait i:nth-child(3) { width: 82%; } .tutor--wait i:nth-child(4) { width: 64%; }
 @keyframes shimmer { to { background-position: -200% 0; } }
+
+.tutor-ask { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--pen-wash); color: var(--pen); font-size: var(--step--1); font-weight: 600; }
+.tutor-ask svg { width: 16px; height: 16px; }
 
 .why__n { font-size: var(--step--2); color: var(--ink-3); }
 .why__n--leech { color: var(--redpen); font-weight: 600; }

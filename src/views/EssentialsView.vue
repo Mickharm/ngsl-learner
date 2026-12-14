@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useEssentials } from '@/stores/essentials'
 import { useSession } from '@/stores/session'
+import { useProgress } from '@/stores/progress'
 import { useSettings } from '@/stores/settings'
 import { useToast } from '@/stores/toast'
 import { generateDrills } from '@/lib/gemini'
@@ -84,6 +85,12 @@ async function startGenerated (count = 6) {
   } finally {
     extraLoading.value = false
   }
+}
+
+const progressStore = useProgress()
+/** v7.3: which drill of the unit was missed and what was chosen — the unit's row only keeps totals. */
+function onMiss (m) {
+  if (unit.value) progressStore.logDetail('item', unit.value.id, { src: 'essential', ...m })
 }
 
 function onDone ({ correct, total }) {
@@ -197,6 +204,7 @@ const GROUP_LABEL = {
         :drills="drills"
         :label="unit.title"
         @done="onDone"
+        @miss="onMiss"
         @exit="stage = 'teach'"
       />
 

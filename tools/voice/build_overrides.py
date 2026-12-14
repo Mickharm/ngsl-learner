@@ -89,5 +89,11 @@ say("The next train leaves at 10:15.", "The next train leaves at ten fifteen.")
 say("How do you read 6:05?", "How do you read six oh five?")
 say("My name is Chen. My number is 0912-345-678.", "My name is Chen. My number is oh nine one two, three four five, six seven eight.")
 say("there is / there are", "there is, there are")
+
+# --- v7.3.0, the 18 new stories: found by listening back (Whisper, then the phoneme recogniser confirmed both) ---
+# "Leo! I …": the name lost its second vowel before the next word's vowel (heard as "Leif, I"); a stress mark on it keeps it
+pin('"Leo! I nearly closed the door on you!"', "Leo", "lˈiˌO")
+# "impressed me": the -ed was not sounded before the m (heard as "impress me" — and impress is the story's target word)
+say('"You impressed me, Kate. I just hope I never join your list of worst bosses."', '"You impressed, me, Kate. I just hope I never join your list of worst bosses."')
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print(len(out), "overrides")

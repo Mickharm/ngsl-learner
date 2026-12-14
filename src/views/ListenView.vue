@@ -3,6 +3,8 @@ import AnswerSheet from '@/components/ui/AnswerSheet.vue'
 import Stamp from '@/components/ui/Stamp.vue'
 import AudioButton from '@/components/AudioButton.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { holdTaps, tapsHeld } from '@/lib/tapGuard'
+import { useToast } from '@/stores/toast'
 import { useRouter, useRoute } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useProgress, todayKey } from '@/stores/progress'
@@ -66,6 +68,27 @@ const settled = ref(false)
 const typed = ref('')
 const plays = ref(0)
 const results = ref([])           // { wordId, type, correct }
+/*
+ * v7.3: an item nobody heard is not an item. The promise `speak` returns cannot say whether a clip was
+ * heard — false is "stopped by a newer tap" as well as "could not be played", and true comes only at the
+ * end, when the learner has often answered already. So `speak` reports two moments (lib/tts.js): `onStart`,
+ * sound is beginning; `onSilent`, nothing could be played. An item is UNHEARD while no play of it has begun
+ * to sound and one either failed or is still on its way (a slow connection is the common case, not a dead
+ * one). An unheard item can be passed over, and an answer given to it is not marked: no score, no error
+ * row. After a few seconds of waiting, and on failure, the screen says so.
+ */
+const mute = ref(false)           // the latest play of this item made no sound
+const started = ref(false)        // one play of this item began to sound
+const pending = ref(0)            // plays asked for that have neither begun, failed nor been stopped
+const waiting = ref(false)        // … and one of them has been on its way for a while
+const unheard = computed(() => !started.value && (mute.value || pending.value > 0))
+const WAIT_MS = 1500
+let waitTimer = null
+const toast = useToast()
+const UNHEARD_NOTE = '這一題的聲音還沒播出來，沒有計分'
+const passed1 = ref(0)            // items passed over for want of sound
+const passed2 = ref(0)            // …and exchanges of 應答
+let turn = 0                      // names the item on screen: a late answer from the one before is ignored
 
 const dayWords = computed(() => words.getMany(session.listenWordIds).filter(w => w.enriched))
 /** A cold load must not be mistaken for an empty day. */
@@ -106,12 +129,32 @@ function warm (round, part2) {
 /** Play the item's audio. Slow mode drops the rate rather than the pitch. */
 async function play (slow = false) {
   if (!item.value) return
+  const mine = turn
   plays.value++
-  await speak(item.value.audio, {
+  mute.value = false
+  pending.value++
+  let open = true
+  const close = () => { if (open) { open = false; if (mine === turn) pending.value = Math.max(0, pending.value - 1) } }
+  clearTimeout(waitTimer)
+  waitTimer = setTimeout(() => { if (mine === turn && pending.value > 0 && !started.value) waiting.value = true }, WAIT_MS)
+  const ok = await speak(item.value.audio, {
     rate: slow ? 0.62 : settings.state.ttsRate,
     voiceURI: settings.state.ttsVoiceURI,
-    leadIn: settings.state.ttsLeadIn
+    leadIn: settings.state.ttsLeadIn,
+    onStart: () => { if (mine === turn) { started.value = true; waiting.value = false } close() },
+    onSilent: () => { if (mine === turn) mute.value = true; close() }
   })
+  close()
+  if (ok && mine === turn) started.value = true
+}
+
+/** The item could not be heard: on to the next one, nothing marked. `say`: it was an answer that was not taken. */
+function passOver (say = false) {
+  if (settled.value || tapsHeld()) return
+  holdTaps()   // the next item is under the finger now: a second tap must not answer it
+  if (say === true) toast.info(UNHEARD_NOTE)
+  passed1.value++
+  next()
 }
 
 function reset () {
@@ -119,6 +162,12 @@ function reset () {
   settled.value = false
   typed.value = ''
   plays.value = 0
+  turn++
+  mute.value = false
+  started.value = false
+  pending.value = 0
+  waiting.value = false
+  clearTimeout(waitTimer)
   if (settings.state.autoPlayAudio) play()
 }
 
@@ -128,6 +177,8 @@ function start () {
   warm(items.value, p2Items.value)
   results.value = []
   p2Results.value = []
+  passed1.value = 0
+  passed2.value = 0
   index.value = 0
   p2Index.value = 0
   if (items.value.length) {
@@ -147,16 +198,21 @@ function record (correct) {
     // heard it right: the earlier misses of this word by ear are settled
     progress.clearListenErrors(item.value.wordId)
   } else {
-    progress.logError('listen', String(item.value.wordId), {
+    const row = {
       type: item.value.type,
       audio: item.value.audio,
       answer: item.value.type === 'spell' ? item.value.answer : item.value.options[item.value.answer]
-    })
+    }
+    // v7.3: what was chosen or typed, and how often it was played — for the analysis between content updates
+    if (item.value.type === 'spell') { if (typed.value.trim()) row.typed = typed.value.trim().slice(0, 40) } else if (picked.value != null) row.picked = String(item.value.options[picked.value] ?? '').slice(0, 80)
+    row.plays = plays.value
+    progress.logError('listen', String(item.value.wordId), row)
   }
 }
 
 function choose (i) {
-  if (settled.value) return
+  if (settled.value || tapsHeld()) return
+  if (unheard.value) return passOver(true)
   picked.value = i
   settled.value = true
   record(i === item.value.answer)
@@ -164,13 +220,15 @@ function choose (i) {
 
 function checkSpelling () {
   // Enter on an empty field went past the disabled button and counted as wrong (v7.0.5)
-  if (settled.value || !typed.value.trim()) return
+  if (settled.value || !typed.value.trim() || tapsHeld()) return
+  if (unheard.value) return passOver(true)
   settled.value = true
   record(matchesAnswer(typed.value, item.value.answer))
 }
 
 function revealSpelling () {
-  if (settled.value) return
+  if (settled.value || tapsHeld()) return
+  if (unheard.value) return passOver(true)
   settled.value = true
   record(false)
 }
@@ -196,6 +254,9 @@ const p2Settled = ref(false)
 const p2Plays = ref(0)
 const p2Speaking = ref(-1)        // which line is being spoken: 0 question, 1-3 options
 const p2Heard = ref([])           // lines played at least once: 'q', 0, 1, 2
+const p2Mute = ref([])            // v7.3: lines whose latest play made no sound (see `mute` above)
+const p2Pending = ref([])         // … and lines asked for that have not begun to sound yet
+const p2Waiting = ref(false)
 const p2Slow = ref(false)
 const p2Results = ref([])         // { id, correct }
 const p2 = computed(() => p2Items.value[p2Index.value] || null)
@@ -228,12 +289,24 @@ async function playP2 (which = 'q') {
   p2Plays.value++
   if (!p2Heard.value.includes(which)) p2Heard.value = [...p2Heard.value, which]
   p2Speaking.value = which === 'q' ? 0 : which + 1
+  const mine = turn
+  p2Mute.value = p2Mute.value.filter(x => x !== which)
+  // a newer play stops the one before (stopSpeaking above): only this line can still be on its way
+  p2Pending.value = [which]
+  let open = true
+  const close = () => { if (open) { open = false; if (mine === turn && run === p2Run) p2Pending.value = [] } }
+  clearTimeout(waitTimer)
+  p2Waiting.value = false
+  waitTimer = setTimeout(() => { if (mine === turn && run === p2Run && p2Pending.value.length) p2Waiting.value = true }, WAIT_MS)
   await speak(line.text, {
     rate: p2Slow.value ? 0.7 : settings.state.ttsRate,
     pitch: line.pitch,
     voiceURI: settings.state.ttsVoiceURI,
-    leadIn: settings.state.ttsLeadIn
+    leadIn: settings.state.ttsLeadIn,
+    onStart: () => { if (mine === turn && run === p2Run) p2Waiting.value = false; close() },
+    onSilent: () => { if (mine === turn && !p2Mute.value.includes(which)) p2Mute.value = [...p2Mute.value, which]; close() }
   })
+  close()
   if (run === p2Run) p2Speaking.value = -1
 }
 
@@ -243,6 +316,11 @@ function resetP2 () {
   p2Plays.value = 0
   p2Speaking.value = -1
   p2Heard.value = []
+  p2Mute.value = []
+  p2Pending.value = []
+  p2Waiting.value = false
+  clearTimeout(waitTimer)
+  turn++
   if (settings.state.autoPlayAudio) playP2('q')
 }
 
@@ -252,8 +330,19 @@ function startP2 () {
   resetP2()
 }
 
+/** A line of this exchange could not be heard: on to the next one, nothing marked. */
+function passOverP2 (say = false) {
+  if (p2Settled.value || tapsHeld()) return
+  holdTaps()
+  if (say === true) toast.info(UNHEARD_NOTE)
+  passed2.value++
+  nextP2()
+}
+
 function chooseP2 (i) {
-  if (p2Settled.value || !p2.value) return
+  if (p2Settled.value || !p2.value || tapsHeld()) return
+  // a line that failed, or one still on its way: this exchange was not heard
+  if (p2Mute.value.length || p2Pending.value.length) return passOverP2(true)
   p2Run++
   stopSpeaking()
   p2Speaking.value = -1
@@ -262,6 +351,8 @@ function chooseP2 (i) {
   const correct = i === p2.value.answer
   p2Results.value.push({ id: p2.value.id, correct })
   progress.notePart2(p2.value.id, correct)
+  // v7.3: Part 2 never reached the database; a miss now leaves which answer was taken (and so which trap)
+  if (!correct) progress.logDetail('part2', p2.value.id, { kind: p2.value.kind, picked: p2.value.options[i]?.en || '', why: p2.value.options[i]?.why || '' })
 }
 
 function nextP2 () {
@@ -277,7 +368,10 @@ function nextP2 () {
 
 /* ---------------- result ---------------- */
 
-const totalItems = computed(() => items.value.length + p2Items.value.length)
+// what was passed over for want of sound is not in the score, on either side of the fraction
+const wordTotal = computed(() => Math.max(0, items.value.length - passed1.value))
+const p2Total = computed(() => Math.max(0, p2Items.value.length - passed2.value))
+const totalItems = computed(() => wordTotal.value + p2Total.value)
 const totalCorrect = computed(() => correctCount.value + p2Correct.value)
 
 function finish () {
@@ -285,19 +379,21 @@ function finish () {
   if (inPhase.value) {
     session.setListenResult({
       correct: totalCorrect.value, total: totalItems.value,
-      words: { correct: correctCount.value, total: items.value.length },
-      part2: { correct: p2Correct.value, total: p2Items.value.length }
+      words: { correct: correctCount.value, total: wordTotal.value },
+      part2: { correct: p2Correct.value, total: p2Total.value }
     })
   }
 }
 
 function done () {
+  if (tapsHeld()) return   // the last item was passed over, and the second tap of a double tap lands here
   if (practice.value) return router.push('/courses')
   session.markDone('listen')
   router.push(session.nextRoute('listen'))
 }
 
 function skipPhase () {
+  if (tapsHeld()) return   // the second tap of a double tap on 跳過這一題 lands here
   p2Run++
   stopSpeaking()
   if (practice.value) return router.push('/courses')
@@ -327,7 +423,7 @@ function onP2Key (e) {
 }
 
 onMounted(() => { session.startClock(); window.addEventListener('keydown', onP2Key) })
-onUnmounted(() => { p2Run++; session.stopClock(); stopSpeaking(); cancelPrefetch(); window.removeEventListener('keydown', onP2Key) })
+onUnmounted(() => { clearTimeout(waitTimer); p2Run++; session.stopClock(); stopSpeaking(); cancelPrefetch(); window.removeEventListener('keydown', onP2Key) })
 
 // the intro is on screen and the day's data is in: start on the round's audio
 watch(
@@ -341,8 +437,8 @@ watch(
   <div class="view">
     <SessionHeader
       :title="free ? '應答聽力' : '聽力'"
-      :current="stage === 'run' ? index + 1 : stage === 'p2' ? items.length + p2Index + 1 : (stage === 'result' ? totalItems : 0)"
-      :total="stage === 'intro' ? wordCount + p2Count : totalItems"
+      :current="stage === 'run' ? index + 1 : stage === 'p2' ? items.length + p2Index + 1 : (stage === 'result' ? items.length + p2Items.length : 0)"
+      :total="stage === 'intro' ? wordCount + p2Count : items.length + p2Items.length"
       :exit-to="practice ? '/courses' : '/'"
     />
 
@@ -403,6 +499,11 @@ watch(
             <button class="btn btn--ghost btn--sm zh" @click="play(true)">放慢</button>
           </div>
           <p class="player__count zh">已播放 {{ plays }} 次</p>
+        </div>
+        <div v-if="!settled && !started && (mute || waiting)" class="lis__mute zh" role="status">
+          <p v-if="mute">這一題的聲音沒有播出來（網路不穩？）。請再按一次播放；還是沒有聲音，就先跳過，不算錯。</p>
+          <p v-else>聲音還在路上（網路慢？）。可以再等一下，或先跳過這一題，不算錯。</p>
+          <button class="btn btn--ghost btn--sm zh" @click="passOver()">跳過這一題</button>
         </div>
 
         <!-- gap: the sentence with the target word removed is on screen; the
@@ -484,6 +585,12 @@ watch(
           <button class="chip chip--toggle zh" :class="{ 'chip--on': p2Slow }" :aria-pressed="p2Slow" @click="p2Slow = !p2Slow">放慢</button>
         </div>
 
+        <div v-if="!p2Settled && (p2Mute.length || p2Waiting)" class="lis__mute zh" role="status">
+          <p v-if="p2Mute.length">有一段聲音沒有播出來（網路不穩？）。請再按一次那一段；還是沒有聲音，就先跳過，不算錯。</p>
+          <p v-else>聲音還在路上（網路慢？）。可以再等一下，或先跳過這一題，不算錯。</p>
+          <button class="btn btn--ghost btn--sm zh" @click="passOverP2()">跳過這一題</button>
+        </div>
+
         <!-- before the answer: three letters, each played on its own and picked on its own -->
         <div v-if="!p2Settled" class="abc">
           <div v-for="(o, i) in p2.options" :key="o.letter" class="abc__opt">
@@ -540,10 +647,12 @@ watch(
           <Stamp :ratio="totalItems ? totalCorrect / totalItems : 0" :size="120" />
           <h2 class="res__title kai">聽力練習完成，答對 {{ totalCorrect }} / {{ totalItems }}</h2>
           <div v-if="items.length && p2Items.length" class="res__split zh">
-            <span>單字與句子 <b class="fig">{{ correctCount }}/{{ items.length }}</b></span>
-            <span>應答 <b class="fig">{{ p2Correct }}/{{ p2Items.length }}</b></span>
+            <span>單字與句子 <b class="fig">{{ correctCount }}/{{ wordTotal }}</b></span>
+            <span>應答 <b class="fig">{{ p2Correct }}/{{ p2Total }}</b></span>
           </div>
-          <p class="res__note zh">
+          <p v-if="passed1 + passed2" class="res__passed zh">有 {{ passed1 + passed2 }} 題的聲音沒有播出來，沒有計分。</p>
+          <p v-if="!totalItems" class="res__note zh">這一輪的聲音都沒有播出來，所以沒有計分。換個網路好的地方再做一次就可以。</p>
+          <p v-else class="res__note zh">
             <template v-if="totalItems && totalCorrect / totalItems >= 0.8">
               聽得出來了。答對的應答題不會再出，會換新的題型上來。
             </template>
@@ -579,6 +688,8 @@ watch(
 .gate__spinner span:nth-child(3) { animation-delay: 0.28s; }
 @keyframes lbounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.45; } 40% { transform: translateY(-6px); opacity: 1; } }
 .lis__skip { align-self: center; }
+.res__passed { font-size: var(--step--1); color: var(--ink-3); text-align: center; }
+.lis__mute { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--r-inset); background: var(--amber-wash); color: var(--ink); font-size: var(--step--1); line-height: 1.6; text-align: center; }
 
 .phase-tag { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--step--2); }
 .tally { margin-left: auto; font-size: var(--step--1); color: var(--ink-2); }

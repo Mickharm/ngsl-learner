@@ -19,7 +19,7 @@ const props = defineProps({
   /** Shown above the question, e.g. the unit title. */
   label: { type: String, default: '' }
 })
-const emit = defineEmits(['done', 'exit'])
+const emit = defineEmits(['done', 'exit', 'miss'])
 
 const settings = useSettings()
 
@@ -64,6 +64,12 @@ watch(drill, reset, { immediate: true })
 function record (ok) {
   settled.value = true
   results.value[index.value] = ok
+  // v7.3: which drill was missed and what was chosen — the unit's row only keeps totals
+  if (!ok && drill.value) {
+    const d = drill.value
+    const chose = d.type === 'choice' && picked.value != null ? String(d.options?.[picked.value] ?? '') : ''
+    emit('miss', { type: d.type, key: String(d.q || d.wrong || d.prompt || d.zh || d.answer || '').slice(0, 80), chose: chose.slice(0, 120) })
+  }
 }
 
 /* ---- choice ---- */

@@ -9,7 +9,7 @@ import { clozeVariants } from '@/lib/tasks'
 import { contrastRound } from '@/lib/confusion'
 import { layoutPart2 } from '@/lib/part2'
 import { KIND_LABEL } from '@/data/part2'
-import { speak } from '@/lib/tts'
+import { speak, prefetch } from '@/lib/tts'
 import { useSettings } from '@/stores/settings'
 import { sfx, buzz } from '@/lib/sfx'
 import WordGame from '@/components/games/WordGame.vue'
@@ -138,6 +138,8 @@ function startVs () {
   const rounds = contrastRound(progress.confusedPairs, id => words.get(id), { maxPairs: 5, seed: daySeed() + Object.keys(progress.confusions).length })
   if (!rounds.length) return
   vs.value = { rounds, pair: 0, item: 0, picked: null, settled: false, missed: false, cleared: 0, finished: false }
+  // v7.3: the gap sentence now rotates among the word's sentences, so the day's plan does not hold it: fetch the drill's own
+  prefetch([...new Set(rounds.flatMap(r => r.items.flatMap(it => [it.say, it.full])).filter(Boolean))], { urgent: true })
   say(rounds[0].items[0].say)
 }
 function pickVs (i) {

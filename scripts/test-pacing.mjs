@@ -2,7 +2,7 @@
  * Pacing (src/lib/pacing.js): measured retention and the new-word governor.
  *   node scripts/test-pacing.mjs
  */
-import { measuredRetention, paceToday, PACE } from '../src/lib/pacing.js'
+import { measuredRetention, paceToday, PACE, PACE_VERSION, reopensLesson } from '../src/lib/pacing.js'
 
 let pass = 0, fail = 0
 const ok = (c, label, detail = '') => { if (c) pass++; else { fail++; console.log(`FAIL ${label}${detail ? '  → ' + detail : ''}`) } }
@@ -65,8 +65,16 @@ const row = (daysAgo, grade, mode = 'meaning') => ({ grade, mode, reviewed_at: n
   ok(p({ dueCount: 60 }).count === 8, 'a full day of reviews is not a backlog')
   ok(p({ dueCount: 61 }).count === 4 && p({ dueCount: 61 }).reason === 'backlog', 'one over the cap halves the new words')
   ok(p({ dueCount: 90 }).count === 4, 'still half at 1.5x')
-  ok(p({ dueCount: 91 }).count === 0, 'past 1.5x the cap: no new words')
-  ok(/不加新字/.test(p({ dueCount: 91 }).note), 'and the note says why', p({ dueCount: 91 }).note)
+  // v7.3: the floor — a governor that can reach zero must not be able to stay there
+  ok(p({ dueCount: 91 }).count === 2 && p({ dueCount: 91 }).reason === 'backlog', 'past 1.5x the cap: a quarter of the setting, not nothing')
+  ok(/先顧好/.test(p({ dueCount: 91 }).note) && /2 個/.test(p({ dueCount: 91 }).note), 'and the note says why', p({ dueCount: 91 }).note)
+  ok(p({ dueCount: 5000 }).count === 2, 'however long the queue')
+  ok(p({ dueCount: 5000, retention: 0.62, sample: 80 }).count === 2, 'with most recent reviews right, the floor holds')
+  ok(p({ dueCount: 5000, retention: 0.5, sample: 80 }).count === 2, '… at exactly half too')
+  ok(p({ dueCount: 5000, retention: 0.49, sample: 80 }).count === 0 && /不加新字|新字 0 個/.test(p({ dueCount: 5000, retention: 0.49, sample: 80 }).note), 'with most of them wrong, a backlog still stops new words', p({ dueCount: 5000, retention: 0.49, sample: 80 }).note)
+  ok(p({ dueCount: 5000, retention: 0.2, sample: 19 }).count === 2, 'a sample too small to trust does not take the floor away')
+  ok(paceToday({ newPerDay: 10, dueCount: 999, reviewCap: 40 }).count === 3 && paceToday({ newPerDay: 3, dueCount: 999, reviewCap: 40 }).count === 1 && paceToday({ newPerDay: 1, dueCount: 999, reviewCap: 40 }).count === 1, 'the floor is the setting ÷ 4, rounded up, never above the setting')
+  ok(p({ dueCount: 61 }).count === 4 && p({ dueCount: 10, retention: 0.6, sample: 30 }).count === 4, 'the floor lowers nothing that was higher')
 
   ok(p({ dueCount: 10, retention: 0.6, sample: 30 }).count === 4 && p({ dueCount: 10, retention: 0.6, sample: 30 }).reason === 'retention', 'a retention slump halves')
   ok(p({ dueCount: 10, retention: 0.45, sample: 30 }).count === 2, 'a deep slump quarters')
@@ -82,6 +90,9 @@ const row = (daysAgo, grade, mode = 'meaning') => ({ grade, mode, reviewed_at: n
   ok(ready.count === 8 && ready.reason === 'ready' && /調高/.test(ready.note), 'doing well is a suggestion, never an automatic increase', JSON.stringify(ready))
   ok(p({ dueCount: 40, retention: 0.93, sample: 60 }).reason === 'ok', 'no suggestion while the queue is more than half a day')
   ok(p({ dueCount: 5, retention: 0.93, sample: 39 }).reason === 'ok', 'nor on a thin sample')
+  // v7.3: dueCount is the learning lane; the suggestion to take more also looks at everything that is due
+  ok(p({ dueCount: 5, dueAll: 1000, retention: 0.93, sample: 60 }).reason === 'ok' && p({ dueCount: 5, dueAll: 1000, retention: 0.93, sample: 60 }).count === 8, 'no "take more" while a thousand old cards wait — and no fewer new words because of them')
+  ok(p({ dueCount: 5, dueAll: 20, retention: 0.93, sample: 60 }).reason === 'ready', 'with the old cards few as well, the suggestion is made')
 
   const off = paceToday({ ...base, dueCount: 500, retention: 0.1, sample: 100, auto: false })
   ok(off.count === 8 && off.reason === 'manual', 'switched off, the governor does nothing')
@@ -99,6 +110,19 @@ const row = (daysAgo, grade, mode = 'meaning') => ({ grade, mode, reviewed_at: n
     }
   }
   ok(PACE.RETENTION_HALF < 0.9, 'the slump threshold is below the scheduler target (a harder task each time lowers measured recall)')
+}
+
+/* ---- the day the rules change (v7.3) ---- */
+{
+  const old72 = { count: 0, base: 10, reason: 'backlog', auto: true }                 // stored by 7.2: no `v`
+  const now73 = { count: 3, base: 10, reason: 'backlog', auto: true, v: PACE_VERSION }
+  ok(reopensLesson(old72, now73, { learnedToday: 0, learnDone: true }), 'an empty lesson ticked off under the old rules is open again when the new ones give words')
+  ok(!reopensLesson(old72, now73, { learnedToday: 0, learnDone: false }), 'a lesson that was never ticked off needs nothing')
+  ok(!reopensLesson(old72, now73, { learnedToday: 4, learnDone: true }), 'a lesson that was really done stays done')
+  ok(!reopensLesson(old72, { ...now73, count: 0 }, { learnedToday: 0, learnDone: true }), 'still no new words under the new rules: nothing to reopen')
+  ok(!reopensLesson({ ...old72, v: PACE_VERSION }, now73, { learnedToday: 0, learnDone: true }), 'the same rules (the setting was changed mid-day): the day is as it was left')
+  ok(!reopensLesson(null, now73, { learnedToday: 0, learnDone: true }) && !reopensLesson(undefined, now73, { learnDone: true }), 'no pace stored yet: the day has not begun')
+  ok(reopensLesson({ ...old72, v: 1 }, now73, { learnDone: true }), 'any older version counts')
 }
 
 console.log(`pacing: ${pass} passed, ${fail} failed`)

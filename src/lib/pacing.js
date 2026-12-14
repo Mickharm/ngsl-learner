@@ -20,6 +20,19 @@
  *    slump lowers today's number, with the reason shown, and it comes back by
  *    itself. It is never raised automatically — more load is the learner's
  *    decision.
+ *
+ * v7.3 — the governor had no way back. "No new words until the backlog is
+ * cleared" met three decks in which a placement test had made a thousand
+ * cards fall due at once: the backlog was 11 to 56 times the daily cap and
+ * grew faster than a day's reviews cleared it, so the count stayed at 0 for
+ * five weeks and would have stayed there for good (simulated: 16 weeks, 0 new
+ * words). Two changes, both here and in lib/lane.js:
+ *   · `dueCount` is now the caller's count of the LEARNING LANE (words being
+ *     learned), not of every due card: old cards waiting are not a reason to
+ *     stop learning, new ones slipping are;
+ *   · a floor — a quarter of the setting, every day, unless recent reviews
+ *     are mostly wrong. A governor that can reach zero must not be able to
+ *     stay there on its own.
  */
 
 const DAY = 86400000
@@ -65,22 +78,47 @@ export const PACE = Object.freeze({
   RETENTION_QUARTER: 0.5,
   RETENTION_READY: 0.88,
   MIN_SAMPLE: 20,
-  READY_SAMPLE: 40
+  READY_SAMPLE: 40,
+  /** v7.3: the least a day gives, as a share of the setting … */
+  FLOOR_SHARE: 0.25,
+  /** … unless fewer than this share of the last 7 days' reviews were right */
+  FLOOR_RETENTION: 0.5
 })
+
+/** v7.3: the rules a stored day's pace was decided under; an older one is decided again (stores/session.js). */
+export const PACE_VERSION = 2
+
+/**
+ * The day the rules changed — the app updated between two periods. Under the
+ * old rules today had no new words, and walking past the empty lesson ticked
+ * it off (LearnView marks an empty lesson done). If the pace decided again
+ * gives some and none was learned yet, the lesson is open again; otherwise
+ * the first day of the repair would be one more day without new words.
+ *
+ * @param {object|null} was   the stored pace that is being replaced
+ * @param {object} now        the pace decided again
+ * @param {{ learnedToday:number, learnDone:boolean }} day
+ */
+export function reopensLesson (was, now, { learnedToday = 0, learnDone = false } = {}) {
+  if (!was || was.v === PACE_VERSION) return false          // nothing stored, or the same rules: the day is as it was left
+  return !!learnDone && !(learnedToday > 0) && (now?.count || 0) > 0
+}
 
 /**
  * Today's new-word count.
  *
  * @param {object} a
  * @param {number} a.newPerDay     the learner's setting
- * @param {number} a.dueCount      cards due now (before the cap)
+ * @param {number} a.dueCount      due cards of the learning lane (lib/lane.js) — through 7.2, every due card
  * @param {number} a.reviewCap     reviews the day is allowed
  * @param {number|null} a.retention  measured over the last 7 days, or null
  * @param {number} a.sample        reviews that retention is measured on
+ * @param {number} [a.dueAll]      every due card — only for the "doing well, take more" note: with a thousand
+ *                                 old cards waiting, more new words are not the advice
  * @param {boolean} [a.auto=true]  the governor can be switched off in settings
  * @returns {{ count:number, base:number, reason:'manual'|'ok'|'backlog'|'retention'|'both'|'ready', note:string }}
  */
-export function paceToday ({ newPerDay, dueCount = 0, reviewCap = 60, retention = null, sample = 0, auto = true }) {
+export function paceToday ({ newPerDay, dueCount = 0, dueAll = dueCount, reviewCap = 60, retention = null, sample = 0, auto = true }) {
   const base = Math.max(0, Math.round(Number(newPerDay) || 0))
   if (!auto || base === 0) return { count: base, base, reason: 'manual', note: '' }
 
@@ -97,26 +135,26 @@ export function paceToday ({ newPerDay, dueCount = 0, reviewCap = 60, retention 
   }
   // a backlog can stop new words outright; a slump alone never goes below 1
   if (!backlog && slump) count = Math.max(1, count)
+  // v7.3: the floor. Whatever held the count down, a learner who is getting at least half of the recent
+  // reviews right (or has too few to say) still meets a few new words every day.
+  const known = retention !== null && sample >= PACE.MIN_SAMPLE
+  if (!known || retention >= PACE.FLOOR_RETENTION) count = Math.max(count, Math.min(base, Math.ceil(base * PACE.FLOOR_SHARE)))
   // with a setting of 1 there is nothing to halve: say nothing rather than
   // announce a reduction that did not happen
   if (count >= base) { backlog = false; slump = false }
 
   const pct = retention === null ? '' : `${Math.round(retention * 100)}%`
   if (backlog && slump) {
-    return { count, base, reason: 'both', note: `待複習 ${dueCount} 個字，超過一天的量，而且最近複習只答對 ${pct}：今天新字 ${count} 個（原本 ${base}）。` }
+    return { count, base, reason: 'both', note: `正在學的字有 ${dueCount} 個等著複習，超過一天的量，而且最近複習只答對 ${pct}：今天新字 ${count} 個（原本 ${base}）。` }
   }
   if (backlog) {
-    return {
-      count, base, reason: 'backlog',
-      note: count === 0
-        ? `待複習 ${dueCount} 個字，已經超過一天上限的一倍半：今天不加新字，先把欠的還完。`
-        : `待複習 ${dueCount} 個字，超過一天的上限 ${cap} 個：今天新字減半為 ${count} 個。`
-    }
+    // (a backlog alone never reaches 0 any more: the floor holds unless recent reviews are mostly wrong, and that is 'both')
+    return { count, base, reason: 'backlog', note: `正在學的字有 ${dueCount} 個等著複習，超過一天的上限 ${cap} 個：今天新字 ${count} 個（原本 ${base}），先顧好它們。` }
   }
   if (slump) {
     return { count, base, reason: 'retention', note: `最近七天複習只答對 ${pct}：今天新字 ${count} 個（原本 ${base}），把時間留給複習。` }
   }
-  if (retention !== null && sample >= PACE.READY_SAMPLE && retention >= PACE.RETENTION_READY && ratio <= 0.5) {
+  if (retention !== null && sample >= PACE.READY_SAMPLE && retention >= PACE.RETENTION_READY && ratio <= 0.5 && Math.max(dueCount, dueAll) / cap <= 0.5) {
     return { count, base, reason: 'ready', note: `最近七天複習答對 ${pct}，複習量也不多：想快一點，可以到設定調高每日新字數。` }
   }
   return { count, base, reason: 'ok', note: '' }

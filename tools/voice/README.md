@@ -29,11 +29,17 @@ for i in 0 1 2 3 4 5; do                                             # 3. 錄（
 done; wait
 $LAB/venv/bin/python -I tools/voice/check_all.py $LAB/kokoro $LAB/asr.jsonl     # 4. 機器聽回來檢查（見下；全部約 50 分鐘）
 $LAB/venv/bin/python -I tools/voice/repair_variants.py $LAB/texts.json $LAB/kokoro $LAB/overrides.json $LAB/asr.jsonl $LAB/repair.json   # 4b. 聽不對的換唸法
-$LAB/venv/bin/python -I tools/voice/encode_all.py $LAB/texts.json $LAB/kokoro $LAB/stage 5.0 <第二個聲音的增益>   # 5. 轉成 App 用的檔案
-rsync -a --delete $LAB/stage/audio/w2/ public/audio/w2/ && rsync -a --delete $LAB/stage/audio/s/ public/audio/s/
-cp $LAB/stage/recorded.js src/data/recorded.js
+$LAB/venv/bin/python -I tools/voice/encode_all.py $LAB/texts.json $LAB/kokoro public/audio src/data/recorded.js --dry-run   # 5. 先看會動到幾個檔
+$LAB/venv/bin/python -I tools/voice/encode_all.py $LAB/texts.json $LAB/kokoro public/audio src/data/recorded.js             #    只轉新的、刪掉不再需要的
 npm test
 ```
+
+第 5 步從 v7.3.0 起是**增量**的：它在 `$LAB/kokoro/encoded.json` 記下每個檔是從哪一份錄音轉出來的，只轉新的或重錄過的，並刪掉清單裡已經沒有的檔
+（第一次在既有的 repo 上用，加 `--adopt` 讓它把現有的檔案認下來）。兩個聲音的增益預設都是 4.5 dB（`--gain-normal`、`--gain-second`）。
+只加幾十句的時候，第 3 步可以只給新句子的清單（`texts.json` 前後兩版的差），一兩分鐘就錄完——2026-12-15 加 18 篇故事的 232 句，錄音 45 秒、聽回來約 3 分鐘。
+
+**重錄同一句話要注意**：檔名是「聲音＋文字」算出來的，文字不變檔名就不變，而手機把語音檔快取一年——已經聽過那一句的手機拿不到新的錄音。
+要讓大家都換到，得連文字一起改（哪怕只是標點），或換一個音檔目錄。
 
 環境（一次）：`uv venv $LAB/venv --python 3.12 && uv pip install --python $LAB/venv/bin/python kokoro soundfile numpy scipy transformers torch`，
 另外要讓 Whisper（`openai/whisper-large-v3-turbo`）也先下載一次；

@@ -128,15 +128,19 @@ const gloss = w => {
   return zh.replace(/[（(][^）)]*[）)]/g, '').split(/[;；，,、/]/)[0].trim() || zh
 }
 
-function gapOf (word) {
+/** v7.3: `pick` chooses among the sentences that hold the word (it was always the first of them). */
+function gapOf (word, pick = 0) {
   const head = String(word?.headword || '').toLowerCase()
   const forms = new Set([head, ...(word?.family || []).map(f => String(f).toLowerCase())])
+  const found = []
   for (const ex of word?.examples || []) {
     if (!ex?.en) continue
     const m = [...ex.en.matchAll(/[A-Za-z']+/g)].find(t => forms.has(t[0].toLowerCase()))
-    if (m) return { before: ex.en.slice(0, m.index), after: ex.en.slice(m.index + m[0].length), zh: ex.zh || '', surface: m[0] }
+    if (m) found.push({ before: ex.en.slice(0, m.index), after: ex.en.slice(m.index + m[0].length), zh: ex.zh || '', surface: m[0] })
   }
-  return null
+  if (!found.length) return null
+  const n = found.length
+  return found[((Math.floor(Number(pick) || 0) % n) + n) % n]
 }
 
 function rand (seed) {
@@ -180,7 +184,7 @@ export function contrastItems (wa, wb, seed = 1) {
       kind: 'word→zh', targetId: target.id, otherId: other.id,
       prompt: target.headword, options: z, answer: z.findIndex(o => o.id === target.id), say: target.headword
     })
-    const g = gapOf(target)
+    const g = gapOf(target, seed + (Number(target.id) || 0))
     if (g) {
       const s = two({ id: target.id, text: target.headword }, { id: other.id, text: other.headword })
       out.push({

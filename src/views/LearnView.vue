@@ -224,10 +224,11 @@ function startRecall () {
 function onAnswer (a) {
   const item = recallItem.value
   if (!item?.graded) return
+  if (a.void) return   // v7.3: its sound never played — nothing to grade
   firstTry.value = new Map(firstTry.value).set(item.id, a.correct)
   progress.gradeCard(item.id, gradeFromAnswer(a), {
     mode: 'learn', elapsedMs: a.elapsedMs, level: 0,
-    keepRung: a.keepRung, hold: a.hold, cause: a.cause, given: a.given, confusedWith: a.confusedWith
+    keepRung: a.keepRung, hold: a.hold, cause: a.cause, given: a.given, confusedWith: a.confusedWith, task: a.kind, sent: a.sent, hinted: a.hinted, guessed: a.guessed, unknown: a.unknown
   })
   saveLab({ graded: [...new Set([...lab.value.graded, item.id])] })
   if (!a.correct) {

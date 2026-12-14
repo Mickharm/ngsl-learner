@@ -18,13 +18,13 @@ import PART2 from '../src/data/part2.js'
 import { makeForms } from '../src/lib/forms.js'
 import { makeFrames, taskFor, linksOf } from '../src/lib/tasks.js'
 import { modeFor, LADDER } from '../src/lib/wordsrs.js'
-import { buildListenRound } from '../src/lib/listening.js'
+import { buildListenRound, sentenceFor, listenChoices } from '../src/lib/listening.js'
 import { selectPart2, layoutPart2, lineOf } from '../src/lib/part2.js'
 import { composeExam } from '../src/lib/exam.js'
 import { makeLookup } from '../src/lib/lexicon.js'
 import {
   discoverSpeech, reviewSentences, learnSentences, partsWords, grammarSentences, storySentences,
-  listenSentences, examSentences, dayAudioPlan
+  listenSentences, listenWarm, examSentences, dayAudioPlan
 } from '../src/lib/dayAudio.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -130,6 +130,74 @@ for (const s of STORIES) {
     ok(listed.some(x => typeof x === 'object' && x.pitch > 1), 'the second speaker keeps its own voice')
   }
   ok(listenSentences({ dayWords: words.slice(0, 1), pool, count: 10, part2: [], part2Count: 0, known, lookup, seed: 1 }).length === 0, 'fewer than two of the day\'s words: no round')
+}
+
+/* ---- v7.3: the listening sentence is not always the word's first one ---- */
+{
+  // which sentence: a function of the round's seed (the date) and the word, among the sentences the item can use
+  let moved = 0; let gapOk = 0; let total = 0
+  for (const w of words) {
+    const all = listenChoices(w); const gap = listenChoices(w, { gap: true })
+    if (!all.length) continue
+    total++
+    const picks = new Set()
+    for (let d = 0; d < 30; d++) {
+      const seedD = 61201 + d
+      const s1 = sentenceFor(w, seedD); const s2 = sentenceFor(w, seedD)
+      assert.ok(s1 === s2 && all.includes(s1), `${w.headword}: the same sentence for the same day, and one of its own`)
+      const g = sentenceFor(w, seedD, { gap: true })
+      if (gap.length) { assert.ok(gap.includes(g) && new RegExp(`\\b${w.headword}\\w*\\b`, 'i').test(g.en), `${w.headword}: the gap sentence holds the word`); gapOk++ } else assert.ok(g === null, `${w.headword}: no sentence to blank`)
+      picks.add(s1.en)
+    }
+    if (picks.size > 1) moved++
+    assert.ok(picks.size === Math.min(all.length, 30), `${w.headword}: over a month every usable sentence gets its turn (${picks.size} of ${all.length})`)
+  }
+  n += 3
+  ok(moved / total > 0.99, `the listening sentence changes from day to day for ${moved} of ${total} words`)
+  ok(sentenceFor({ id: 5, headword: 'x', examples: [] }, 3) === null && sentenceFor(null, 3) === null, 'a word with no sentence has none')
+
+  // a round over many days: no item offers the same Chinese twice, and the answer is the chosen sentence's own
+  const pool = words.slice(0, 900)
+  let rounds = 0; let twins = 0; let beyondFirst = 0; let sentenceItems = 0
+  for (let d = 0; d < 40; d++) {
+    const dayWords = words.slice(d * 20, d * 20 + 30)
+    const round = buildListenRound(dayWords, pool, { count: 24, seed: 61201 + d })
+    rounds++
+    for (const it of round) {
+      if (it.type !== 'sentence-zh' && it.type !== 'gap') continue
+      sentenceItems++
+      const w = byId.get(it.wordId)
+      const mine = w.examples.find(e => e.en === it.audio)
+      assert.ok(mine, `${w.headword}: the item plays one of the word's own sentences`)
+      if (mine !== w.examples[0]) beyondFirst++
+      if (new Set(it.options).size !== it.options.length) twins++
+      if (it.type === 'sentence-zh') assert.ok(it.options[it.answer] === mine.zh, `${w.headword}: the right option is this sentence's Chinese`)
+      if (it.type === 'gap') assert.ok(it.prompt.includes('______') && it.reveal === mine.en && it.zh === mine.zh, `${w.headword}: the gap item shows its own sentence`)
+    }
+  }
+  ok(rounds === 40 && sentenceItems > 300, `${sentenceItems} sentence items over ${rounds} rounds`)
+  ok(twins === 0, `no item has two identical options (${twins})`)
+  ok(beyondFirst / sentenceItems > 0.5, `${beyondFirst} of ${sentenceItems} sentence items play a sentence other than the word's first`)
+
+  // the two words whose sentences share a translation (found by the plan's second review): never both in one item
+  const area = words.find(w => w.headword === 'area'); const zone = words.find(w => w.headword === 'zone')
+  if (area && zone && area.examples[1]?.zh === zone.examples[0]?.zh) {
+    let clash = 0
+    for (let sd = 0; sd < 400; sd++) {
+      for (const it of buildListenRound([area, zone, ...words.slice(50, 56)], [area, zone, ...words.slice(50, 80)], { count: 12, seed: sd })) {
+        if (it.type === 'sentence-zh' && new Set(it.options).size !== it.options.length) clash++
+      }
+    }
+    ok(clash === 0, 'area and zone (the same Chinese sentence) never give an item two identical options')
+  }
+
+  // what the day plan fetches for the listening words: every word and every sentence a round could use
+  const dayWords = words.slice(400, 432)
+  const warm = new Set(listenWarm({ dayWords }))
+  for (let sd = 61201; sd < 61230; sd++) {
+    for (const it of buildListenRound(dayWords, words.slice(100, 700), { count: 24, seed: sd })) assert.ok(warm.has(it.audio), `the plan's listening list holds what a round plays (${it.audio})`)
+  }
+  ok(warm.size >= dayWords.length * 2, `listenWarm: ${warm.size} clips for ${dayWords.length} words — whatever the shuffle deals`)
 }
 
 /* ---- the weekend paper: the sentences its dictation items play ---- */

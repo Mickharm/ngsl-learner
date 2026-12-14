@@ -10,6 +10,7 @@ import { CAUSES } from '@/lib/explain'
 import SessionHeader from '@/components/SessionHeader.vue'
 import DataGate from '@/components/DataGate.vue'
 import WordGame from '@/components/games/WordGame.vue'
+import { tapsHeld } from '@/lib/tapGuard'
 
 /**
  * Review as games. Each due word gets ONE task, chosen by its ladder rung —
@@ -80,10 +81,12 @@ const mode = computed(() => item.value?.mode || null)
 function onAnswer (a) {
   const it = item.value
   if (!it || !it.graded) return
+  // v7.3: a listening task whose sound never played — nothing to grade; the word stays due
+  if (a.void) { it.graded = false; return }
   const before = ladderOf(progress.cardOf(it.id))
   const updated = progress.gradeCard(it.id, gradeFromAnswer(a), {
     mode: a.mode, elapsedMs: a.elapsedMs, level: before,
-    keepRung: a.keepRung, hold: a.hold, cause: a.cause, given: a.given, confusedWith: a.confusedWith
+    keepRung: a.keepRung, hold: a.hold, cause: a.cause, given: a.given, confusedWith: a.confusedWith, task: a.kind, sent: a.sent, hinted: a.hinted, guessed: a.guessed, unknown: a.unknown
   })
   const after = ladderOf(updated)
   if (after > before) stats.value.up++
@@ -133,7 +136,8 @@ function finish () {
   session.markDone('review', openedOn)
 }
 
-function goNext () { router.push(session.nextRoute('review')) }
+// (tapsHeld: the last task was passed over for want of sound, and the second tap of a double tap lands here)
+function goNext () { if (tapsHeld()) return; router.push(session.nextRoute('review')) }
 function skipPhase () {
   session.markDone('review', openedOn)
   router.push(session.nextRoute('review'))
@@ -209,8 +213,11 @@ onUnmounted(() => { session.stopClock(); waitLoaded?.() })
         </template>
 
         <section v-else-if="finished" class="sum">
-          <div class="sum__big num">{{ accuracy }}%</div>
-          <p class="sum__label zh">答對率 · {{ stats.right }}/{{ gradedTotal }}</p>
+          <template v-if="gradedTotal">
+            <div class="sum__big num">{{ accuracy }}%</div>
+            <p class="sum__label zh">答對率 · {{ stats.right }}/{{ gradedTotal }}</p>
+          </template>
+          <p v-else class="sum__label zh">這一輪的題目聲音都沒有播出來，沒有計分。這些字會留到下次。</p>
           <div class="sum__grid">
             <div class="sum__cell"><b class="num up">↑ {{ stats.up }}</b><span class="zh">升一階</span></div>
             <div class="sum__cell"><b class="num down">↓ {{ stats.down }}</b><span class="zh">退一階</span></div>

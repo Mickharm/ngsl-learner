@@ -535,9 +535,12 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
 
   setKeyProvider(() => 'test-key')
   ok(await speakAudio(LIVE) === true && asked.join() === LIVE, '… and with the key Gemini makes it, as before')
-  // a listed clip whose file will not load: Gemini, as before 7.2 — unless only the recording was wanted
-  ok(await speakAudio(GONE, { recordedOnly: true }).then(() => 'played', e => e.code) === 'nofile' && asked.length === 1, 'a recording that will not load is reported to a recordings-only caller')
-  ok(await speakAudio(GONE) === true && asked.at(-1) === GONE, '… and otherwise made by Gemini')
+  // v7.3: a listed clip whose file will not load is tried once more and then reported — Gemini is not asked
+  // (through 7.2 it was: a tap is outside every budget, so a bad connection meant a paid request per sentence)
+  let tries = files.length
+  ok(await speakAudio(GONE, { recordedOnly: true }).then(() => 'played', e => e.code) === 'nofile' && asked.length === 1, 'a recording that will not load is reported')
+  ok(files.length - tries === 2, `… after one more try (${files.length - tries} fetches)`)
+  ok(await speakAudio(GONE).then(() => 'played', e => e.code) === 'nofile' && asked.length === 1, '… to every caller, with the key present too: nothing is asked of Gemini for a text that has a recording')
 
   // prefetching: recorded clips are fetched at once and never enter the paced lanes
   const A = 'Recorded A.'; const B = 'Recorded B.'; const C = 'Recorded C.'; const D = 'Not recorded D.'
@@ -554,7 +557,12 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   // the day plan: fetched onto the device (the worker keeps it), not held; a recordings-only device skips the rest
   prefetchAudio([C, D], { plan: true, recordedOnly: true })
   await sleep(60)
-  ok(fileOf('normal', C) === 1 && prefetchQueue().plan === 0 && asked.length === before - before + asked.length, 'the day plan warms recorded clips; a recordings-only device queues nothing else')
+  ok(fileOf('normal', C) === 1 && prefetchQueue().plan === 0, 'the day plan warms recorded clips; a recordings-only device queues nothing else')
+  // v7.3: the day plan fetches headword files too (they were fetched only when first played)
+  const wordsBefore = files.filter(u => u.includes('/audio/w2/')).length
+  prefetchAudio(base.slice(-2).map(w => w.h), { plan: true })   // two words no check above has touched
+  await sleep(40)
+  ok(files.filter(u => u.includes('/audio/w2/')).length === wordsBefore + 2, 'the day plan fetches the day\'s word files onto the device')
   prefetchAudio([C], { plan: true })
   await sleep(30)
   ok(fileOf('normal', C) === 1, '… once')

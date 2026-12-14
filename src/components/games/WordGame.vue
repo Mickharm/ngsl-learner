@@ -11,7 +11,10 @@ import { feedbackFor, spellDiff } from '@/lib/explain'
 import { slotReason } from '@/lib/slot'
 import { POS_ZH } from '@/lib/forms'
 import { speak, prefetch } from '@/lib/tts'
-import { teacherNote } from '@/lib/tutor'
+import { teacherNote, tutorTriage, missHistory } from '@/lib/tutor'
+import { holdTaps, tapsHeld } from '@/lib/tapGuard'
+import { useToast } from '@/stores/toast'
+import { clipId } from '@/lib/audioTts'
 import { LADDER, PRODUCE_FROM } from '@/lib/wordsrs'
 import { useSettings } from '@/stores/settings'
 import { useWords } from '@/stores/words'
@@ -83,6 +86,8 @@ const nudge = ref('')             // "that is right too — not the word this as
 const fb = ref(null)
 const note = ref(null)
 const noteLoading = ref(false)
+const canAsk = ref(false)         // v7.3: the tutor was not asked for this miss; 問老師 asks
+let noteQ = null                  // what the tutor would be asked about this miss
 
 /* --- spell --- */
 const tiles = ref([])
@@ -94,15 +99,51 @@ const retryHint = ref('')
 
 const settled = computed(() => phase.value === 'done')
 const opts = { get rate () { return settings.state.ttsRate }, get voiceURI () { return settings.state.ttsVoiceURI }, get leadIn () { return settings.state.ttsLeadIn } }
-const say = (text, o = {}) => text && speak(text, { rate: o.slow ? 0.7 : opts.rate, voiceURI: opts.voiceURI, leadIn: opts.leadIn })
+/*
+ * v7.3: a listening task (聽音選義, 聽寫) nobody heard. The promise `speak` returns cannot say whether the
+ * clip was heard (false is "stopped by a newer tap" as well as "could not be played"; true comes only at the
+ * end, and learners answer mid-clip), so `speak` reports two moments (lib/tts.js): `onStart`, sound is
+ * beginning; `onSilent`, nothing could be played. The task is UNHEARD while no play of its prompt has begun
+ * to sound and one either failed or is still on its way. An unheard task can be passed over, and an answer
+ * given to it is void: the parent grades nothing — a word must not lapse for a clip that never played.
+ */
+const toast = useToast()
+const earTask = computed(() => task.value.kind === 'listen' || task.value.kind === 'dictation')
+const promptMute = ref(false)     // the latest play before the answer made no sound
+const promptStarted = ref(false)  // one play before the answer began to sound
+const promptPending = ref(0)      // plays asked for that have neither begun, failed nor been stopped
+const promptWaiting = ref(false)  // … and one has been on its way for a while
+const unheard = computed(() => earTask.value && !promptStarted.value && (promptMute.value || promptPending.value > 0))
+const WAIT_MS = 1500
+let waitTimer = null
+let turnNo = 0                    // names the task on screen: a late result from the one before is ignored
+function say (text, o = {}) {
+  if (!text) return
+  const prompt = earTask.value && phase.value !== 'done'
+  if (!prompt) return speak(text, { rate: o.slow ? 0.7 : opts.rate, voiceURI: opts.voiceURI, leadIn: opts.leadIn })
+  const mine = turnNo
+  promptMute.value = false
+  promptPending.value++
+  let open = true
+  const close = () => { if (open) { open = false; if (mine === turnNo) promptPending.value = Math.max(0, promptPending.value - 1) } }
+  clearTimeout(waitTimer)
+  waitTimer = setTimeout(() => { if (mine === turnNo && promptPending.value > 0 && !promptStarted.value) promptWaiting.value = true }, WAIT_MS)
+  return speak(text, {
+    rate: o.slow ? 0.7 : opts.rate, voiceURI: opts.voiceURI, leadIn: opts.leadIn,
+    onStart: () => { if (mine === turnNo) { promptStarted.value = true; promptWaiting.value = false } close() },
+    onSilent: () => { if (mine === turnNo) promptMute.value = true; close() }
+  }).then(ok => { close(); if (ok && mine === turnNo) promptStarted.value = true; return ok })
+}
 
 function reset () {
   shownAt.value = Date.now()
   phase.value = 'ask'
   verdict.value = null; fixed.value = false; picked.value = null
   guessing.value = false; hinted.value = false; heard.value = false
-  fb.value = null; note.value = null; noteLoading.value = false
+  fb.value = null; note.value = null; noteLoading.value = false; canAsk.value = false; noteQ = null
   typed.value = ''; retryHint.value = ''; nudge.value = ''
+  turnNo++; promptMute.value = false; promptStarted.value = false; promptPending.value = 0; promptWaiting.value = false
+  clearTimeout(waitTimer)
   const t = task.value
   cueLen.value = t.cue ? 1 : 0
   if (t.kind === 'spell') {
@@ -134,7 +175,20 @@ function otherWord (v) {
   return w?.meanings?.length ? w : null
 }
 
+/** The sound never came: the task is over, nothing is graded (see `unheard`). `say`: an answer was not taken. */
+function passOver (say = false) {
+  if (settled.value || tapsHeld()) return
+  holdTaps()   // the next task is under the finger now: a second tap must not answer it
+  if (say === true) toast.info('這一題的聲音還沒播出來，沒有計分')
+  phase.value = 'done'
+  sfx('tap')
+  emit('answer', { void: true, correct: false, mode: task.value.mode, kind: task.value.kind })
+  emit('next')
+}
+
 function finish (v) {
+  if (tapsHeld()) return
+  if (unheard.value) return passOver(true)
   // `verdict` is the first attempt — the one that is graded
   const first = verdict.value || v
   verdict.value = first
@@ -143,6 +197,12 @@ function finish (v) {
   const other = otherWord(first)
   const cause = feedbackFor({ task: task.value, verdict: first, word: props.word, forms: wordsStore.forms }).cause
   if (other && !first.correct && !first.unknown) progressStore.noteConfusion(props.word.id, other.id)
+  // before the parent grades (and logs) this one: what came before it (earlier days only — see recentMisses)
+  const past = first.correct ? null : progressStore.recentMisses(props.word.id)
+  const fresh = (progressStore.cardOf(props.word.id)?.reps || 0) < 1
+  const sent = task.value.sentence?.en ? clipId('normal', task.value.sentence.en) : null
+  // a collocation has no sentence: the phrase with its gap stands for it (in the note's name and in the request)
+  const col = task.value.kind === 'colloc' && task.value.colloc ? `${task.value.colloc.before}_____${task.value.colloc.after}` : ''
 
   emit('answer', {
     correct: first.correct,
@@ -157,7 +217,9 @@ function finish (v) {
     kind: task.value.kind,
     cause,
     given: first.given || null,
-    confusedWith: other?.id ?? null
+    confusedWith: other?.id ?? null,
+    // v7.3: the sentence on screen, by the name its recording has — so a miss can be traced to its sentence
+    sent
   })
 
   if (props.exam) { sfx('tap'); emit('next'); return }
@@ -173,19 +235,50 @@ function finish (v) {
   say(task.value.headword)
 
   if (!first.correct) {
-    noteLoading.value = settings.hasGeminiKey
-    teacherNote({
+    // v7.3: a wrong idea is put right now; a slip, a guess or a word not learned yet is logged for the next
+    // content update, and the teacher is asked only if the learner taps 問老師 (lib/tutor.js)
+    const recent = past.n + 1
+    const again = recent >= 2
+    noteQ = {
       wordId: props.word.id, kind: task.value.kind, headword: task.value.headword,
       pos: task.value.pos, zh: task.value.fullGloss,
-      sentence: s.value ? `${s.value.before}_____${s.value.after}` : '', sentenceZh: s.value?.zh || '',
+      sentence: col || (s.value ? `${s.value.before}_____${s.value.after}` : ''), sentenceZh: col ? (task.value.colloc.zh || '') : (s.value?.zh || ''),
       given: first.given || '', givenZh: other ? wordsStore.zhOf(other.headword) : '',
-      task: task.value.label, cause: fb.value.label
-    }).then(lines => { note.value = lines }).finally(() => { noteLoading.value = false })
+      task: task.value.label, cause: fb.value.label,
+      sent: col ? `c:${col}` : (sent || ''), again, history: missHistory({ recent, before: past.given, given: first.given || '' })
+    }
+    const how = tutorTriage({
+      cause: fb.value.cause, unknown: !!first.unknown, guessed, hasOther: !!other,
+      recent, lapses: progressStore.cardOf(props.word.id)?.lapses || 0, fresh
+    })
+    if (how === 'now') askTeacher()
+    else {
+      // a note already written for this very miss costs nothing to show
+      const q = noteQ
+      teacherNote(q, { savedOnly: true }).then(lines => {
+        if (noteQ !== q) return
+        if (lines) note.value = lines
+        else canAsk.value = settings.hasGeminiKey
+      })
+    }
   }
 }
 
+function askTeacher () {
+  const q = noteQ
+  if (!q || noteLoading.value || note.value) return
+  canAsk.value = false
+  noteLoading.value = settings.hasGeminiKey
+  teacherNote(q).then(lines => {
+    if (noteQ !== q) return
+    note.value = lines
+    // no answer (offline, a slow or refused request): the button is back, so it can be asked again
+    if (!lines) canAsk.value = settings.hasGeminiKey
+  }).finally(() => { if (noteQ === q) noteLoading.value = false })
+}
+
 /** The paper moves on in the same tap: a second tap of a double tap would land on the next item, unseen. */
-const tooSoon = () => props.exam && Date.now() - shownAt.value < 350
+const tooSoon = () => tapsHeld() || (props.exam && Date.now() - shownAt.value < 350)
 function pick (i) {
   if (phase.value !== 'ask' || tooSoon()) return
   picked.value = i
@@ -231,7 +324,7 @@ function hintFor (v) {
 /* spell */
 const target = computed(() => task.value.target)
 function place (tile) {
-  if (settled.value) return
+  if (settled.value || tapsHeld()) return
   sfx('tap')
   const i = slots.value.indexOf(null)
   if (i < 0) return
@@ -364,7 +457,7 @@ const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 watch(() => [props.word.id, props.mode, props.seed, props.turn, props.variant].join(':'), reset)
 onMounted(reset)
-onUnmounted(() => {})
+onUnmounted(() => { clearTimeout(waitTimer) })
 </script>
 
 <template>
@@ -400,6 +493,11 @@ onUnmounted(() => {})
           <button class="wg__mini zh" @click="say(task.headword, { slow: true })">放慢</button>
           <button v-if="s" class="wg__mini zh" @click="say(s.en)">聽它在句子裡</button>
         </div>
+        <div v-if="earTask && !settled && !promptStarted && (promptMute || promptWaiting)" class="wg__mute zh" role="status">
+          <p v-if="promptMute">聲音沒有播出來（網路不穩？）。請再按一次播放；還是沒有聲音，就先跳過，不算錯。</p>
+          <p v-else>聲音還在路上（網路慢？）。可以再等一下，或先跳過這一題，不算錯。</p>
+          <button class="wg__mini zh" @click="passOver()">跳過這一題</button>
+        </div>
         <p class="wg__ask zh">聽到的字是什麼意思？</p>
         <p v-if="settled && !exam" class="wg__word wg__word--sm">{{ task.headword }}</p>
       </template>
@@ -409,6 +507,11 @@ onUnmounted(() => {})
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
         </button>
         <div class="wg__sounds"><button class="wg__mini zh" @click="say(s.en, { slow: true })">放慢再聽</button></div>
+        <div v-if="earTask && !settled && !promptStarted && (promptMute || promptWaiting)" class="wg__mute zh" role="status">
+          <p v-if="promptMute">聲音沒有播出來（網路不穩？）。請再按一次播放；還是沒有聲音，就先跳過，不算錯。</p>
+          <p v-else>聲音還在路上（網路慢？）。可以再等一下，或先跳過這一題，不算錯。</p>
+          <button class="wg__mini zh" @click="passOver()">跳過這一題</button>
+        </div>
         <p class="wg__sentence">
           <span>{{ s.before }}</span>
           <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : shownCue + '＿＿＿' }}</span>
@@ -549,7 +652,7 @@ onUnmounted(() => {})
         <br><span class="zh dim">{{ s.zh }}</span>
       </p>
 
-      <WordWhy v-if="!verdict.correct || fb.cause" :fb="fb" :note="note" :note-loading="noteLoading" :usage="word.usage" />
+      <WordWhy v-if="!verdict.correct || fb.cause" :fb="fb" :note="note" :note-loading="noteLoading" :can-ask="canAsk" :usage="word.usage" @ask="askTeacher" />
 
       <p v-if="bonus" class="reveal__bonus"><span class="zh dim">順便記</span><b class="en">{{ bonus.en }}</b><span class="zh dim">{{ bonus.zh }}</span></p>
       <p v-if="worth" class="reveal__worth zh">{{ worth }}</p>
@@ -572,6 +675,8 @@ onUnmounted(() => {})
 .wg__word--sm { font-size: var(--step-3); }
 .wg__ask { font-size: var(--step--1); color: var(--ink-2); }
 .wg__sounds { display: flex; align-items: center; gap: var(--sp-2); }
+.wg__mute { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--r-inset); background: var(--amber-wash); color: var(--ink); font-size: var(--step--1); line-height: 1.6; text-align: center; }
+.wg__mute .wg__mini { background: var(--surface); }
 .wg__mini { min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface-2); font-size: var(--step--2); font-weight: 600; color: var(--ink-2); }
 .wg__mini:active { background: var(--surface-3); }
 

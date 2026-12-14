@@ -294,20 +294,50 @@ async function decode (bytes) {
   })
 }
 
+/**
+ * v7.3: a tap does not wait longer than this for its recording (a train, a lift): it is told the clip did
+ * not load. The download itself is left to finish — given up only after FILE_ABORT_MS — so that a slow
+ * connection ends with the clip on the device for the next tap, not with the same wait again.
+ */
+export const FILE_TIMEOUT_MS = 4000
+export const FILE_ABORT_MS = 20000
+/** `p`, or a `nofile` error once `ms` have passed; `p` itself goes on. */
+function within (p, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new AudioTtsError('nofile', 'slow')), ms)
+    p.then(v => { clearTimeout(t); resolve(v) }, e => { clearTimeout(t); reject(e) })
+  })
+}
+
 /** A static audio file (a headword, a recorded sentence): its bytes, fetched once. */
 function fileData (url) {
   if (ready.has(url)) return Promise.resolve(ready.get(url))
   return once(url, async () => {
-    const res = await fetch(url).catch(() => { throw new AudioTtsError('nofile', 'network') })
-    if (!res.ok) throw new AudioTtsError('nofile', `${res.status}`)
-    return keep(url, { bytes: await res.arrayBuffer() })
+    // A request that never answers is given up in the end (headers and body), so it cannot hold its place
+    // for good; the tap that asked for it stopped waiting long before (speakAudio, `within`).
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null
+    const timer = ctl ? setTimeout(() => ctl.abort(), FILE_ABORT_MS) : null
+    timer?.unref?.()   // (Node, in the tests: a request that never answers must not keep the process waiting)
+    try {
+      const res = await fetch(url, ctl ? { signal: ctl.signal } : undefined).catch(() => { throw new AudioTtsError('nofile', 'network') })
+      if (!res.ok) throw new AudioTtsError('nofile', `${res.status}`)
+      const bytes = await res.arrayBuffer().catch(() => { throw new AudioTtsError('nofile', 'network') })
+      return keep(url, { bytes })
+    } finally { if (timer) clearTimeout(timer) }
   })
 }
 
 async function fileBuffer (url) {
   if (decoded.has(url)) return decoded.get(url)
   const d = await fileData(url)
-  const buf = await decode(d.bytes.slice(0))   // decoding detaches what it is given
+  let buf
+  try {
+    buf = await decode(d.bytes.slice(0))   // decoding detaches what it is given
+  } catch {
+    // bytes that will not decode (a cut-off download) must not be kept: the next tap fetches the file again
+    drop(url)
+    throw new AudioTtsError('nofile', 'decode')
+  }
   drop(url)
   return remember(url, buf)
 }
@@ -841,8 +871,10 @@ export function prefetchAudio (items, { urgent = false, lazy = false, plan = fal
     if (!text) continue
     const w = headwordOf(text)
     if (w) {
-      // the day plan does not hold word files in memory: they are on the server's CDN and cached by the worker
-      if (!plan && !decoded.has(wordUrl(w))) wordData(w).catch(() => {})
+      // the day plan does not hold word files in memory: v7.3 fetches them so that the worker keeps them
+      // (they used to be fetched only when first played — no network at that moment, no word)
+      if (plan) warmFile(wordUrl(w))
+      else if (!decoded.has(wordUrl(w))) wordData(w).catch(() => {})
       continue
     }
     // v7.2: a recorded sentence is a static file too — no key, no budget, no pacing
@@ -946,11 +978,15 @@ export async function speakAudio (text, opts = {}) {
   if (!w) await recordedReady()
   const rec = w ? null : recordedIdOf(t, opts.pitch)
   let buf
-  if (w) buf = await wordBuffer(w)
+  // (v7.3) a word's file gets the same second try as a sentence's
+  if (w) buf = await within(wordBuffer(w), FILE_TIMEOUT_MS).catch(() => sleep(350).then(() => within(wordBuffer(w), FILE_TIMEOUT_MS)))
   else if (rec) {
-    // a recording that will not load (offline and never fetched): as before 7.2 —
-    // unless the caller only wanted the recording (lib/tts.js: its own voice says it then)
-    buf = await fileBuffer(recordedUrl(rec)).catch(err => { if (opts.recordedOnly) throw err; return geminiBuffer(t, opts) })
+    // v7.3: a recording that will not load is tried once more and then reported (`nofile`). Through 7.2 it
+    // was handed to Gemini — a tap is outside every budget, so a bad afternoon on the train could have
+    // meant a paid request for every sentence that has a file.
+    const url = recordedUrl(rec)
+    // each try waits FILE_TIMEOUT_MS at most; a download still on its way is joined by the second try, not started again
+    buf = await within(fileBuffer(url), FILE_TIMEOUT_MS).catch(() => sleep(350).then(() => within(fileBuffer(url), FILE_TIMEOUT_MS)))
   } else {
     if (opts.recordedOnly) throw new AudioTtsError('nofile')
     buf = await geminiBuffer(t, opts)
@@ -961,5 +997,8 @@ export async function speakAudio (text, opts = {}) {
   if (mine !== gen) return false
   const tempo = tempoFor(opts.rate)
   if (tempo < 1) buf = slowed(buf, tempo)
+  // v7.3: from here on there is sound. A caller that must know whether its clip was HEARD (a listening
+  // item) cannot use the promise for that: it resolves at the end, and learners answer mid-clip.
+  try { opts.onStart?.() } catch { /* the caller's */ }
   return play(buf)
 }

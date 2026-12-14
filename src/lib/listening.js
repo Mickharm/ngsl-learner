@@ -39,14 +39,46 @@ function shuffle (arr, rand) {
 const glossOf = w => w?.meanings?.[0]?.zh || ''
 const exampleOf = w => w?.examples?.find(e => e?.en && e?.zh) || null
 
-/** Distractors have to be plausible but not synonymous with the answer. */
-function pickDistractors (pool, exclude, n, rand, valueOf) {
-  const want = valueOf(exclude)
+/**
+ * The word wherever it appears in a sentence, in any inflected form — what a "gap" item blanks.
+ * A headword of one or two letters is matched whole: "a" plus any letters is also "as" and "and".
+ */
+const gapRe = w => new RegExp(`\\b${String(w.headword).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${String(w.headword).length <= 2 ? '' : '\\w*'}\\b`, 'i')
+
+/**
+ * v7.3 — which of the word's own sentences a round uses.
+ *
+ * Until now it was always the first one: the sentence of the "guess" screen,
+ * of the answer sheets, of every earlier round. Now it is one of the
+ * sentences the item can use (`gap`: the word can be cut out of it), chosen
+ * by the round's seed — the date — and the word. Nothing else goes into the
+ * choice, so the day's audio plan (lib/dayAudio.js) and the screen pick the
+ * same sentence whatever order the round comes out in.
+ */
+export function listenChoices (w, { gap = false } = {}) {
+  const list = (w?.examples || []).filter(e => e?.en && e?.zh)
+  if (!gap) return list
+  const re = gapRe(w)
+  return list.filter(e => re.test(e.en))
+}
+export function sentenceFor (w, seed = 0, opts) {
+  const list = listenChoices(w, opts)
+  if (!list.length) return null
+  const n = list.length
+  return list[(((Number(seed) || 0) + (Number(w.id) || 0)) % n + n) % n]
+}
+
+/**
+ * Distractors have to be plausible but not synonymous with the answer (`want`: the answer's own text).
+ * `skip`: a candidate the caller rules out for a reason of its own.
+ */
+function pickDistractors (pool, exclude, n, rand, valueOf, want = valueOf(exclude), skip = null) {
   const seen = new Set([want])
   const out = []
   for (const w of shuffle(pool, rand)) {
     if (out.length >= n) break
     if (w.id === exclude.id) continue
+    if (skip && skip(w)) continue
     const v = valueOf(w)
     if (!v || seen.has(v)) continue
     // near-duplicate glosses make a question unanswerable, not hard
@@ -88,18 +120,22 @@ export function buildListenRound (dayWords, pool, { count = 14, seed = 1 } = {})
   }
 
   const makeSentenceZh = w => {
-    const ex = exampleOf(w)
+    const ex = sentenceFor(w, seed)
     if (!ex || exemplarPool.length < 4) return null
-    const d = pickDistractors(exemplarPool, w, 3, rand, x => exampleOf(x)?.zh || '')
+    // the other words' first sentences, as before — and none of them may say what this sentence says
+    // (area's second sentence and zone's first are the same Chinese: two identical options, one marked wrong)
+    // … nor be the very sentence that is played, kept under another word with another translation
+    // ("Can I have a glass of water, please?" is can's second sentence and water's first)
+    const d = pickDistractors(exemplarPool, w, 3, rand, x => exampleOf(x)?.zh || '', ex.zh, x => exampleOf(x)?.en === ex.en)
     if (d.length < 3) return null
     return { type: 'sentence-zh', wordId: w.id, audio: ex.en, reveal: ex.en, ...optionsFrom(ex.zh, d, rand) }
   }
 
   const makeGap = w => {
-    const ex = exampleOf(w)
+    const ex = sentenceFor(w, seed, { gap: true })
     if (!ex) return null
     // Blank the target word wherever it appears, in any inflected form.
-    const re = new RegExp(`\\b${w.headword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\w*\\b`, 'i')
+    const re = gapRe(w)
     const m = ex.en.match(re)
     if (!m) return null
     const d = pickDistractors(distractorPool, w, 3, rand, x => x.headword)

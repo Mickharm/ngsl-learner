@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useGrammar } from '@/stores/grammar'
 import { useSession } from '@/stores/session'
+import { useProgress } from '@/stores/progress'
 import SessionHeader from '@/components/SessionHeader.vue'
 import Stamp from '@/components/ui/Stamp.vue'
 import AudioButton from '@/components/AudioButton.vue'
@@ -36,6 +37,7 @@ import { inlineMd } from '@/lib/format'
 
 const grammar = useGrammar()
 const session = useSession()
+const progress = useProgress()
 const router = useRouter()
 const route = useRoute()
 
@@ -121,6 +123,8 @@ function startMix () {
 
 function onAnswer (a) {
   results.value = [...results.value, { pointId: a.pointId, correct: a.correct, round: stage.value }]
+  // v7.3: a missed item leaves which item it was and what was chosen (the point's row only keeps totals)
+  if (!a.correct && a.key) progress.logDetail('item', a.pointId, { src: 'grammar', round: stage.value, type: a.type, key: a.key, chose: a.chose || '' })
   if (stage.value === 'mix' && a.pointId !== point.value.id) grammar.observe(a.pointId, a.correct)
 }
 
@@ -132,7 +136,7 @@ function next () {
 
 const submitted = ref(null)
 function finish () {
-  submitted.value = grammar.submit(point.value.id, { correct: todayCorrect.value, total: todayResults.value.length || 1 })
+  submitted.value = grammar.submit(point.value.id, { correct: todayCorrect.value, total: todayResults.value.length || 1, slot: !browsing.value })
   stage.value = 'result'
   if (!browsing.value) session.markDone('grammar')
 }

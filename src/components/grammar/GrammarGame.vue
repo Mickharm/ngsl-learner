@@ -73,14 +73,31 @@ function settle (ok) {
   if (settled.value) return
   if (props.exam) {
     sfx('tap')
-    emit('answer', { correct: ok, pointId: props.item.pointId, type: props.item.type, picked: picked.value })
+    emit('answer', { correct: ok, pointId: props.item.pointId, type: props.item.type, picked: picked.value, ...detail() })
     emit('next')
     return
   }
   settled.value = true
   correct.value = ok
   if (props.item.type !== 'sort') sfx(ok ? 'good' : 'bad')
-  emit('answer', { correct: ok, pointId: props.item.pointId, type: props.item.type })
+  emit('answer', { correct: ok, pointId: props.item.pointId, type: props.item.type, ...detail() })
+}
+
+/**
+ * v7.3 — which item this was and what the learner did, for the analysis between content updates. Items
+ * have no ids: the key is their own text (question, sentence, Chinese prompt or tokens), whatever the seed
+ * did to the order of the options. `chose`: the option's text for a choice, the sentence built for an order.
+ */
+function detail () {
+  const it = props.item
+  // (a 判斷 item has none of these: it is named by its right option)
+  const key = String(it.q || it.s || it.zh || (it.tokens || []).join(' ') || (it.cards || []).map(c => c.s).join('|') || (Array.isArray(it.options) ? it.options[it.answer] : '') || '').slice(0, 80)
+  let chose = ''
+  if (Array.isArray(it.options) && picked.value != null) chose = String(it.options[picked.value] ?? '')
+  else if (it.type === 'timeline' && picked.value != null) chose = String(zoneOptions.value?.[picked.value] ?? '')
+  else if (it.type === 'order' || it.type === 'blocks') chose = built.value.map(b => b.text).join(' ')
+  else if (it.type === 'tap' && tapped.value != null) chose = String(it.tokens?.[tapped.value] ?? '')
+  return { key, chose: chose.slice(0, 120) }
 }
 
 // the paper moves on in the same tap: the second tap of a double tap would answer the next item unseen (v7.0.5)

@@ -119,6 +119,18 @@ ok(res.causes.family >= 1 && res.causes.spelling >= 1, 'misses are counted by ca
 ok(res.pct === Math.round(res.right / res.total * 100) && res.grade === gradeOf(res.pct).key, 'a percentage and a grade')
 ok(gradeOf(95).seal === '優' && gradeOf(80).seal === '良' && gradeOf(62).seal === '可' && gradeOf(30).seal === '再', 'four seals')
 ok(scoreExam(paper, []).pct === 0, 'an empty paper scores 0')
+// v7.3: a listening item whose sound could not be played is in neither side of the fraction
+{
+  const firstListen = answers.findIndex(a => a.section === 'listen')
+  const withVoid = answers.map((a, i) => (i === firstListen ? { section: a.section, index: a.index, correct: false, void: true } : a))
+  const v = scoreExam(paper, withVoid)
+  const wasRight = answers[firstListen].correct ? 1 : 0
+  ok(v.total === res.total - 1 && v.right === res.right - wasRight, 'an item nobody heard is not counted, right or wrong')
+  ok(v.sections.listen[1] === res.sections.listen[1] - 1 && v.sections.vocab[1] === res.sections.vocab[1], '… in its own section only')
+  ok(v.pct === Math.round(v.right / v.total * 100), '… and the percentage is of what could be answered')
+  const allVoid = scoreExam(paper, answers.map(a => ({ section: a.section, index: a.index, correct: false, void: true })))
+  ok(allVoid.total === 0 && allVoid.pct === 0, 'a paper with no sound at all is 0 of 0, not a crash')
+}
 let book = addExam([], res, { at: SAT, ms: 600000 })
 ok(book.length === 1 && book[0].week === '2026-11-30' && book[0].pct === res.pct && book[0].ms === 600, 'the result is kept, small')
 book = addExam(book, { ...res, pct: 99 }, { at: SUN })
