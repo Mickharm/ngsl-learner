@@ -55,7 +55,14 @@ export const IRREGULAR = Object.freeze({
   "couldn't": 'could', "wouldn't": 'would', "shouldn't": 'should', "haven't": 'have',
   "hasn't": 'have', "i'm": 'i', "i've": 'i', "i'll": 'i', "i'd": 'i',
   "you're": 'you', "we're": 'we', "they're": 'they', "it's": 'it', "that's": 'that',
-  "there's": 'there', "let's": 'let', "what's": 'what', "he's": 'he', "she's": 'she'
+  "there's": 'there', "let's": 'let', "what's": 'what', "he's": 'he', "she's": 'she',
+  // v7.4: the spoken forms the series uses. Unresolved, a tap on "you'll" found nothing and coverage
+  // counted it as an unknown word; each goes to the word in front of the apostrophe, as "I'll" does
+  "you'll": 'you', "we'll": 'we', "they'll": 'they', "he'll": 'he', "she'll": 'she', "it'll": 'it',
+  "that'll": 'that', "there'll": 'there', "who'll": 'who', "what'll": 'what',
+  "you've": 'you', "we've": 'we', "they've": 'they',
+  "you'd": 'you', "we'd": 'we', "they'd": 'they', "he'd": 'he', "she'd": 'she', "it'd": 'it', "that'd": 'that',
+  "hadn't": 'have'
 })
 
 /** Build a resolver over the base word list ({ id, h, f }). */

@@ -338,6 +338,8 @@ const ICONS = {
   scroll: ['.ooooooooo.', 'oBoCCCCCoBo', 'oBoCKKKCoBo', 'oBoCCCCCoBo', 'oBoCKKCCoBo', 'oBoCCCCCoBo', '.ooooooooo.'],
   ear: ['..oooooo..', '.oKKKKKKo.', 'oKo....oKo', 'oKo....oKo', 'ooo....ooo', 'oRo....oRo', 'oRo....oRo', 'ooo....ooo'],
   seal: ['ooooooooo', 'oRRRRRRRo', 'oRWWRWWRo', 'oRWRRRWRo', 'oRRRWRRRo', 'oRWRRRWRo', 'oRWWRWWRo', 'oRRRRRRRo', 'ooooooooo'],
+  // v7.4 影集：一台有天線的小電視
+  tv: ['..o...o....', '...o.o.....', 'ooooooooooo', 'oUUUUUUoSSo', 'oUWUUUUoSKo', 'oUUUUUUoSSo', 'oUUUUUUoSKo', 'ooooooooooo', '.oo.....oo.'],
 };
 const iconCanvas = (name) => grows(ICONS[name] || ICONS.bag, ICONP);
 

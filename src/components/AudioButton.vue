@@ -8,7 +8,9 @@ const props = defineProps({
   text: { type: String, required: true },
   size: { type: String, default: 'md' },   // sm | md | lg
   rate: { type: Number, default: null },
-  label: { type: String, default: '' }
+  label: { type: String, default: '' },
+  /** v7.4: which recorded voice says it (normal | second | third | fourth): a line of the series is its speaker's */
+  voice: { type: String, default: '' }
 })
 
 const settings = useSettings()
@@ -21,6 +23,7 @@ async function play () {
   playing.value = true
   await speak(props.text, {
     rate: props.rate ?? settings.state.ttsRate,
+    voice: props.voice || undefined,
     voiceURI: settings.state.ttsVoiceURI,
     leadIn: settings.state.ttsLeadIn
   })
@@ -38,12 +41,12 @@ function arm () {
   off?.()
   off = null
   if (!el.value || !props.text || activeEngine() !== 'audio') return
-  const text = props.text
+  const item = props.voice ? { text: props.text, voice: props.voice } : props.text
   // only on screen, not yet asked for: within the day's smaller budget (lib/audioTts.js)
-  off = whenVisible(el.value, () => prefetch(text, { lazy: true }))
+  off = whenVisible(el.value, () => prefetch(item, { lazy: true }))
 }
 onMounted(arm)
-watch(() => props.text, arm)
+watch(() => [props.text, props.voice], arm)
 onBeforeUnmount(() => off?.())
 
 defineExpose({ play })

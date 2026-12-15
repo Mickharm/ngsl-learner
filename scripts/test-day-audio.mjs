@@ -15,6 +15,7 @@ import STUDIO from '../src/data/grammar-studio.js'
 import GRAMMAR from '../src/data/grammar.js'
 import STORIES from '../src/data/stories.js'
 import PART2 from '../src/data/part2.js'
+import SERIES, { CAST } from '../src/data/series.js'
 import { makeForms } from '../src/lib/forms.js'
 import { makeFrames, taskFor, linksOf } from '../src/lib/tasks.js'
 import { modeFor, LADDER } from '../src/lib/wordsrs.js'
@@ -24,7 +25,7 @@ import { composeExam } from '../src/lib/exam.js'
 import { makeLookup } from '../src/lib/lexicon.js'
 import {
   discoverSpeech, reviewSentences, learnSentences, partsWords, grammarSentences, storySentences,
-  listenSentences, listenWarm, examSentences, dayAudioPlan
+  listenSentences, listenWarm, examSentences, dayAudioPlan, seriesSentences
 } from '../src/lib/dayAudio.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -213,6 +214,23 @@ for (const s of STORIES) {
   // ExamView renders <WordGame :mode="item.mode" :seed="item.seed" :turn="item.turn" exam>; WordGame says s.en
   const said = dict.map(it => taskFor({ word: wordOf(it.wordId), mode: it.mode, pool: [], forms, frames, seed: it.seed, turn: it.turn }).sentence?.en).filter(Boolean)
   ok(dict.length > 0 && listed.length === said.length && listed.every((s, i) => s === said[i]), `the paper: ${listed.length} dictation sentences, in the paper's order`)
+}
+
+/* ---- v7.4: the day's episode — its lines in their speakers' voices first, then what the later stages play ---- */
+{
+  for (const ep of SERIES) {
+    const { first, later } = seriesSentences(ep, CAST)
+    const lines = ep.pages.flatMap(p => p.lines)
+    // SeriesView plays line by line, in order, `speak(l.en, { voice: CAST[l.who].voice })`
+    ok(first.length === lines.length && first.every((it, i) => it.text === lines[i].en && it.voice === CAST[lines[i].who].voice), `${ep.id}: every line, in order, in its speaker's voice`)
+    ok(new Set(first.map(it => it.voice)).size >= 2, `${ep.id}: more than one voice`)
+    const want = [...ep.phrases.flatMap(p => [p.en, p.ex]), ...ep.replies.flatMap(r => [r.q, r.right[0], ...r.wrong.map(w => w[0])])]
+    ok(later.length === want.length && later.every((it, i) => it.text === want[i]), `${ep.id}: then the sayings, their examples and the reply items`)
+    ok(later.every(it => it.voice === (ep.replies.some(r => [r.right[0], ...r.wrong.map(w => w[0])].includes(it.text)) && !ep.phrases.some(p => p.en === it.text || p.ex === it.text) && !ep.replies.some(r => r.q === it.text) ? 'second' : 'normal')), `${ep.id}: the responses in the second voice, the rest in the first`)
+  }
+  const day = dayAudioPlan({ phases: [{ key: 'read' }, { key: 'series' }, { key: 'listen' }], parts: { read: () => ['Story.'], series: () => seriesSentences(SERIES[0], CAST), listen: () => ['Listen.'] } })
+  ok(day[0] === 'Story.' && day[1]?.voice && day.indexOf('Listen.') === 1 + SERIES[0].pages.flatMap(p => p.lines).length, 'in the day: the episode\'s lines in their place, its extras after every period\'s first needs')
+  ok(dayAudioPlan({ phases: [{ key: 'series' }], parts: { series: () => ['Same.', { text: 'Same.', voice: 'third' }, { text: 'Same.', voice: 'third' }] } }).length === 2, 'the same words in another voice are another clip; in the same voice, one')
 }
 
 /* ---- the day: phase order, done and empty phases left out, each clip once ---- */

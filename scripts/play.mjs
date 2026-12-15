@@ -33,6 +33,10 @@
  *     row, a notebook row or a review counted for it (the day is marked practised with one answer, once); a
  *     second answer for the same word that writes anything; a pile card in the day's review; a tap taken while
  *     a new word comes up; a day's plan (is there a period, how many) that changes during the day
+ *   · v7.4, the series (影集): a class day without its episode just before 遊戲時間, or an exam day with one; an
+ *     episode that is not the next one in order; a line not heard in the listening stage; one voice for all
+ *     the speakers; a second episode offered the same day; a replay that ticks or moves anything; the song of
+ *     the week loading anything from YouTube
  */
 // PW_MODULE: a newer Playwright, when the installed Safari engine is newer than this repo's (see BROWSER)
 const { chromium, webkit } = process.env.PW_MODULE ? await import(process.env.PW_MODULE) : await import('playwright')
@@ -46,6 +50,10 @@ import { taskFor, makeFrames } from '../src/lib/tasks.js'
 import { makeForms } from '../src/lib/forms.js'
 import { spreadDays, stockCount } from '../src/lib/inventory.js'
 import WORDFORMS from '../src/data/wordforms.js'
+import SERIES, { CAST } from '../src/data/series.js'
+import RECORDED from '../src/data/recorded.js'
+import { clipId } from '../src/lib/audioTts.js'
+import { speakersOf, starsFor, sourceLine } from '../src/lib/series.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BASE = '/ngsl-learner/'
@@ -204,20 +212,25 @@ const ctx = await browser.newContext({
 await ctx.addInitScript(() => {
   // AUDIO=1: every play of the audio engine reports how long it waited (lib/audioTts.js speakAudio)
   window.__ttsTrace = []
-  // speech is recorded, not spoken
-  const log = { spoken: [] }
+  // speech is recorded, not spoken (v7.4: with its pitch — the series' four people at four pitches)
+  const log = { spoken: [], pitch: [] }
   window.__tts = log
   class U { constructor (t) { this.text = t; this.volume = 1; this.rate = 1; this.pitch = 1; this.voice = null } }
   const synth = {
     speaking: false, pending: false, paused: false,
     getVoices: () => [{ voiceURI: 'stub', name: 'Stub Samantha', lang: 'en-US', localService: true, default: true }],
     addEventListener () {}, removeEventListener () {},
-    speak (u) { if (u.volume > 0) log.spoken.push(u.text); synth.speaking = true; setTimeout(() => { synth.speaking = false; u.onend?.({}) }, 30) },
+    speak (u) { if (u.volume > 0) { log.spoken.push(u.text); log.pitch.push(u.pitch) } synth.speaking = true; setTimeout(() => { synth.speaking = false; u.onend?.({}) }, 30) },
     cancel () { synth.speaking = false }, pause () {}, resume () {}
   }
   Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
   Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: U, configurable: true })
 })
+// v7.4: the song of the week links to YouTube and must load nothing from it (no embed, no thumbnail)
+const youtube = []
+for (const host of ['**/*youtube.com/**', '**/*youtube-nocookie.com/**', '**/*ytimg.com/**', '**/*googlevideo.com/**', '**/youtu.be/**']) {
+  await ctx.route(host, r => { youtube.push(r.request().url()); return r.abort() })
+}
 await ctx.route('**/registerSW.js', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }))
 await ctx.route('**/sw.js', r => r.fulfill({ status: 404, body: '' }))
 await ctx.route('**/version.json*', r => r.fulfill({ status: 404, body: '' }))
@@ -649,6 +662,11 @@ async function playPhase (label) {
       check(`${label}: the screen keeps responding`, false, `no way forward on ${r}: ${sig.slice(0, 120).replace(/\n/g, ' ')} — a tap lands on: ${under} — the page answers in ${Date.now() - t0} ms — last press: ${lastClickError || 'went through'}`)
       await page.goto(URL0 + '#/'); return false
     }
+    // v7.4: the day's episode, handed on to by the period before it, is played by the series player
+    if (r === '/series' && !series.days.some(d => d.tag === dayLabel) && (await page.evaluate(() => location.hash.includes('phase=1')))) {
+      await page.locator('.cov__title').first().waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
+      if (await vis('.cov__title')) { await playSeries(dayLabel); continue }
+    }
     if (step % 12 === 0) await shot(`${r.slice(1) || 'home'}-${(await page.evaluate(() => document.querySelector('main')?.className.split(' ').pop() + '-' + (document.querySelector('.chip, .step, .phase__t, h1, h2')?.textContent || '').trim().slice(0, 8))).replace(/[^\w\u4e00-\u9fff-]/g, '')}`)
     if (await vis('.wg') && !(await vis('.as'))) { if (await playWord()) continue }
     const pressed = await thumb()
@@ -980,6 +998,236 @@ const clearCardMirror = () => page.evaluate(() => new Promise(resolve => {
   }
 }))
 
+/* ---------------- v7.4: the series (影集) and the song of the week ---------------- */
+const series = { days: [], heard: 0, voices: new Set(), pitches: new Set(), recorded: 0, played: 0 }
+const listed = (() => { const b = Buffer.from(RECORDED, 'base64'); const set = new Set(); for (let i = 0; i < b.length; i += 6) set.add(b.subarray(i, i + 6).toString('hex')); return set })()
+/** Are this episode's lines recorded (each in its speaker's voice)? Until the coordinator adds them, not. */
+const linesRecorded = ep => ep.pages.flatMap(p => p.lines).every(l => listed.has(clipId(CAST[l.who].voice, l.en)))
+const said = () => page.evaluate(() => ({ spoken: [...(window.__tts?.spoken || [])], pitch: [...(window.__tts?.pitch || [])], trace: [...(window.__ttsTrace || [])] }))
+const textOf = async sel => ((await page.locator(sel).first().textContent().catch(() => '')) || '').trim()
+
+/**
+ * One class day's episode, as a learner meets it: the cover, the listening (to the end on the first day —
+ * paused and resumed on the way; later days skip to the script after a few lines), the script (a line's
+ * Chinese, all of it, a word tapped, 全部播放), the sayings, the five questions (some wrong), the stars, 下一關.
+ */
+async function playSeries (tag) {
+  const first = series.days.length === 0
+  const s0 = await state()
+  // from the home screen, or handed on to by the period before it (下一關)
+  if ((await routeNow()) !== '/series') { await tap('.now__go'); await page.waitForTimeout(450) }
+  await page.locator('.cov__title').first().waitFor({ state: 'visible', timeout: 6000 }).catch(() => {})
+  const title = await textOf('.cov__title')
+  const ep = SERIES.find(e => e.title === title)
+  const want = SERIES[series.days.length]
+  check(`${tag}: 影集 opens the next episode in order (${want?.id}), one a class day`, (await routeNow()) === '/series' && ep && ep.id === want?.id && s0.seriesToday === want?.id, `route ${await routeNow()}, cover "${title}", today ${s0.seriesToday}`)
+  if (!ep) { series.days.push({ tag, id: null }); return }   // (not again today: the thumb takes it from here)
+  const cast = await page.locator('.cov .cast .who').allTextContents()
+  check(`${tag}: the cover names who is in it, with their roles`, cast.join() === speakersOf(ep).join() && (await page.locator('.cov .cast__role').count()) === cast.length, cast.join(','))
+  await page.waitForTimeout(300)   // (the page settles in over 140 ms)
+  await shot('series-cover')
+
+  // ---- listen ----
+  const lines = ep.pages.flatMap(p => p.lines)
+  const before = await said()
+  await tap('button:has-text("先聽一遍")')
+  await page.waitForTimeout(250)
+  check(`${tag}: the listening stage shows no English`, !(await page.locator('main').innerText().catch(() => '')).includes(lines[0].en.slice(0, 18)), 'a line is on the screen')
+  await shot('series-listen')
+  if (first) {
+    // pause after a few lines: nothing more is said while paused; 繼續 goes on from that line
+    await page.waitForFunction(n => (window.__tts?.spoken.length || 0) + (window.__ttsTrace?.length || 0) >= n, before.spoken.length + before.trace.length + 3, { timeout: 20000 }).catch(() => {})
+    await tap('.tune__ctl button:has-text("暫停")')
+    // (a clip already on its way when 暫停 was pressed may still report in; after that, nothing)
+    await page.waitForTimeout(400)
+    const atPause = await said()
+    await page.waitForTimeout(700)
+    const still = await said()
+    check(`${tag}: 暫停 stops the listening`, still.spoken.length + still.trace.length === atPause.spoken.length + atPause.trace.length && (await vis('.tune__ctl button:has-text("繼續")')), `${atPause.spoken.length + atPause.trace.length} → ${still.spoken.length + still.trace.length}`)
+    await tap('.tune__ctl button:has-text("繼續")')
+    const ended = await page.locator('.btn--primary:has-text("看對白")').first().waitFor({ state: 'visible', timeout: 90000 }).then(() => true).catch(() => false)
+    check(`${tag}: the listening plays to its end and then offers the script`, ended && (await vis('button:has-text("再聽一次")')))
+    await shot('series-listen-done')
+    const after = await said()
+    const spoken = after.spoken.slice(before.spoken.length).map((t, k) => ({ t, p: after.pitch[before.spoken.length + k] }))
+    const traced = after.trace.slice(before.trace.length).filter(e => String(e.at || '').startsWith('#/series'))
+    const heard = lines.filter(l => spoken.some(x => x.t === l.en) || traced.some(e => l.en.startsWith(e.text)))
+    check(`${tag}: every line of the episode is played in the listening stage`, heard.length === lines.length, `${heard.length} of ${lines.length}`)
+    // four people, four voices: recorded clips in their voices, or the device's own voice at their pitches
+    for (const e of traced) { series.voices.add(e.voice); series.played++; if (e.recorded) series.recorded++ }
+    for (const x of spoken) if (lines.some(l => l.en === x.t)) series.pitches.add(x.p)
+    series.heard += heard.length
+    if (traced.length) {
+      check(`${tag}: the lines are asked for in more than one voice`, new Set(traced.map(e => e.voice)).size > 1, JSON.stringify([...new Set(traced.map(e => e.voice))]))
+      if (linesRecorded(ep)) check(`${tag}: … and played from the recordings`, traced.every(e => e.recorded), `${traced.filter(e => e.recorded).length} of ${traced.length} from recordings`)
+      else console.log(`  (the lines of ${ep.id} are not in recorded.js yet: "played from recordings in more than one voice" waits for the clips)`)
+    }
+    if (spoken.length) check(`${tag}: spoken by the device's own voice, the speakers have different pitches`, new Set(spoken.filter(x => lines.some(l => l.en === x.t)).map(x => x.p)).size > 1, JSON.stringify(spoken.slice(0, 6)))
+    await tap('.btn--primary:has-text("看對白")')
+  } else {
+    await page.waitForTimeout(600)
+    await tap('button:has-text("看對白")')
+  }
+  await page.waitForTimeout(250)
+
+  // ---- read ----
+  check(`${tag}: the script has every line, each with its speaker`, (await page.locator('.sl').count()) === lines.length && (await page.locator('.sl .who').count()) === lines.length && (await page.locator('.divider').count()) === ep.pages.length, `${await page.locator('.sl').count()} lines`)
+  await shot('series-read')
+  if (first) {
+    await tap('.sl__zh')
+    await page.waitForTimeout(100)
+    check(`${tag}: 中文 shows that line's Chinese`, (await textOf('.sl__zh')) === lines[0].zh, await textOf('.sl__zh'))
+    await tap('.chip--toggle')
+    await page.waitForTimeout(100)
+    const zh = await page.locator('.sl__zh').allTextContents()
+    check(`${tag}: 全部顯示中文 shows all of it`, zh.every((t, k) => t.trim() === lines[k].zh), zh.slice(0, 3).join(' | '))
+    await shot('series-read-zh')
+    await tap('.chip--toggle')
+    const target = page.locator('.sl .tt__w--today').first()
+    if (await target.isVisible().catch(() => false)) {
+      await target.click().catch(() => {})
+      await page.locator('.pop').first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => {})
+      check(`${tag}: a target word is marked, and tapping it opens its card`, await vis('.pop'))
+      await page.waitForTimeout(300)   // (it fades in)
+      await shot('series-word')
+      await tap('.pop__x')
+    } else check(`${tag}: the episode's target words are marked in the script`, false, 'no .tt__w--today')
+    const playAll = await said()
+    await tap('button:has-text("全部播放")')
+    const lit = await page.locator('.sl--on').first().waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false)
+    await page.waitForTimeout(400)
+    await tap('button:has-text("停止播放")')
+    await page.waitForTimeout(400)
+    const stopped = await said()
+    await page.waitForTimeout(600)
+    const later = await said()
+    check(`${tag}: 全部播放 lights the line being read, and stops when asked`, lit && later.spoken.length + later.trace.length === stopped.spoken.length + stopped.trace.length && stopped.spoken.length + stopped.trace.length > playAll.spoken.length + playAll.trace.length && !(await vis('.sl--on')), `lit ${lit}`)
+  }
+  await tap('.btn--primary:has-text("這一集的說法")')
+  await page.waitForTimeout(250)
+
+  // ---- phrases ----
+  const marks = await page.locator('.pc .pc__mark').allTextContents()
+  check(`${tag}: one card per saying, each with the line it was heard in (the saying marked) and an example`, (await page.locator('.pc').count()) === ep.phrases.length && marks.length === ep.phrases.length && marks.every((m, k) => m.toLowerCase() === String(ep.phrases[k].form || ep.phrases[k].en).toLowerCase()) && (await page.locator('.pc .audio').count()) === ep.phrases.length * 3, marks.join(' | '))
+  await shot('series-phrases')
+  if (ep.notes_zh) { await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(150); await shot('series-phrases-note') }
+  await tap('.btn--primary:has-text("做題目")')
+  await page.waitForTimeout(300)
+
+  // ---- five questions ----
+  let right = 0
+  for (let k = 0; k < 5; k++) {
+    await page.waitForTimeout(480)   // a new item takes no taps for a moment (lib/tapGuard.js)
+    const wrongOnPurpose = k === 1 || k === 4 || chance(WRONG / 2)
+    if (k < 3) {
+      const q = ep.quiz[k]
+      const shown = await textOf('.qcard__q')
+      const opts = (await page.locator('.qopts .qopt').allTextContents()).map(t => t.trim())
+      check(`${tag}: question ${k + 1} is the episode's, its three options shuffled`, shown === q.q && opts.length === 3 && [...opts].sort().join() === [...q.options].sort().join(), `${shown} | ${opts.join(' / ')}`)
+      const pickText = wrongOnPurpose ? q.options[1 + (k % 2)] : q.options[0]
+      if (k === 0) await shot('series-quiz')
+      await page.locator('.qopts .qopt').nth(Math.max(0, opts.indexOf(pickText))).click().catch(() => {})
+      if (!wrongOnPurpose) right++
+      await page.waitForTimeout(120)
+      check(`${tag}: question ${k + 1} says right or wrong and why`, (await vis('.qfb')) && (await textOf('.qfb__verdict')) === (wrongOnPurpose ? '不對' : '答對了') && (await vis('.qopts .qopt--right')))
+      if (k === 1) await shot('series-quiz-answered')
+    } else {
+      const r = ep.replies[k - 3]
+      check(`${tag}: reply ${k - 2} — the question is heard, not shown`, (await vis('.rq__play')) && !(await page.locator('main').innerText()).includes(r.q), r.q)
+      const opts = (await page.locator('.ro .ro__en').allTextContents()).map(t => t.trim())
+      check(`${tag}: reply ${k - 2} offers its three responses, each with a speaker button`, opts.length === 3 && [...opts].sort().join() === [r.right[0], ...r.wrong.map(w => w[0])].sort().join() && (await page.locator('.ro .audio').count()) === 3, opts.join(' / '))
+      if (k === 3) await shot('series-reply')
+      const pickText = wrongOnPurpose ? r.wrong[0][0] : r.right[0]
+      await page.locator('.ro .ro__btn').nth(Math.max(0, opts.indexOf(pickText))).click().catch(() => {})
+      if (!wrongOnPurpose) right++
+      await page.waitForTimeout(120)
+      const whys = (await page.locator('.ro .tx__why').allTextContents()).map(t => t.trim())
+      check(`${tag}: reply ${k - 2}: after the answer, the question, the right response, each wrong one's reason and the Chinese`, (await vis('.tx__q')) && (await textOf('.tx__q .tx__en')).startsWith(r.q) && whys.length === 2 && whys.every(w => w.length > 4) && (await page.locator('.ro .tx__zh').count()) === 3 && (await vis('.ro__o--right')), whys.join(' | '))
+      if (k === 4) await shot('series-reply-answered')
+    }
+    await tap('.qfb .btn--primary')
+  }
+
+  // ---- done ----
+  await page.locator('.res__stars').first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => {})
+  const stars = ((await textOf('.res__stars')).match(/★/g) || []).length
+  const next = SERIES[SERIES.indexOf(ep) + 1]
+  const teaser = await textOf('.res__next')
+  check(`${tag}: the stars are the stories' (${right} of 5 right → ${starsFor(right)}), and the next episode is named`, stars === starsFor(right) && (next ? teaser.includes(next.title) : teaser.includes('下一批')), `${stars} stars · "${teaser}"`)
+  await shot('series-done')
+  const s1 = await state()
+  check(`${tag}: finished: the period is done, the stars kept on this device, today's episode stays today's`, !!s1.phases.find(p => p.key === 'series')?.done && s1.seriesLog[ep.id]?.stars === stars && s1.seriesToday === ep.id && s1.seriesNext === (next?.id || null), JSON.stringify({ today: s1.seriesToday, next: s1.seriesNext, log: s1.seriesLog[ep.id] }))
+  await tap('.res .btn--primary')
+  await page.waitForTimeout(400)
+  const after = await routeNow()
+  check(`${tag}: 下一關 goes on to the next period that is not done`, after !== '/series', after)
+  series.days.push({ tag, id: ep.id })
+}
+
+/** After the day: the period, opened again, is today's episode — not the next one; a replay from 課本目錄 ticks nothing. */
+async function seriesAgain (tag) {
+  const s0 = await state()
+  await page.goto(URL0 + '#/series?phase=1'); await page.waitForTimeout(600)
+  const title = await textOf('.cov__title')
+  check(`${tag}: the period opened again shows today's episode, not the next`, title === SERIES.find(e => e.id === s0.seriesToday)?.title, `"${title}", today ${s0.seriesToday}, next ${s0.seriesNext}`)
+  // the course list: watched ones replayable with their stars, the next one open, the rest waiting
+  await page.goto(URL0 + '#/courses'); await page.waitForTimeout(500)
+  await tap('.toc__more:has-text("集")')
+  await page.waitForTimeout(200)
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.points .point')].filter(b => /集|★|☆|下一集|今天|還沒開放/.test(b.innerText)).map(b => ({ t: b.innerText.replace(/\s+/g, ' '), off: b.disabled })))
+  const seen = series.days.length
+  const okRows = rows.length === SERIES.length && rows.every((r, k) => (k < seen ? !r.off && /★/.test(r.t) : k === seen ? !r.off && /下一集|今天/.test(r.t) : r.off))
+  check(`${tag}: 課本目錄 lists the episodes — watched ones with their stars, the next one open, the rest waiting`, okRows, rows.slice(0, seen + 2).map(r => `${r.t}${r.off ? ' (locked)' : ''}`).join(' | '))
+  await shot('courses-series')
+  // a replay: straight to the questions, through to 返回 — nothing about the day moves
+  await page.locator('.points .point:not([disabled])').first().click().catch(() => {})
+  await page.waitForTimeout(500)
+  const replayRoute = await page.evaluate(() => location.hash)
+  await tap('button:has-text("直接看對白")'); await page.waitForTimeout(200)
+  await tap('.btn--primary:has-text("這一集的說法")'); await page.waitForTimeout(200)
+  await tap('.btn--primary:has-text("做題目")'); await page.waitForTimeout(300)
+  for (let k = 0; k < 5; k++) {
+    await page.waitForTimeout(480)
+    if (k < 3) await page.locator('.qopts .qopt').first().click().catch(() => {})
+    else await page.locator('.ro .ro__btn').first().click().catch(() => {})
+    await page.waitForTimeout(100)
+    await tap('.qfb .btn--primary')
+  }
+  await page.waitForTimeout(300)
+  const back = await textOf('.res .btn--primary')
+  await tap('.res .btn--primary'); await page.waitForTimeout(400)
+  const s1 = await state()
+  check(`${tag}: a replay from 課本目錄 (${replayRoute}) ends on 返回 to the course list, and moves neither the day nor the next episode`, replayRoute.includes('?ep=d01') && back === '返回' && (await routeNow()) === '/courses' && s1.seriesToday === s0.seriesToday && s1.seriesNext === s0.seriesNext && JSON.stringify(s1.phases) === JSON.stringify(s0.phases) && (s1.seriesLog.d01?.stars || 0) >= (s0.seriesLog.d01?.stars || 0), `${replayRoute} · "${back}" · today ${s0.seriesToday}→${s1.seriesToday}, next ${s0.seriesNext}→${s1.seriesNext}`)
+  await page.goto(URL0 + '#/'); await page.waitForTimeout(400)
+}
+
+/** The song of the week, from the home screen's card: a plain link, nothing from YouTube, the questions. */
+async function playSong (tag) {
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight / 2)); await page.waitForTimeout(150)
+  const card = (await textOf('.songcard')).replace(/\s+/g, ' ')
+  await tap('.songcard'); await page.waitForTimeout(500)
+  const link = await page.evaluate(() => { const a = document.querySelector('.sg a.btn'); return a ? { href: a.href, target: a.target, rel: a.rel, text: a.innerText.trim() } : null })
+  check(`${tag}: 本週一歌 on the home screen opens the song; its link is a plain new-tab link to the official video`, card.startsWith('本週一歌') && (await routeNow()) === '/song' && !!link && /^https:\/\/www\.youtube\.com\/watch\?v=/.test(link.href) && link.target === '_blank' && /noopener/.test(link.rel) && /noreferrer/.test(link.rel) && link.text.includes('到 YouTube 看官方影片'), `${card} · ${JSON.stringify(link)}`)
+  check(`${tag}: the song page embeds nothing`, (await page.locator('iframe, video, embed, object').count()) === 0)
+  await shot('song')
+  const pd = await vis('.lyr')
+  if (pd) {
+    check(`${tag}: a public-domain song has its words, each with a speaker button, said (not sung)`, (await page.locator('.lyr .lyr__l').count()) > 2 && (await page.locator('.lyr .audio').count()) === (await page.locator('.lyr .lyr__l').count()) && (await page.locator('main').innerText()).includes('這裡是唸的，不是唱的'))
+    await page.locator('.lyr').first().scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(150)
+    await shot('song-lyrics')
+  }
+  for (let k = 0; k < 3; k++) {
+    await page.locator('.sq').nth(k).locator('.qopt').first().click().catch(() => {})
+    await page.waitForTimeout(80)
+  }
+  await page.locator('.sq__done').first().scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(150)
+  const doneText = await textOf('.sq__done')
+  const kept = await page.evaluate(id => { try { return JSON.parse(localStorage.getItem(`ngsl.songs.${id}`) || '{}') } catch { return {} } }, USER_ID)
+  check(`${tag}: the three questions are answered and kept on this device`, /答對 \d\/3/.test(doneText) && Object.values(kept).some(v => typeof v.quiz === 'number'), `${doneText} · ${JSON.stringify(kept)}`)
+  await shot('song-quiz')
+  await page.goto(URL0 + '#/'); await page.waitForTimeout(400)
+}
+
 /* ---------------- speech: how long each sentence waited (AUDIO=1) ---------------- */
 const speechAll = []
 async function speechReport (tag) {
@@ -1010,7 +1258,8 @@ const state = () => pinia(() => {
     pile: s.stockPile.map(c => c.wordId), stockToday: s.stockToday, stockDone: s.stockDone, reviewIds: s.reviewCards.map(c => c.wordId),
     // the day's stock plan as it was fixed: { on, count, pile, lane, cap } (session.fixStock)
     stockPlan: s.phase.stock ? { ...s.phase.stock } : null,
-    shown: s.plan.shownMinutes, planned: s.plan.estimatedMinutes, cap: st.state.reviewCap
+    shown: s.plan.shownMinutes, planned: s.plan.estimatedMinutes, cap: st.state.reviewCap,
+    seriesToday: s.seriesToday?.id || null, seriesNext: s.seriesEpisode?.id || null, seriesLog: JSON.parse(JSON.stringify(s.seriesLog))
   }
 })
 
@@ -1065,6 +1314,14 @@ for (let d = 0; d < DAYS; d++) {
   const plan = s.stockPlan
   check(`${tag}: the day's 盤點 is planned once, from the pile and the lane as they are this morning`, !!plan && plan.pile === s.pile.length && plan.cap === s.cap && plan.count === stockCount(plan.pile, { laneDue: plan.lane, cap: plan.cap }) && plan.on === plan.count > 0 && s.stockToday === plan.count, JSON.stringify({ plan, pile: s.pile.length, today: s.stockToday }))
   const morning = s.phases.map(p => p.key).join()
+  // v7.4: 影集 every class day, just before 遊戲時間; never on an exam day
+  if (!examDay) check(`${tag}: 影集 is a period of the class day, just before 遊戲時間`, s.phases.findIndex(p => p.key === 'series') >= 0 && s.phases.findIndex(p => p.key === 'series') === s.phases.findIndex(p => p.key === 'play') - 1, s.phases.map(p => p.key).join(','))
+  else check(`${tag}: no 影集 on an exam day`, !s.phases.some(p => p.key === 'series'), s.phases.map(p => p.key).join(','))
+  if (!examDay && SERIES[series.days.length]) {
+    const row = (await page.locator('.steps .step', { hasText: '影集' }).first().innerText().catch(() => '')).replace(/\s+/g, '')
+    const ep = SERIES[series.days.length]
+    check(`${tag}: the timetable names today's episode`, row.includes(`第${ep.ep}集${ep.title_zh}`.replace(/\s+/g, '')), row)
+  }
   if (examDay) {
     check(`${tag}: an exam day (Friday to Sunday) is one paper and nothing else`, s.examDay && s.phases.length === 1 && s.phases[0].key === 'exam', s.phases.map(p => p.key).join(','))
     if (!s.examDone) {
@@ -1127,6 +1384,7 @@ for (let d = 0; d < DAYS; d++) {
       await page.evaluate(() => scrollTo(0, 0))
       // 盤點 has a player of its own; where it ends in the next period, the thumb goes on from there
       if (cur.key === 'stock') await playStock(tag, date)
+      else if (cur.key === 'series') await playSeries(tag)
       else { await tap('.now__go'); await page.waitForTimeout(450) }
       await playPhase(`${['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][date.getDay()]}-${cur.key}`)
       await page.waitForTimeout(350)
@@ -1160,6 +1418,8 @@ for (let d = 0; d < DAYS; d++) {
       check(`${tag}: the day's plan does not change when the pile does — 盤點 neither appears nor grows mid-day`, seen.added === 5 && seen.keys === morning && seen.plan === JSON.stringify(plan) && seen.allDone && !seen.current && seen.today === 0, `${JSON.stringify(seen)} · this morning: ${morning} ${JSON.stringify(plan)}`)
     }
     await shot(`home-done`)
+    // v7.4: the first class day, once the day is done: the period again, the course list and a replay; the song
+    if (series.days.length === 1 && !series.again) { series.again = true; await seriesAgain(tag); await playSong(tag) }
   }
   if (process.env.AUDIO) await speechReport(tag)
   streakBefore = (await state()).streak
@@ -1281,6 +1541,13 @@ if (process.env.DIST) check('Vue has nothing to warn about (development build)',
 check('the sound and letter hints were used on spelling', stats.helped > 0, `${stats.helped} helped spellings`)
 check('a collocation two words complete was met both ways (right too / simply right)', stats.also > 0 && stats.twin > 0, `也對 ${stats.also}, 同字母 ${stats.twin}`)
 check('errors carry their cause to the server', db.error_log.filter(e => e.kind === 'word' && e.payload?.cause).length > 3, `${db.error_log.filter(e => e.payload?.cause).length} of ${db.error_log.length} rows`)
+{
+  const classDays = Array.from({ length: DAYS }, (_, d) => new Date(START.getTime() + d * DAY).getDay()).filter(w => ![5, 6, 0].includes(w)).length
+  check('影集: an episode on every class day, in order, one a day', series.days.length === classDays && series.days.every((d, k) => d.id === SERIES[k].id), series.days.map(d => `${d.tag} ${d.id}`).join(', '))
+  check('影集: the song of the week was opened from the home screen', !!series.again)
+  console.log(`  series: ${series.days.map(d => d.id).join(' ')} · lines heard in the listening stage ${series.heard} · voices asked of the audio engine ${[...series.voices].join('/') || '—'} (${series.recorded}/${series.played} from recordings) · device-voice pitches ${[...series.pitches].join('/') || '—'}`)
+}
+check('nothing was loaded from YouTube', youtube.length === 0, youtube.slice(0, 3).join(' | '))
 check('no console errors', errors.length === 0, errors.slice(0, 4).join(' ‖ '))
 
 await browser.close()

@@ -93,6 +93,17 @@ const UNLOCK_MS = 2000
  */
 const WARM_UNIT = 'a '
 
+/**
+ * v7.4 — the four voices' pitches on a device that speaks with its own voice (no recording of the line, or
+ * the recording failed): one voice at four pitches, so that the speakers of the series can still be told
+ * apart. Asked for by name (`voice`); a caller that gives a pitch of its own keeps it (Part 2's 1.12).
+ */
+export const VOICE_PITCH = Object.freeze({ normal: 1, second: 0.9, third: 0.8, fourth: 1.12 })
+/** The pitch the device's own voice uses for these options. Pure; exported for scripts/test-tts.mjs. */
+export function systemPitch (opts = {}) {
+  return opts.pitch ?? VOICE_PITCH[opts.voice] ?? 1
+}
+
 export const ttsSupported = !!synth ||
   (typeof window !== 'undefined' && !!(window.AudioContext || window.webkitAudioContext))
 
@@ -150,7 +161,7 @@ export const prefetchesSpeech = () => activeEngine() === 'audio' || recordedFirs
  * Get speech ready before it is asked for (v6.2.5). With the audio engine,
  * everything; with system speech, only what is recorded (v7.2) — the rest is
  * spoken by the device and has nothing to fetch.
- * `items`: a text, `{ text, pitch }`, or a list of either.
+ * `items`: a text, `{ text, pitch, voice }`, or a list of either.
  */
 export function prefetch (items, opts) {
   const list = Array.isArray(items) ? items : [items]
@@ -395,7 +406,9 @@ function utter (text, { rate, voiceURI, pitch, volume, leadIn, onStart }) {
  * Speak a phrase. Resolves when speech ends (or immediately if unsupported).
  *
  * @param {string} text
- * @param {{rate?:number, voiceURI?:string, pitch?:number, volume?:number, leadIn?:number, own?:boolean, onStart?:Function, onSilent?:Function}} opts
+ * @param {{rate?:number, voiceURI?:string, pitch?:number, voice?:string, volume?:number, leadIn?:number, own?:boolean, onStart?:Function, onSilent?:Function}} opts
+ *   `voice` (v7.4): which recorded voice — normal | second | third | fourth. Without it, a pitch over 1.05
+ *   picks the second, as before. The device's own voice speaks each at its own pitch (VOICE_PITCH).
  *   `own`: the device's own voice even where there is a recording (the settings page's voice test)
  *   v7.3 — for a caller that must know whether its clip was HEARD (a listening item). The promise cannot
  *   say: `false` is "stopped by a newer tap" as well as "nothing could be played", and `true` comes only
@@ -408,7 +421,7 @@ export function speak (text, opts = {}) {
   if (activeEngine() === 'audio') {
     // inside the tap: the context has to be resumed before any await
     unlockAudio()
-    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1, onStart: opts.onStart }).catch(err => {
+    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1, voice: opts.voice, onStart: opts.onStart }).catch(err => {
       const code = err?.code || 'api'
       if (!told.has(code)) { told.add(code); onFallback(code) }
       // v7.3: on iOS this engine is in use because the device's own voice makes no sound (27), or because the
@@ -428,10 +441,10 @@ export function speak (text, opts = {}) {
   // v7.2: where the device's own voice works, a recording is still the better
   // one — the same voice as on the phones. What is not recorded is spoken by
   // the device as before: nothing is asked of Gemini from here.
-  if (!opts.own && recordedFirst() && hasRecorded(text, opts.pitch ?? 1)) {
+  if (!opts.own && recordedFirst() && hasRecorded(text, opts.pitch ?? 1, opts.voice)) {
     unlockAudio()
     try { if (synth && (synth.speaking || synth.pending)) synth.cancel() } catch { /* ignore */ }
-    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1, recordedOnly: true, onStart: opts.onStart })
+    return speakAudio(text, { rate: opts.rate ?? 0.9, pitch: opts.pitch ?? 1, voice: opts.voice, recordedOnly: true, onStart: opts.onStart })
       .catch(() => {
         // v7.3: an iPhone on iOS 27 that the version test did not recognise lands here, and its own voice would
         // "say" the clip in silence. A caller that has to know (it passed onSilent — a listening item) is told
@@ -450,7 +463,7 @@ function speakSystem (text, opts) {
   const settings = {
     rate: opts.rate ?? 0.9,
     voiceURI: opts.voiceURI ?? '',
-    pitch: opts.pitch ?? 1,
+    pitch: systemPitch(opts),
     volume: opts.volume ?? 1,
     leadIn: opts.leadIn ?? 2,
     onStart: opts.onStart

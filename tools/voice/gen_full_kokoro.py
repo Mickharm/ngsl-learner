@@ -28,7 +28,7 @@ import numpy as np
 import soundfile as sf
 from kokoro import KPipeline
 
-VOICE = {"normal": "af_heart", "second": "am_michael"}
+VOICE = {"normal": "af_heart", "second": "am_michael", "third": "am_fenrir", "fourth": "af_bella"}   # third, fourth: the series (v7.4)
 TYPO = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "—": ", ", "·": ", ", "→": ", ", "…": "."})
 def cid(voice, text): return hashlib.sha1((voice + "\n" + text).encode("utf-8")).hexdigest()[:16]
 ENDED = re.compile(r"[.?!][\"')\]]*\s*$")

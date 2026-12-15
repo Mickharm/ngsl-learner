@@ -17,6 +17,9 @@ import PixelIcon from '@/components/ui/PixelIcon.vue'
 import Bowl from '@/components/ui/Bowl.vue'
 import Seal from '@/components/ui/Seal.vue'
 import { gradeOf, weekStart } from '@/lib/exam'
+import { songOfWeek } from '@/lib/series'
+import { todayKey } from '@/stores/progress'
+import SONGS from '@/data/songs'
 
 /**
  * 今天 (v7) — the first screen: where you are in the day, and one button.
@@ -83,6 +86,8 @@ const META = {
   essentials: () => session.essentialUnit?.title || '基礎單元都排過一輪了',
   write: () => '和 AI 角色用英文聊一個情境，最多 5 回合',
   read: () => '讀一篇看得懂的圖文故事，再玩三個小遊戲',
+  // v7.4: the day's episode (fixed once its period is opened — session.seriesToday)
+  series: p => (session.seriesToday ? `第 ${session.seriesToday.ep} 集　${session.seriesToday.title_zh}` : p.done ? '今天這一集看完了' : '這一批看完了，下一批在路上'),
   play: p => p.empty ? '先學幾個字再來玩' : `${GAME_BY_ID[p.game]?.title || '遊戲'}：用今天的字玩一局`,
   listen: () => `${session.listenCount} 題，只聽不看`,
   summary: () => '看今天的成績'
@@ -105,7 +110,7 @@ function go (p) { if (ready.value && p.unlocked) router.push(p.route) }
 const current = computed(() => session.phaseStatus.find(p => p.current))
 const currentIndex = computed(() => session.phaseStatus.findIndex(p => p.current))
 const ORDINAL = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
-const ICON = { stock: 'bento', review: 'cards', learn: 'sprout', parts: 'puzzle', grammar: 'brush', essentials: 'book', write: 'talk', read: 'scroll', play: 'dango', listen: 'ear', summary: 'matcha', exam: 'seal' }
+const ICON = { stock: 'bento', review: 'cards', learn: 'sprout', parts: 'puzzle', grammar: 'brush', essentials: 'book', write: 'talk', read: 'scroll', series: 'tv', play: 'dango', listen: 'ear', summary: 'matcha', exam: 'seal' }
 const total = computed(() => session.todayPhases.length)
 const doneShare = computed(() => (total.value ? session.completedCount / total.value : 0))
 
@@ -129,6 +134,9 @@ const greeting = computed(() => {
   const h = new Date(progress.now).getHours()
   return h < 5 ? '夜深了' : h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '下午好' : '晚安'
 })
+
+/** v7.4: the song of the week — not a period; a quiet card under the timetable (views/SongView.vue). */
+const song = computed(() => songOfWeek(SONGS, progress.dayKey || todayKey()))
 
 /** One word part a day: a course example, preferring words already met. */
 const wotd = computed(() => {
@@ -279,6 +287,13 @@ onUnmounted(() => session.stopClock())
         </li>
       </ol>
     </section>
+
+    <!-- v7.4: the song of the week, quietly: something to look forward to, not something to do -->
+    <RouterLink v-if="song" to="/song" class="songcard zh">
+      <span class="songcard__k">本週一歌</span>
+      <span class="songcard__t"><span class="songcard__en">{{ song.title }}</span> — {{ song.artist }}</span>
+      <svg class="songcard__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+    </RouterLink>
 
     <!-- one word part a day -->
     <section v-if="wotd" class="wotd">
@@ -436,6 +451,15 @@ onUnmounted(() => session.stopClock())
 .step--empty .step__label { text-decoration: line-through; text-decoration-color: var(--ink-3); }
 
 .sec__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-3); padding: 0 4px; }
+
+/* ---- the song of the week: a quiet line, not a card that asks for anything ---- */
+.songcard { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: calc(var(--sp-2) * -1); padding: 12px 14px 12px 18px; border-radius: var(--r-control); background: var(--surface); box-shadow: var(--rim); transition: transform 0.4s var(--spring); }
+.songcard:active { transform: scale(0.98); }
+.songcard__k { font-size: var(--step--2); font-weight: 700; color: var(--ink-2); background: var(--gold-wash); padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+/* title and artist whole: a long name takes a second line rather than being cut */
+.songcard__t { min-width: 0; font-size: var(--step--1); color: var(--ink-2); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.songcard__en { font-family: var(--font-word); font-weight: 600; color: var(--ink); }
+.songcard__go { width: 16px; height: 16px; color: var(--ink-3); }
 .sec__link { font-size: var(--step--1); color: var(--pen); font-weight: 600; }
 
 .wotd__body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-4) var(--sp-4); }

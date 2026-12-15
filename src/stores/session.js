@@ -16,9 +16,11 @@ import { listenTargets } from '@/lib/listening'
 import { scoped, adopt } from '@/lib/userScope'
 import { examState, isLastClassDay, pullForward } from '@/lib/exam'
 import { prefetch, prefetchesSpeech } from '@/lib/tts'
-import { dayAudioPlan, reviewSentences, learnTiers, partsWords, grammarSentences, storySentences, listenSentences, listenWarm } from '@/lib/dayAudio'
+import { dayAudioPlan, reviewSentences, learnTiers, partsWords, grammarSentences, storySentences, listenSentences, listenWarm, seriesSentences } from '@/lib/dayAudio'
 import { planStory, storyLevel, storyKeys } from '@/lib/storyPlan'
+import { seriesKey, readLog, writeLog, nextEpisode, logOpen, logFinish } from '@/lib/series'
 import PART2 from '@/data/part2'
+import SERIES_INDEX from '@/data/series-index'
 
 /**
  * The day's quest. Seven phases, each unlocked by the one before it, so the
@@ -72,6 +74,10 @@ export const PHASES = [
   // v5: a bounded role-play with the AI instead of one sentence per word
   { key: 'write',      label: '主題對話',   route: '/talk?phase=1',       minutes: 12, track: TRACK.B },
   { key: 'read',       label: '讀故事',     route: '/story?phase=1',   minutes: 12, track: TRACK.A },
+  // v7.4: one episode of the graded series every class day (listen, read, its sayings, five questions) —
+  // the most input with sound the day has. Five minutes, counted like any fixed period: listening, the
+  // elastic one, gives them back, so the day is no longer for it.
+  { key: 'series',     label: '影集',       route: '/series?phase=1',  minutes: 5,  track: TRACK.BOTH },
   // v4: a game on today's words, near the end of the day so it is a spaced
   // second retrieval rather than more of the same minute. The game rotates
   // daily; the route is filled in by todayPhases.
@@ -362,16 +368,62 @@ export const useSession = defineStore('session', () => {
 
   /** Today's track, and the phases that belong to it. */
   const track = computed(() => { rollIfNewDay(); return trackFor(phase.value.day) })
+  /**
+   * v7.4.0 — the day the app updated, after the periods that come after 影集 were done: the new period would
+   * stand in front of them, lock them and reopen a finished day (the same as 盤點 on its update day, fixStock).
+   * It is left out of that day. On an ordinary day those periods cannot be done before 影集 is opened (which
+   * fixes `seriesId`) or skipped (done).
+   */
+  const seriesLate = computed(() => {
+    rollIfNewDay()
+    const d = phase.value.done || {}
+    return !d.series && !phase.value.seriesId && ['play', 'listen', 'summary'].some(k => d[k])
+  })
   const todayPhases = computed(() => {
     // v7: an exam day (Friday to Sunday) is one paper and nothing else
     if (examDay.value) return [{ ...EXAM_PHASE, label: exam.value.monthly ? '月考' : EXAM_PHASE.label }]
     // v7.3.1: the stock-taking is a period on the days whose plan says so (fixStock) — from the day's first
     // look at the pile to midnight, whatever the pile does meanwhile
-    return PHASES.filter(p => (p.track === TRACK.BOTH || p.track === track.value) && (p.key !== 'stock' || stockOn.value))
+    return PHASES.filter(p => (p.track === TRACK.BOTH || p.track === track.value) && (p.key !== 'stock' || stockOn.value) && (p.key !== 'series' || !seriesLate.value))
       .map(p => p.key === 'play' ? { ...p, route: `/games/${questGame(phase.value.day)}?phase=1`, game: questGame(phase.value.day) } : p)
   })
   function runsToday (key) {
     return todayPhases.value.some(p => p.key === key)
+  }
+
+  /* ---------------- v7.4: the series (lib/series.js) ---------------- */
+
+  /** What this learner has watched, on this device: { [id]: { stars, at, opens } }. */
+  const seriesLog = ref(readLog(seriesKey(auth.userId)))
+  watch(() => auth.userId, uid => { seriesLog.value = readLog(seriesKey(uid)) })
+  /** The next episode: the first without stars (null when every episode written so far has them). */
+  const seriesEpisode = computed(() => nextEpisode(SERIES_INDEX, seriesLog.value))
+  /**
+   * The day's episode. Once its period has been opened (fixSeries) it is kept for the day: finished, it has
+   * stars and the next one becomes "next" — which must not become today's. One episode a class day.
+   */
+  const seriesToday = computed(() => {
+    rollIfNewDay()
+    const id = phase.value.seriesId
+    return (id && SERIES_INDEX.find(e => e.id === id)) || seriesEpisode.value
+  })
+  /** The period opens: today's episode is fixed for the day. `day`: the day the screen was opened on. */
+  function fixSeries (day) {
+    rollIfNewDay()
+    if (day && day !== phase.value.day) return seriesToday.value
+    if (!phase.value.seriesId && seriesEpisode.value) {
+      phase.value = { ...phase.value, seriesId: seriesEpisode.value.id }
+      save()
+    }
+    return seriesToday.value
+  }
+  function noteSeriesOpen (id) {
+    seriesLog.value = logOpen(readLog(seriesKey(auth.userId)), id)
+    writeLog(seriesKey(auth.userId), seriesLog.value)
+  }
+  function noteSeriesFinish (id, stars) {
+    seriesLog.value = logFinish(readLog(seriesKey(auth.userId)), id, todayKey(), stars)
+    writeLog(seriesKey(auth.userId), seriesLog.value)
   }
 
   const grammarPoint = computed(() => runsToday('grammar') ? grammar.todayPoint : null)
@@ -395,7 +447,8 @@ export const useSession = defineStore('session', () => {
     // count, done and still to do, for the same reason as the reviews above
     (runsToday('stock') ? stockPlan.value * STOCK_MINUTES : 0) +
     todayPhases.value
-      .filter(p => p.key !== 'learn' && p.key !== 'review' && p.key !== 'stock' && !p.elastic)
+      // (an episode period with no episode left takes no minutes: the listening gets them)
+      .filter(p => p.key !== 'learn' && p.key !== 'review' && p.key !== 'stock' && !p.elastic && (p.key !== 'series' || !!seriesToday.value))
       .reduce((a, p) => a + p.minutes, 0)
   )
 
@@ -505,6 +558,8 @@ export const useSession = defineStore('session', () => {
       listen: listenWordIds.value.length < 2 && (progress.stats.seen || 0) < 30,
       write: false,
       read: false,
+      // every episode written so far has been watched (the next batch is on its way)
+      series: !seriesToday.value,
       summary: false,
       // nothing learned yet → nothing to examine
       exam: (progress.stats.seen || 0) < 6
@@ -642,9 +697,10 @@ export const useSession = defineStore('session', () => {
     if (!ready.value || examDay.value || !prefetchesSpeech()) return
     let STORIES = []
     let STUDIO = {}
+    let SERIES = null
     try {
-      const [st, gs] = await Promise.all([import('@/data/stories'), import('@/data/grammar-studio')])
-      STORIES = st.default || []; STUDIO = gs.default || {}
+      const [st, gs, se] = await Promise.all([import('@/data/stories'), import('@/data/grammar-studio'), import('@/data/series')])
+      STORIES = st.default || []; STUDIO = gs.default || {}; SERIES = se
     } catch { /* a chunk that cannot load (offline, just after a deploy): plan without it */ }
     if (!ready.value) return
     const status = phaseStatus.value
@@ -664,6 +720,11 @@ export const useSession = defineStore('session', () => {
           const keys = storyKeys(auth.userId)
           const { story } = planStory({ day: todayKey(), stories: STORIES, level: storyLevel(progress.stats.seen), stars: readLS(keys.stars), log: readLS(keys.log) })
           return storySentences(story)
+        },
+        // the day's episode, every line in its speaker's voice
+        series: () => {
+          const ep = SERIES?.default?.find(e => e.id === seriesToday.value?.id)
+          return ep ? seriesSentences(ep, SERIES.CAST) : []
         },
         listen: () => {
           if (listenAt < 0) return []
@@ -692,6 +753,7 @@ export const useSession = defineStore('session', () => {
 
   return {
     PHASES, TRACK, phase, newIds, reviewCards, reviewIds, dayWordIds, grammarPoint, essentialUnit, partsUnit, plan,
+    seriesLog, seriesEpisode, seriesToday, fixSeries, noteSeriesOpen, noteSeriesFinish,
     stockPile, stockDone, stockToday, stockMore, addStock, fixStock, shownMinutesOf,
     exam, examDay,
     learnStarted, newCountLocked, track, todayPhases, runsToday, nextRoute,

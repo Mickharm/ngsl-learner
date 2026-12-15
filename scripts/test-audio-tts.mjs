@@ -11,7 +11,7 @@ import {
   setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsRequest, fadeEdges, readWav, stretch, tempoFor,
   setKeyProvider, speakAudio, prefetchAudio, cancelPrefetch, prefetchConfig,
   quotaDay, requestsToday, resetAllowance, retryAfterMs, unlockAudio, prefetchQueue,
-  setRecorded, expectRecorded, hasRecorded, clipId, recordedUrl, pruneMadeClips, clearSpeechFiles
+  setRecorded, expectRecorded, hasRecorded, clipId, recordedUrl, pruneMadeClips, clearSpeechFiles, recVoice, VOICE_KEYS
 } from '../src/lib/audioTts.js'
 import { sha1 } from '../src/lib/sha1.js'
 import { createHash } from 'node:crypto'
@@ -593,6 +593,28 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   ok(await pruneMadeClips() === 2 && !kept.has(key('Kore', A)) && !kept.has(key('Puck', REC2)), 'clips Gemini once made of sentences that are recorded now are removed from the device')
   ok(kept.has(key('Kore', LIVE)) && kept.has(key('Kore', REC2)) && kept.size === 3, '… a clip of a text that is not recorded (or not in that voice) stays, and a broken key is left alone')
   ok(await clearSpeechFiles() === true && deleted.join() === 'speech-audio,ngsl-tts-v2', 'the settings page can clear both kinds of speech file')
+
+  // v7.4 — four voices: a caller names the voice; without a name the pitch decides, as before
+  ok(VOICE_KEYS.join() === 'normal,second,third,fourth', 'four voices')
+  ok(recVoice(1) === 'normal' && recVoice(1.12) === 'second' && recVoice(1, 'third') === 'third' && recVoice(1.12, 'fourth') === 'fourth' && recVoice(1.12, 'bogus') === 'second', 'a named voice wins over the pitch; no (or an unknown) name: the pitch rule')
+  ok(new Set(VOICE_KEYS.map(v => clipId(v, 'Same words.'))).size === 4, 'the same words in four voices are four clips')
+  const RAY = 'Ray says this line.'; const LIN = 'Lin says this line.'; const KAI = 'Kai says this line.'
+  setRecorded(index([['third', RAY], ['fourth', LIN], ['second', KAI], ['second', 'Be.']]))
+  ok(hasRecorded(RAY, 1, 'third') && !hasRecorded(RAY) && !hasRecorded(RAY, 1, 'fourth') && hasRecorded(LIN, 1, 'fourth') && hasRecorded(KAI, 1, 'second') && hasRecorded(KAI, 1.12), 'each voice has recordings of its own')
+  ok(hasRecorded('be') && hasRecorded('Be.', 1, 'second') && !hasRecorded('be', 1, 'third'), 'a headword\'s file stands in only for the first voice; another voice has its own clip or none')
+  let asked0 = asked.length
+  ok(await speakAudio(RAY, { voice: 'third' }) === true && fileOf('third', RAY) === 1 && asked.length === asked0, 'the third voice plays its own file')
+  ok(await speakAudio('Be.', { voice: 'second' }) === true && fileOf('second', 'Be.') === 1, '… and a headword said in the second voice plays that voice\'s clip, not the word file')
+  prefetchAudio([{ text: LIN, voice: 'fourth' }, { text: KAI, voice: 'second' }], { urgent: true })
+  await sleep(40)
+  ok(fileOf('fourth', LIN) === 1 && fileOf('second', KAI) === 1 && asked.length === asked0 && prefetchQueue().urgent === 0, 'prefetch items carry their voice')
+  // not recorded (yet): Gemini makes it in a voice of its own for that speaker, and only then
+  const bodies = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => { if (init?.body) bodies.push(JSON.parse(init.body)); return realFetch(url, init) }
+  ok(await speakAudio('Ray has no clip yet.', { voice: 'third' }) === true && bodies.at(-1)?.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Charon', 'a line without a recording is made in its speaker\'s Gemini voice')
+  ok(await speakAudio('Lin has no clip yet.', { voice: 'fourth' }) === true && bodies.at(-1)?.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Aoede' && new Set(bodies.map(b => b.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)).size === 2, '… each speaker in another one')
+  globalThis.fetch = realFetch
   setRecorded(null)
 }
 

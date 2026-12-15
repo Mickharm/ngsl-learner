@@ -54,6 +54,10 @@
  * scene). Why: three learners on one key made each sentence three times, the
  * month's spending cap was reached on 2026-12-11 and every sentence fell
  * back to the phone's own voice, which the learners find poor.
+ *
+ * v7.4: four voices — the series (data/series.js) has four people. A caller
+ * names the voice (`voice`: normal | second | third | fourth); the clip's name
+ * has the voice in it, so recorded.js lists the ids of all four alike.
  */
 import { sha1 } from './sha1.js'
 
@@ -103,7 +107,13 @@ const CAP_PAUSE_MS = 10 * 60000
 let cappedUntil = 0
 /** Tests: start a day afresh, on a key whose models are not known yet. */
 export function resetAllowance () { save(COUNT_KEY, null); save(SPENT_KEY, null); save(MODELS_KEY, null); recent.length = 0; namesMemo = null; resting.clear(); cappedUntil = 0 }
-const VOICES = { normal: 'Kore', second: 'Puck' }
+/**
+ * Who speaks: four recorded voices since v7.4 (the series has four people — data/series.js CAST). Without
+ * a `voice` a caller still picks the second one by raising the pitch (Part 2's responses, since v6.1).
+ * Gemini's own voice for each, for a text that has no recording (a clip missing until it is recorded).
+ */
+export const VOICE_KEYS = Object.freeze(['normal', 'second', 'third', 'fourth'])
+const VOICES = { normal: 'Kore', second: 'Puck', third: 'Charon', fourth: 'Aoede' }
 
 if (typeof caches !== 'undefined') {
   caches.delete('ngsl-tts-v1').catch(() => {})
@@ -193,7 +203,8 @@ export async function pruneMadeClips () {
       if (!m) continue
       let text = ''
       try { text = decodeURIComponent(m[2]) } catch { continue }
-      if (recordedIdOf(text, m[1] === VOICES.second ? 1.12 : 1) && await cache.delete(req)) n++
+      const voice = VOICE_KEYS.find(v => VOICES[v] === m[1]) || 'normal'
+      if (recordedIdOf(text, 1, voice) && await cache.delete(req)) n++
     }
   } catch { /* private mode: nothing was kept */ }
   return n
@@ -222,13 +233,19 @@ export async function clearSpeechFiles () {
   return ok
 }
 const recordedReady = () => (recSettled ? Promise.resolve() : new Promise(resolve => recWaiters.push(resolve)))
-/** The name of a clip: what it says and in which voice ('normal' | 'second'). tools/voice/ uses the same rule. */
+/** The name of a clip: what it says and in which voice ('normal' | 'second' | 'third' | 'fourth'). tools/voice/ uses the same rule. */
 export function clipId (voice, text) { return sha1(`${voice}\n${text}`).slice(0, 12) }
-const recVoice = (pitch = 1) => (pitch > 1.05 ? 'second' : 'normal')
-/** The recording of `text` (trimmed) at this pitch's voice, or null. */
-function recordedIdOf (text, pitch) {
+/** The voice asked for: `voice` when it is one of the four, else as through v7.3 — a raised pitch is the second. */
+export const recVoice = (pitch = 1, voice) => (VOICE_KEYS.includes(voice) ? voice : pitch > 1.05 ? 'second' : 'normal')
+/**
+ * A headword's file is in the first voice: it stands in for the word only there. Another voice has a
+ * recording of its own (scripts/speech-texts.mjs marks a text a `word` only in the first voice, too).
+ */
+const wordFileOf = (text, pitch, voice) => (recVoice(pitch, voice) === 'normal' ? headwordOf(text) : null)
+/** The recording of `text` (trimmed) in this voice, or null. */
+function recordedIdOf (text, pitch, voice) {
   if (!recorded) return null
-  const voice = recVoice(pitch)
+  voice = recVoice(pitch, voice)
   const k = `${voice}\n${text}`
   let id = recIdMemo.get(k)
   if (id === undefined) {
@@ -241,12 +258,12 @@ function recordedIdOf (text, pitch) {
 }
 export function recordedUrl (id) { return `${BASE}audio/s/${id.slice(0, 2)}/${id}.m4a` }
 /**
- * Is there a file for this text — a headword's, or a recorded sentence's?
+ * Is there a file for this text — a headword's, or a recorded sentence's — in this voice?
  * Synchronous (lib/tts.js asks inside the tap); false until the index is in.
  */
-export function hasRecorded (text, pitch = 1) {
+export function hasRecorded (text, pitch = 1, voice) {
   const t = String(text || '').trim()
-  return !!t && (!!headwordOf(t) || !!recordedIdOf(t, pitch))
+  return !!t && (!!wordFileOf(t, pitch, voice) || !!recordedIdOf(t, pitch, voice))
 }
 
 const decoded = new Map()   // url/key → AudioBuffer, small LRU
@@ -643,7 +660,8 @@ function cacheKey (voice, text) {
   return `https://tts.invalid/${voice}/${encodeURIComponent(text)}`
 }
 
-const voiceFor = (pitch = 1) => (pitch > 1.05 ? VOICES.second : VOICES.normal)
+/** Gemini's voice for what is asked (see VOICES). */
+const voiceFor = (pitch = 1, voice) => VOICES[recVoice(pitch, voice)]
 
 /** Clips known to be in this device's Cache Storage (filled as they are met). */
 const onDevice = new Set()
@@ -714,8 +732,8 @@ function sentenceData (text, voice, { hold = true } = {}) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
-async function geminiBuffer (text, { pitch = 1 } = {}) {
-  const voice = voiceFor(pitch)
+async function geminiBuffer (text, { pitch = 1, voice: asked } = {}) {
+  const voice = voiceFor(pitch, asked)
   const k = cacheKey(voice, text)
   if (decoded.has(k)) return decoded.get(k)
   let d
@@ -846,7 +864,8 @@ function unqueue (key) {
 
 /**
  * Get clips ready before they are asked for. `items` are texts or
- * `{ text, pitch }` (pitch picks the voice, as it does when playing).
+ * `{ text, pitch, voice }` (the voice, or failing that the pitch, picks the
+ * clip, as it does when playing).
  *
  *  - urgent: in the order given, ahead of everything else — a listening
  *    round, whose order of play is known.
@@ -869,7 +888,7 @@ export function prefetchAudio (items, { urgent = false, lazy = false, plan = fal
   for (const it of items) {
     const text = String((it && it.text) ?? it ?? '').trim()
     if (!text) continue
-    const w = headwordOf(text)
+    const w = wordFileOf(text, it && it.pitch, it && it.voice)
     if (w) {
       // the day plan does not hold word files in memory: v7.3 fetches them so that the worker keeps them
       // (they used to be fetched only when first played — no network at that moment, no word)
@@ -878,7 +897,7 @@ export function prefetchAudio (items, { urgent = false, lazy = false, plan = fal
       continue
     }
     // v7.2: a recorded sentence is a static file too — no key, no budget, no pacing
-    const rec = recordedIdOf(text, it && it.pitch)
+    const rec = recordedIdOf(text, it && it.pitch, it && it.voice)
     if (rec) {
       const url = recordedUrl(rec)
       if (plan) warmFile(url)
@@ -886,7 +905,7 @@ export function prefetchAudio (items, { urgent = false, lazy = false, plan = fal
       continue
     }
     if (recordedOnly) continue   // system speech says the rest (lib/tts.js)
-    const voice = voiceFor(it && it.pitch)
+    const voice = voiceFor(it && it.pitch, it && it.voice)
     const key = cacheKey(voice, text)
     if (decoded.has(key) || ready.has(key) || pending.has(key) || onDevice.has(key)) continue
     const was = queued.get(key)
@@ -972,11 +991,11 @@ export async function speakAudio (text, opts = {}) {
   unlockAudio()
   stopAudio()
   const mine = gen
-  const w = headwordOf(text)
+  const w = wordFileOf(text, opts.pitch, opts.voice)
   const t = String(text).trim()
   const t0 = Date.now()
   if (!w) await recordedReady()
-  const rec = w ? null : recordedIdOf(t, opts.pitch)
+  const rec = w ? null : recordedIdOf(t, opts.pitch, opts.voice)
   let buf
   // (v7.3) a word's file gets the same second try as a sentence's
   if (w) buf = await within(wordBuffer(w), FILE_TIMEOUT_MS).catch(() => sleep(350).then(() => within(wordBuffer(w), FILE_TIMEOUT_MS)))
@@ -992,7 +1011,7 @@ export async function speakAudio (text, opts = {}) {
     buf = await geminiBuffer(t, opts)
   }
   // the self-play run measures how long each play waited (scripts/play.mjs, AUDIO=1)
-  if (typeof window !== 'undefined' && window.__ttsTrace) window.__ttsTrace.push({ text: String(text).slice(0, 60), word: !!w, recorded: !!rec, waited: Date.now() - t0, at: location.hash })
+  if (typeof window !== 'undefined' && window.__ttsTrace) window.__ttsTrace.push({ text: String(text).slice(0, 60), word: !!w, recorded: !!rec, voice: recVoice(opts.pitch, opts.voice), waited: Date.now() - t0, at: location.hash })
   // a newer tap (or a stop) arrived while this one was fetching
   if (mine !== gen) return false
   const tempo = tempoFor(opts.rate)

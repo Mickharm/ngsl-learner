@@ -20,7 +20,12 @@ import { useWords } from '@/stores/words'
 const props = defineProps({
   text: { type: String, required: true },
   /** Only these ids get highlighted as "today's words"; others stay tappable but plain. */
-  highlightIds: { type: Array, default: () => [] }
+  highlightIds: { type: Array, default: () => [] },
+  /**
+   * v7.4: words a graded text glosses (above its level, pre-taught), lower case; a token that starts with
+   * one is marked as having a meaning to tap for — the same prefix rule the gloss lookup uses (mute → muted).
+   */
+  glossWords: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['word'])
 
@@ -39,7 +44,8 @@ const tokens = computed(() => {
   while ((m = re.exec(props.text)) !== null) {
     if (m.index > last) out.push({ t: props.text.slice(last, m.index), w: false })
     const id = words.lookup(m[0])
-    out.push({ t: m[0], w: true, id, at: m.index })
+    const low = m[0].toLowerCase()
+    out.push({ t: m[0], w: true, id, at: m.index, gloss: props.glossWords.some(g => low.startsWith(g)) })
     last = m.index + m[0].length
   }
   if (last < props.text.length) out.push({ t: props.text.slice(last), w: false })
@@ -77,7 +83,7 @@ function tap (tok, ev) {
       <button
         v-if="tok.w"
         class="tt__w"
-        :class="{ 'tt__w--today': highlight.has(tok.id) }"
+        :class="{ 'tt__w--today': highlight.has(tok.id), 'tt__w--gloss': tok.gloss && !highlight.has(tok.id) }"
         type="button"
         @click="tap(tok, $event)"
       >{{ tok.t }}</button>
@@ -110,5 +116,9 @@ function tap (tok, ev) {
   color: var(--jade);
   font-weight: 600;
   border-bottom: 2px solid var(--jade-edge);
+}
+/* a glossed word: quieter than a word being learned — it is there to be understood, not learned */
+.tt__w--gloss {
+  border-bottom: 1.5px dotted var(--ink-3);
 }
 </style>

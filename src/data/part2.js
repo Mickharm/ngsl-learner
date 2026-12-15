@@ -53,7 +53,8 @@ export function trapText (trap, cue = '') {
     case 'echo': return `只是重複了題目裡的 ${cue}，沒有回答問題`
     case 'sound': return `${cue} 聽起來像，意思不同`
     case 'tense': return `時間不對（${cue || '題目問的不是這個時間'}）`
-    case 'subject': return '人不對：問的是 you，答的卻是 he／she'
+    // v7.4: said without naming the people — the series' items ask about "we" and answer with "they" or "my wife"
+    case 'subject': return '人不對：回答的是別人的事，不是題目問的人'
     default: return '跟主題有關，但沒有回答問題'
   }
 }

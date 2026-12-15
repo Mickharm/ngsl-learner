@@ -95,5 +95,11 @@ say("there is / there are", "there is, there are")
 pin('"Leo! I nearly closed the door on you!"', "Leo", "lˈiˌO")
 # "impressed me": the -ed was not sounded before the m (heard as "impress me" — and impress is the story's target word)
 say('"You impressed me, Kate. I just hope I never join your list of worst bosses."', '"You impressed, me, Kate. I just hope I never join your list of worst bosses."')
+# --- v7.4.0, the series and the songs: found by reading the plan and by listening back ---
+say("Uh-oh. Did your office run out of coffee?", "Uh, oh. Did your office run out of coffee?")   # as one word it came out "Ato" / "oh oh"
+pin("O'er the fields we go", "O'er", "ˈɔɹ")                        # the old contraction of "over" (Jingle Bells)
+pin("You did what?", "what", "wˈʌt")                               # stressed: surprise, not a plain question
+for t in sorted(texts):                                            # "get used to": used is /juːst/, not /juːzd/
+    if "get used to" in t: say(t, out.get(t, t).replace("get used to", "get [used](/jˈust/) to"))
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print(len(out), "overrides")

@@ -24,6 +24,7 @@ import { taskFor } from './tasks.js'
 import { modeFor } from './wordsrs.js'
 import { buildListenRound, listenChoices } from './listening.js'
 import { selectPart2, layoutPart2, lineOf } from './part2.js'
+import { episodeAudio } from './series.js'
 
 /** What GrammarView speaks for one line of a discovery set ("✗ He go (wrong)" → "He go"). */
 export function discoverSpeech (s) {
@@ -95,6 +96,16 @@ export function storySentences (story) {
 }
 
 /**
+ * v7.4 — the day's episode of the series: its lines first, each in its speaker's voice (the listening stage
+ * plays them in a row, so they are what must not wait); the sayings and the reply items after the rest of
+ * the day's first needs. `{ text, voice }` items: each voice is a clip of its own.
+ */
+export function seriesSentences (episode, cast) {
+  const { lines, rest } = episodeAudio(episode, cast)
+  return { first: lines, later: rest }
+}
+
+/**
  * The listening round and the 應答聽力 items exactly as ListenView builds them
  * (same inputs, same seed). Part 2 lines are `{ text, pitch }`: the second
  * speaker has another voice, and so another clip.
@@ -157,7 +168,7 @@ export function dayAudioPlan ({ phases, parts }) {
   const seen = new Set()
   const add = list => {
     for (const it of list || []) {
-      const k = typeof it === 'string' ? it : `${it.text}|${it.pitch || 1}`
+      const k = typeof it === 'string' ? it : `${it.text}|${it.voice || it.pitch || 1}`
       if (seen.has(k)) continue
       seen.add(k)
       out.push(it)

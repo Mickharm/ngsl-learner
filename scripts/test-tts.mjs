@@ -51,3 +51,13 @@ console.log(`tts: ${n} checks ok`)
   ok(rankVoices([{ name: 'Samantha', lang: 'en-US', localService: true }, { name: 'Daniel', lang: 'en-GB', localService: true }])[0].name === 'Samantha', 'en-US local first')
   console.log(`tts voices: ok`)
 }
+
+// v7.4 — on a device that speaks with its own voice, the series' four people are told apart by pitch
+{
+  const { systemPitch, VOICE_PITCH } = await import('../src/lib/tts.js')
+  ok(VOICE_PITCH.normal === 1 && VOICE_PITCH.second === 0.9 && VOICE_PITCH.third === 0.8 && VOICE_PITCH.fourth === 1.12, 'normal 1.0, second 0.9, third 0.8, fourth 1.12')
+  ok(new Set(Object.values(VOICE_PITCH)).size === 4, 'four distinct pitches')
+  ok(systemPitch({ voice: 'third' }) === 0.8 && systemPitch({ voice: 'fourth' }) === 1.12 && systemPitch({}) === 1 && systemPitch({ voice: 'nobody' }) === 1, 'a named voice speaks at its pitch; none at 1')
+  ok(systemPitch({ pitch: 1.12 }) === 1.12 && systemPitch({ pitch: 1.12, voice: 'second' }) === 1.12, 'a caller\'s own pitch is kept (Part 2\'s responses, as before)')
+  console.log('tts voice pitches: ok')
+}

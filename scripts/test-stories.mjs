@@ -94,4 +94,12 @@ ok(H('saw') === 'see', 'saw → see')
 ok(H('went') === 'go' && H('children') === 'child' && H('better') === 'good', 'irregulars resolve')
 ok(H('raining') === 'rain' && H('stopped') === 'stop' && H('arrived') === 'arrive', 'suffix rules')
 ok(lookup('belly') === null && lookup('liver') === null, 'no false -ly / -er stems')
+// v7.4: the spoken contractions of the series resolve to the word before the apostrophe, as I'll and don't do
+ok(H("I'll") === 'i' && H("don't") === 'do', 'contractions that always resolved still do')
+for (const [c, head] of [["you'll", 'you'], ["we'll", 'we'], ["they'll", 'they'], ["he'll", 'he'], ["she'll", 'she'], ["it'll", 'it'],
+  ["that'll", 'that'], ["there'll", 'there'], ["who'll", 'who'], ["what'll", 'what'], ["you've", 'you'], ["we've", 'we'], ["they've", 'they'],
+  ["you'd", 'you'], ["we'd", 'we'], ["they'd", 'they'], ["he'd", 'he'], ["she'd", 'she'], ["it'd", 'it'], ["that'd", 'that'], ["hadn't", 'have']]) {
+  ok(H(c) === head, `${c} → ${head} (got ${H(c)})`)
+  ok(H(c.replace("'", '’')) === head && H(c[0].toUpperCase() + c.slice(1)) === head, `${c} with a curly apostrophe or a capital → ${head}`)
+}
 console.log(`stories: ${n} checks ok`)

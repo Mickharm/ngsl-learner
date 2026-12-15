@@ -301,6 +301,7 @@ async function playP2 (which = 'q') {
   await speak(line.text, {
     rate: p2Slow.value ? 0.7 : settings.state.ttsRate,
     pitch: line.pitch,
+    voice: line.voice,
     voiceURI: settings.state.ttsVoiceURI,
     leadIn: settings.state.ttsLeadIn,
     onStart: () => { if (mine === turn && run === p2Run) p2Waiting.value = false; close() },

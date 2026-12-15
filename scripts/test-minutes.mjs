@@ -35,6 +35,7 @@ ok(near(shownFor('review', 40, 12), 40 * (12 + FEEDBACK_SECONDS) / 60) && shownF
 ok(near(shownFor('review', 40), shownFor('review', 40, REVIEW_SECONDS)), 'no measurement given: the fallback')
 ok(shownFor('learn', 8) === 8 * NEW_SECONDS / 60 && shownFor('learn', 8) === 4, 'eight new words: four minutes')
 ok(near(shownFor('grammar', 14), 14 * OTHER_SHARE) && near(shownFor('listen', 20), 7) && near(shownFor('summary', 3), 3 * OTHER_SHARE), 'every other period: about a third of its planned minutes')
+ok(shownFor('series', 5) === 5, 'v7.4: an episode of the series is shown at its five minutes (it is mostly sound, played at its own speed)')
 ok(shownFor('stock', 0) === 0 && shownFor('review', -4, 12) === 0 && shownFor('learn', undefined) === 0 && shownFor('parts', NaN) === 0, 'nothing to do is no minutes, whatever is handed in')
 // the day the three learners have now: no new words, forty reviews, a class day's taught periods (the plan said 60 and more)
 const day = shownFor('stock', 60) + shownFor('review', 40, 12) + shownFor('learn', 0) + [7, 14, 12, 4, 6, 3].reduce((a, m, i) => a + shownFor(['parts', 'grammar', 'read', 'play', 'listen', 'summary'][i], m), 0)

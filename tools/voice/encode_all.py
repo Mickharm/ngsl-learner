@@ -25,6 +25,10 @@ def opt(name, default):
     return float(sys.argv[sys.argv.index(name) + 1]) if name in sys.argv else default
 texts, kdir, audio, index_js = args[0], args[1], args[2], args[3]
 GAIN = {"normal": 10 ** (opt("--gain-normal", 4.5) / 20), "second": 10 ** (opt("--gain-second", 4.5) / 20)}
+# the series' other two voices (v7.4). Measured on the first batch (speech-active RMS): Fenrir is 3.4 dB louder than
+# Heart, Bella 1.3 dB — so they get less gain, and the four speakers of a scene sit at one level.
+GAIN["third"] = 10 ** (opt("--gain-third", 1.0) / 20)
+GAIN["fourth"] = 10 ** (opt("--gain-fourth", 3.0) / 20)
 ADOPT, DRY = "--adopt" in sys.argv, "--dry-run" in sys.argv
 SR = 24000; TH = 10 ** (-45 / 20); LIM = 10 ** (-1 / 20)
 def clip_id(voice, text): return hashlib.sha1((voice + "\n" + text).encode("utf-8")).hexdigest()[:12]

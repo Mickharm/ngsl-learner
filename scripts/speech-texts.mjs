@@ -23,7 +23,7 @@ const CJK = /[　-〿㐀-鿿＀-￯]/
 const sentenceLike = s => typeof s === 'string' && s.length >= 6 && s.length <= 240 && /^["“‘']?[A-Z]/.test(s) && /[.?!]["”’']?$/.test(s) &&
   !CJK.test(s) && !/[✗❌✅`＿…→_]|\.\.\./.test(s)
 
-/** @returns {Promise<Array<{text:string, voice:'normal'|'second', src:string[], word:boolean}>>} */
+/** @returns {Promise<Array<{text:string, voice:'normal'|'second'|'third'|'fourth', src:string[], word:boolean}>>} */
 export async function speechTexts (root = ROOT) {
   const imp = p => import(pathToFileURL(join(root, p)).href)
   const read = f => JSON.parse(readFileSync(join(root, f), 'utf8'))
@@ -36,6 +36,8 @@ export async function speechTexts (root = ROOT) {
   const TALK = await imp('src/data/talk-topics.js')
   const MORPH = await imp('src/data/morphology.js')
   const ESS = await imp('src/data/essentials.js')
+  const { default: SERIES, CAST } = await imp('src/data/series.js')
+  const { default: SONGS } = await imp('src/data/songs.js')
   const da = await imp('src/lib/dayAudio.js')
 
   const headwords = new Set(base.map(b => String(b.h).toLowerCase()))
@@ -81,6 +83,21 @@ export async function speechTexts (root = ROOT) {
     for (const row of u.table?.rows || []) { const c = row?.[0]; if (typeof c === 'string' && /^[A-Za-z]/.test(c)) add(c.split(' ')[0], 'essentials') }
     harvest(u, 'essentials+')
   }
+  // v7.4: the series — every line in its speaker's voice; each saying and its example, and the reply
+  // questions, in the first voice; the responses in the second and the first, as Part 2's are
+  for (const ep of SERIES) {
+    for (const p of ep.pages) for (const l of p.lines) add(l.en, 'series', CAST[l.who].voice)
+    for (const p of ep.phrases) { add(p.en, 'series'); add(p.ex, 'series') }
+    for (const r of ep.replies) {
+      add(r.q, 'series')
+      for (const o of [r.right, ...r.wrong]) { add(o[0], 'series', 'second'); add(o[0], 'series') }
+    }
+  }
+  // the songs of the week: our sayings and examples; the words only of a song in the public domain (spoken)
+  for (const s of SONGS) {
+    for (const p of s.phrases) { add(p.en, 'song'); add(p.ex, 'song') }
+    if (s.public_domain) for (const l of s.lyrics || []) add(l, 'song')
+  }
   add("Ted took the ten o'clock train to the airport.", 'settings')
 
   const list = [...out.values()]
@@ -92,7 +109,7 @@ export async function speechTexts (root = ROOT) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const list = await speechTexts()
   const by = {}
-  for (const e of list) { const k = (e.word ? 'word' : e.src[0]) + (e.voice === 'second' ? ' (second voice)' : ''); by[k] = (by[k] || 0) + 1 }
+  for (const e of list) { const k = (e.word ? 'word' : e.src[0]) + (e.voice !== 'normal' ? ` (${e.voice} voice)` : ''); by[k] = (by[k] || 0) + 1 }
   console.log(by)
   console.log(`${list.length} texts, ${list.filter(e => !e.word).length} sentences and phrases, ${list.reduce((n, e) => n + e.text.length, 0)} characters`)
   if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(list))

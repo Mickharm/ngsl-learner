@@ -4,13 +4,17 @@
  * (src/data/recorded.js) lists exactly the files there are, and a file looks
  * like the audio the phones decode. Whether it *sounds* right is checked when
  * it is made (tools/voice/), not here.
+ *
+ * v7.4: four voices (the series' four people). A clip's name has its voice in
+ * it (clipId), so the index needs nothing new: the ids of all four are listed
+ * alike, and a text missing in one voice is missing whatever the others have.
  */
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { speechTexts } from './speech-texts.mjs'
-import { clipId } from '../src/lib/audioTts.js'
+import { clipId, VOICE_KEYS } from '../src/lib/audioTts.js'
 import index from '../src/data/recorded.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -25,11 +29,14 @@ ok(ids.every((x, i) => i === 0 || ids[i - 1] < x), 'the index is sorted and has 
 const listed = new Set(ids)
 
 const texts = await speechTexts()
+ok(texts.every(e => VOICE_KEYS.includes(e.voice)), `every text is in one of the four voices (${[...new Set(texts.map(e => e.voice))].join(', ')})`)
+ok(texts.every(e => !e.word || e.voice === 'normal'), 'only the first voice stands a headword\'s file in for a text')
 const sentences = texts.filter(e => !e.word)
 const want = new Map(sentences.map(e => [clipId(e.voice, e.text), e]))
 ok(want.size === sentences.length, 'no two texts share a clip name')
-const unrecorded = [...want].filter(([id]) => !listed.has(id)).map(([, e]) => e.text)
-ok(unrecorded.length === 0, `every text the app can speak is recorded — ${unrecorded.length} are not (record them: tools/voice/README.md), e.g. ${unrecorded.slice(0, 5).join(' | ')}`)
+const unrecorded = [...want].filter(([id]) => !listed.has(id)).map(([, e]) => e)
+const perVoice = VOICE_KEYS.map(v => `${v} ${unrecorded.filter(e => e.voice === v).length}`).join(', ')
+ok(unrecorded.length === 0, `every text the app can speak is recorded — ${unrecorded.length} are not (${perVoice}; record them: tools/voice/README.md), e.g. ${unrecorded.slice(0, 5).map(e => `${e.voice}: ${e.text}`).join(' | ')}`)
 const stale = ids.filter(id => !want.has(id))
 ok(stale.length === 0, `the index lists nothing the app no longer says (${stale.length} stale)`)
 

@@ -131,9 +131,11 @@ export function layoutPart2 (item, seed = 1) {
  * would be more like the test, but two voices are mastered at different
  * loudness and v5.2.1 pinned one voice per session for exactly that reason.
  * The letter is not read out: it is on the button that was tapped.
+ * v7.2: recorded, the responses are a second voice (Michael); v7.4 names it
+ * (`voice`) — the pitch stays for the device's own voice, as before.
  */
 export function lineOf (laid, which) {
-  if (which === 'q') return { text: laid.q, pitch: 1 }
+  if (which === 'q') return { text: laid.q, pitch: 1, voice: 'normal' }
   const o = laid.options[which]
-  return o ? { text: o.en, pitch: 1.12 } : null
+  return o ? { text: o.en, pitch: 1.12, voice: 'second' } : null
 }

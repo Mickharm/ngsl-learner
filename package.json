@@ -1,6 +1,6 @@
 {
   "name": "ngsl-learner",
-  "version": "7.3.1",
+  "version": "7.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
     "test:models": "node scripts/test-model-resolution.mjs",
     "test:answer": "node scripts/test-answer.mjs",
     "test:format": "node scripts/test-format.mjs",
-    "test": "npm run test:srs && npm run test:models && npm run test:answer && npm run test:format && npm run test:drills && npm run test:affix && npm run test:tts && npm run test:wordsrs && npm run test:pictures && npm run test:grammar && npm run test:stories && npm run test:morphology && npm run test:arcade && npm run test:scramble && npm run test:talk && npm run test:storyplan && npm run test:pacing && npm run test:confusion && npm run test:part2 && npm run test:audit && npm run test:audiotts && npm run test:forms && npm run test:wordforms && npm run test:seed && npm run test:grammarx && npm run test:exam && npm run test:tasks && npm run test:dayaudio && npm run test:dayrow && npm run test:recorded && npm run test:tutor && npm run test:lane && npm run test:inventory && npm run test:minutes",
+    "test": "npm run test:srs && npm run test:models && npm run test:answer && npm run test:format && npm run test:drills && npm run test:affix && npm run test:tts && npm run test:wordsrs && npm run test:pictures && npm run test:grammar && npm run test:stories && npm run test:series && npm run test:morphology && npm run test:arcade && npm run test:scramble && npm run test:talk && npm run test:storyplan && npm run test:pacing && npm run test:confusion && npm run test:part2 && npm run test:audit && npm run test:audiotts && npm run test:forms && npm run test:wordforms && npm run test:seed && npm run test:grammarx && npm run test:exam && npm run test:tasks && npm run test:dayaudio && npm run test:dayrow && npm run test:recorded && npm run test:tutor && npm run test:lane && npm run test:inventory && npm run test:minutes",
     "test:drills": "node scripts/test-drills.mjs",
     "test:srs": "node scripts/test-srs.mjs",
     "test:affix": "node scripts/test-affix.mjs",
@@ -24,6 +24,7 @@
     "test:pictures": "node scripts/test-pictures.mjs",
     "test:grammar": "node scripts/test-grammar-studio.mjs",
     "test:stories": "node scripts/test-stories.mjs",
+    "test:series": "node scripts/test-series.mjs",
     "build:chunks": "node scripts/build-chunks.mjs",
     "test:morphology": "node scripts/test-morphology.mjs",
     "test:arcade": "node scripts/test-arcade.mjs",

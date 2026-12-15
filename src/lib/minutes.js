@@ -19,6 +19,10 @@
  *                  review: the floor is what is displayed, the measurement
  *                  only matters for a learner slower than that.
  *   new word       half a minute
+ *   the series     its five minutes (v7.4): an episode is mostly sound that
+ *                  plays at its own speed — twenty lines heard, then read,
+ *                  its sayings and five questions — and was written to fill
+ *                  them; nothing was planned generously to be scaled down
  *   the rest       about a third of the minutes the plan gives them
  */
 
@@ -76,5 +80,6 @@ export function shownFor (key, n, answerSeconds = REVIEW_SECONDS) {
   if (key === 'stock') return count * STOCK_MINUTES
   if (key === 'review') return count * (answerSeconds + FEEDBACK_SECONDS) / 60
   if (key === 'learn') return count * NEW_SECONDS / 60
+  if (key === 'series') return count
   return count * OTHER_SHARE
 }

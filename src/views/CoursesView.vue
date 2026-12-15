@@ -9,6 +9,11 @@ import { useEssentials } from '@/stores/essentials'
 import { useParts } from '@/stores/parts'
 import { isMastered } from '@/lib/srs'
 import STORIES from '@/data/stories'
+import SERIES_INDEX from '@/data/series-index'
+import SONGS from '@/data/songs'
+import { useSession } from '@/stores/session'
+import { todayKey } from '@/stores/progress'
+import { songOfWeek } from '@/lib/series'
 
 /**
  * 課程 — every strand in one place, each with how far along it is. The day's
@@ -21,6 +26,7 @@ const progress = useProgress()
 const grammar = useGrammar()
 const essentials = useEssentials()
 const parts = useParts()
+const session = useSession()
 
 const storyStars = computed(() => {
   try { return JSON.parse(localStorage.getItem(`ngsl.stories.${auth.userId}`) || '{}') } catch { return {} }
@@ -38,21 +44,54 @@ const points = computed(() => grammar.all.map((g, i) => {
   }
 }))
 
+/*
+ * v7.4 — 影集: the episodes in order. One watched is replayed from here (?ep=, no period ticked); the next
+ * one opens too — as the day's period when it is today's and the period is still to do, so that watching
+ * it here does not leave the period asking for another one; any further one waits its turn.
+ */
+const showSeries = ref(false)
+const seriesStars = id => session.seriesLog[id]?.stars || 0
+const seriesDone = computed(() => SERIES_INDEX.filter(e => seriesStars(e.id) >= 1).length)
+const periodOpen = computed(() => session.runsToday('series') && !session.isDone('series'))
+function episodeRoute (e) {
+  if (periodOpen.value && session.seriesToday?.id === e.id) return '/series?phase=1'
+  return `/series?ep=${e.id}`
+}
+const episodes = computed(() => SERIES_INDEX.map(e => {
+  const stars = seriesStars(e.id)
+  const isNext = session.seriesEpisode?.id === e.id
+  return {
+    ...e, stars,
+    open: stars >= 1 || isNext,
+    status: stars >= 1 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : isNext ? (session.seriesToday?.id === e.id && periodOpen.value ? '今天' : '下一集') : '還沒開放'
+  }
+}))
+/** The 影集 line itself: today's episode while its period is to do, else the next one, else the last watched. */
+const seriesTo = computed(() => {
+  const e = (periodOpen.value && session.seriesToday) || session.seriesEpisode || SERIES_INDEX.at(-1)
+  return e ? episodeRoute(e) : '/'
+})
+const song = computed(() => songOfWeek(SONGS, todayKey()))
+
 const courses = computed(() => [
   { key: 'parts', title: '字首字尾', sub: '15 個單元：合成字、字尾、字首、字根', to: '/parts', done: parts.stats.started, total: parts.stats.total },
   { key: 'grammar', title: '文法', sub: '先看句子猜規則，再用時間軸和色塊理解', to: '/grammar', done: grammar.stats.started, total: grammar.stats.total },
   { key: 'story', title: '故事屋', sub: '分級圖文故事，每個字都能點', to: '/story', done: storiesDone.value, total: STORIES.length },
   { key: 'essentials', title: '基礎知識', sub: '日期、數字、詞性、多益 Part 5 必考', to: '/essentials', done: essentials.stats.started, total: essentials.stats.total },
   // v6.1: the question–response shape of TOEIC Part 2; "done" = answered right at least once
-  { key: 'part2', title: '應答聽力', sub: '多益 Part 2：聽一個問題，從三個回應裡選接得上的', to: '/listen?part2=1', done: Object.values(progress.part2Log).filter(r => r.right > 0).length, total: PART2.length }
+  { key: 'part2', title: '應答聽力', sub: '多益 Part 2：聽一個問題，從三個回應裡選接得上的', to: '/listen?part2=1', done: Object.values(progress.part2Log).filter(r => r.right > 0).length, total: PART2.length },
+  // v7.4: one episode a class day, in four voices
+  { key: 'series', title: '影集', sub: '一天一集：Kai 和美國團隊的日常對話，四個人四種聲音', to: seriesTo.value, done: seriesDone.value, total: SERIES_INDEX.length }
 ])
 
-const practice = [
+const practice = computed(() => [
   { title: '聽力', sub: '只聽不看，再看答案', to: '/listen' },
   { title: '主題對話', sub: '和 AI 角色用英文聊一個情境', to: '/talk' },
   { title: '旅遊會話', sub: '20 個出國情境', to: '/travel' },
-  { title: '每日文章', sub: 'AI 用你今天的字寫一篇短文', to: '/article' }
-]
+  { title: '每日文章', sub: 'AI 用你今天的字寫一篇短文', to: '/article' },
+  // v7.4: the song of the week
+  ...(song.value ? [{ title: '每週一歌', sub: `本週：${song.value.title} — ${song.value.artist}`, to: '/song' }] : [])
+])
 
 function openCourse (c) { router.push(c.to) }
 </script>
@@ -67,7 +106,7 @@ function openCourse (c) { router.push(c.to) }
     <ol class="toc">
       <li v-for="(c, i) in courses" :key="c.key" class="toc__item">
         <button class="toc__row" @click="openCourse(c)">
-          <span class="toc__n">第{{ ['一', '二', '三', '四', '五', '六'][i] }}冊</span>
+          <span class="toc__n">第{{ ['一', '二', '三', '四', '五', '六', '七'][i] }}冊</span>
           <span class="toc__t kai">{{ c.title }}</span>
           <span class="toc__dots" aria-hidden="true" />
           <span class="toc__p num">{{ c.done }}<small>/{{ c.total }}</small></span>
@@ -85,6 +124,17 @@ function openCourse (c) { router.push(c.to) }
           </li>
         </ol>
         <button v-if="c.key === 'grammar'" class="toc__more zh" @click="showGrammar = !showGrammar">{{ showGrammar ? '收起 30 個文法點' : '展開 30 個文法點' }}</button>
+
+        <ol v-if="c.key === 'series' && showSeries" class="points">
+          <li v-for="e in episodes" :key="e.id">
+            <button class="point" :class="{ 'point--today': e.status === '今天' }" :disabled="!e.open" @click="router.push(episodeRoute(e))">
+              <span class="point__n num">{{ e.ep }}</span>
+              <span class="point__t zh"><span class="ep__en">{{ e.title }}</span> <span class="ep__zh">{{ e.title_zh }}</span></span>
+              <span class="point__s zh" :class="{ 'ep__stars': e.stars }">{{ e.status }}</span>
+            </button>
+          </li>
+        </ol>
+        <button v-if="c.key === 'series'" class="toc__more zh" @click="showSeries = !showSeries">{{ showSeries ? '收起' : `展開 ${SERIES_INDEX.length} 集` }}</button>
       </li>
     </ol>
 
@@ -125,6 +175,12 @@ function openCourse (c) { router.push(c.to) }
 .point__n { color: var(--ink-3); font-size: var(--step--1); }
 .point__t { font-size: var(--step--1); font-weight: 600; line-height: 1.4; justify-self: start; }
 .point__s { font-size: var(--step--2); color: var(--ink-3); white-space: nowrap; }
+/* each title stays whole: a long pair wraps between the English and the Chinese, never inside either */
+.ep__en { display: inline-block; font-family: var(--font-word); margin-right: 0.6em; }
+.ep__zh { display: inline-block; font-weight: 500; color: var(--ink-2); }
+.ep__stars { color: var(--sun-edge); letter-spacing: 1px; font-size: var(--step--1); }
+/* an odd item at the end of the two-column practice list takes the whole row */
+.plist li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sec { margin-bottom: var(--sp-2); }
 .plist { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
 .prac { display: flex; flex-direction: column; gap: 3px; padding: var(--sp-3); min-height: 80px; }
