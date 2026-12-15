@@ -12,6 +12,8 @@ const routes = [
   { path: '/setup', name: 'setup', component: () => import('@/views/PlacementView.vue'), meta: { chrome: false } },
   { path: '/', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { scene: 'open' } },
   { path: '/learn', name: 'learn', component: () => import('@/views/LearnView.vue'), meta: { chrome: false } },
+  // v7.3.1: taking stock of the old pile, the first period of a class day while there is one
+  { path: '/stock', name: 'stock', component: () => import('@/views/StockView.vue'), meta: { chrome: false } },
   { path: '/review', name: 'review', component: () => import('@/views/ReviewView.vue'), meta: { chrome: false } },
   { path: '/grammar', name: 'grammar', component: () => import('@/views/GrammarView.vue'), meta: { chrome: false } },
   { path: '/essentials', name: 'essentials', component: () => import('@/views/EssentialsView.vue'), meta: { chrome: false } },

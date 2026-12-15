@@ -70,6 +70,11 @@ const needsKey = computed(() => progress.loaded && !settings.hasGeminiKey)
 const power = computed(() => levelOf(wordPower(progress.cards.values())))
 
 const META = {
+  // v7.3.1: the pile, and how much of it is today's (lib/inventory.js). No "all done": the period goes on as
+  // a daily check of whatever has waited more than a fortnight.
+  stock: p => !session.plan.stockLeft ? '今天沒有要盤點的字了'
+    : p.done || !session.plan.stockCount ? `還有 ${session.plan.stockLeft} 個等著盤點`
+      : `很久沒複習的字 ${session.plan.stockLeft} 個，今天盤 ${session.plan.stockCount} 個`,
   exam: p => p.done ? '這一週的考卷寫完了' : p.empty ? '還沒有學過的字可以考' : '這一週學的，加上以前的，一次考完；寫完才看詳解',
   review: p => p.empty ? '目前沒有到期的字' : `${session.plan.reviewCount} 個字，每個字換一種更難的考法`,
   learn: p => p.empty ? '今天沒有新字' : `${session.plan.newCount} 個新字：先猜意思，再看零件與例句`,
@@ -82,7 +87,12 @@ const META = {
   listen: () => `${session.listenCount} 題，只聽不看`,
   summary: () => '看今天的成績'
 }
-const MINUTES = p => p.key === 'learn' ? Math.round(session.plan.newCount * 1.4) : p.key === 'review' ? Math.round(session.plan.reviewCount * 0.7) : p.key === 'listen' ? Math.round(session.listenMinutes) : p.minutes
+/**
+ * v7.3.1: the minutes shown are counted from what was measured (lib/minutes.js), every period by the same
+ * rule as the day's total above the list — so the list adds up to it. They were the plan's (0.7 minutes a
+ * review, 1.4 a new word), four to five times what a day really takes. Never "0 分" for something to do.
+ */
+const MINUTES = p => Math.max(1, Math.round(session.shownMinutesOf(p)))
 
 /**
  * v7.0.5: the plan is only a plan once the learner's data is in. Before that
@@ -95,7 +105,7 @@ function go (p) { if (ready.value && p.unlocked) router.push(p.route) }
 const current = computed(() => session.phaseStatus.find(p => p.current))
 const currentIndex = computed(() => session.phaseStatus.findIndex(p => p.current))
 const ORDINAL = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
-const ICON = { review: 'cards', learn: 'sprout', parts: 'puzzle', grammar: 'brush', essentials: 'book', write: 'talk', read: 'scroll', play: 'dango', listen: 'ear', summary: 'matcha', exam: 'seal' }
+const ICON = { stock: 'bento', review: 'cards', learn: 'sprout', parts: 'puzzle', grammar: 'brush', essentials: 'book', write: 'talk', read: 'scroll', play: 'dango', listen: 'ear', summary: 'matcha', exam: 'seal' }
 const total = computed(() => session.todayPhases.length)
 const doneShare = computed(() => (total.value ? session.completedCount / total.value : 0))
 
@@ -244,14 +254,14 @@ onUnmounted(() => session.stopClock())
     <section v-if="!session.examDay" class="quest">
       <div class="quest__head">
         <h2 class="quest__title">今日課表</h2>
-        <span class="quest__count zh">約 {{ session.plan.estimatedMinutes }} 分鐘</span>
+        <span class="quest__count zh">約 {{ session.plan.shownMinutes }} 分鐘</span>
       </div>
 
       <ol class="steps">
         <li
           v-for="(p, i) in session.phaseStatus" :key="p.key"
           class="step"
-          :class="{ 'step--done': p.done, 'step--current': p.current, 'step--locked': !p.unlocked, 'step--empty': p.empty && !p.done }"
+          :class="{ 'step--done': p.done, 'step--current': p.current, 'step--locked': !p.unlocked, 'step--empty': p.empty && !p.done, 'step--two': p.key === 'stock' }"
         >
           <button class="step__btn" :disabled="!p.unlocked || !ready" @click="go(p)">
             <span class="step__n" aria-hidden="true"><PixelIcon :name="ICON[p.key] || 'book'" :scale="2" /></span>
@@ -414,6 +424,8 @@ onUnmounted(() => session.stopClock())
 .step__body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .step__label { font-weight: 700; font-size: var(--step-0); letter-spacing: -0.01em; }
 .step__meta { font-size: var(--step--2); color: var(--ink-2); line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 盤點 says two numbers (how many wait, how many today): with a very large pile they do not fit on the one line — then two lines, never cut off */
+.step--two .step__meta { white-space: normal; text-wrap: balance; }
 .step__end { display: flex; align-items: center; gap: 8px; }
 .step__i { display: none; }
 .step__min { font-size: var(--step--1); color: var(--ink-3); }

@@ -9,6 +9,7 @@ import {
 } from '@/lib/wordsrs'
 import { measuredRetention } from '@/lib/pacing'
 import { placementStamps, metForStage } from '@/lib/lane'
+import { stockDue, inPile } from '@/lib/inventory'
 import { recordConfusion, topConfusions, settleConfusion, pruneConfusions, contrastRound, isRealConfusion } from '@/lib/confusion'
 import { recordPart2, missedPart2 } from '@/lib/part2'
 import { streakWithRest } from '@/lib/exam'
@@ -312,7 +313,8 @@ export const useProgress = defineStore('progress', () => {
     if (!auth.userId) return
     const since = new Date(Date.now() - days * 86400000).toISOString()
     const { data } = await supabase
-      .from('review_log').select('word_id, grade, mode, reviewed_at')
+      // v7.3.1: elapsed_ms too — how long this learner's reviews take is what the home screen's minutes are counted from (lib/minutes.js)
+      .from('review_log').select('word_id, grade, mode, elapsed_ms, reviewed_at')
       .eq('user_id', auth.userId)
       .gte('reviewed_at', since)
       .order('reviewed_at', { ascending: false })
@@ -622,8 +624,12 @@ export const useProgress = defineStore('progress', () => {
     const next = new Map()
     const gone = []
     for (const [id, c] of cards.value) {
+      // v7.3.1: a card the stock-taking has passed looks untouched in every other field — only its due date
+      // moved (stockAnswer). markKnown writes a due date at most 14 days after the introduction; a pass puts
+      // it at least 40 days after. A word the learner has just shown they know is not thrown away by a retake.
       const untouched = c.reps <= 1 && c.lapses === 0 && c.streak <= 1 &&
-        c.state === STATE.REVIEW && c.lastReviewedAt === c.introducedAt
+        c.state === STATE.REVIEW && c.lastReviewedAt === c.introducedAt &&
+        c.dueAt <= c.introducedAt + 15 * 86400000
       if (untouched) gone.push(id)
       else next.set(id, c)
     }
@@ -686,6 +692,82 @@ export const useProgress = defineStore('progress', () => {
       if (Number.isFinite(elapsedMs)) payload.ms = Math.round(elapsedMs)
       logError('word', String(wordId), payload)
     }
+    return updated
+  }
+
+  /**
+   * v7.3.1 — one answer of the stock-taking (lib/inventory.js, whose head says
+   * why this is not gradeCard). `verdict` is stockVerdict()'s.
+   *
+   *   pass / slow   the word is still there: ONLY its due date moves. No rung,
+   *                 no memory strength, no rep, no "reviewed today" — a tap on
+   *                 one of four meanings is no proof the word can be spelled.
+   *   miss          scheduled as gradeCard schedules a miss, so it joins the
+   *                 learning lane — and that is all. It is NOT an open mistake
+   *                 (no `word` row): twenty-five a day would push a learner
+   *                 past the 300 open rows the notebook loads and crowd out
+   *                 her real mistakes, and every later miss of such a word
+   *                 would read as "missed again" and ask the tutor at once.
+   *                 If the review finds it missed, that miss is logged as usual.
+   *
+   * Either way NO review_log row and no review counted: sixty of these a day
+   * would use up the review cap, read as "retention 90%" to the pace of new
+   * words, and fill the week's paper with words nobody is studying. What was
+   * answered is kept in a detail row (kind `stock`, born resolved).
+   *
+   * The caller is not trusted. Nothing is written unless the card is in the
+   * pile at this moment and its new due date is a date ahead — so a second
+   * call for the same word (a double tap, a re-render, another tab) is a
+   * no-op: the first took the card out of the pile; and a call without the
+   * pile's size cannot write NaN.
+   *
+   * @param {number} wordId
+   * @param {'pass'|'slow'|'miss'} verdict
+   * @param {object} o
+   * @param {number} o.pileSize   the pile when the batch was fixed (sizes the spread)
+   * @param {number} o.reviewCap  the day's review cap (the same)
+   * @param {boolean} [o.unknown] 不認得 rather than a wrong pick: no rung is lost
+   * @param {string} [o.given]    what was picked instead
+   * @param {number|null} [o.other]  the word whose meaning that was
+   * @param {number} [o.ms]       from the word being shown to the answer
+   * @returns {object|null} the card as it is now; null when nothing was written
+   */
+  function stockAnswer (wordId, verdict, { pileSize, reviewCap, unknown = false, given = '', other = null, ms = 0 } = {}) {
+    const existing = cards.value.get(wordId)
+    const at = Date.now()
+    if (!existing || !inPile(existing, at, placedAt.value)) return null
+    let updated
+    if (verdict === 'miss') {
+      updated = scheduleWord(existing, GRADE.AGAIN, at, { level: ladderOf(existing), keepRung: !!unknown })
+    } else if (verdict === 'pass' || verdict === 'slow') {
+      // today as a number: where in the window a word lands is fixed for the day and different the next (inventory.js unitOf)
+      const d = new Date(at)
+      const salt = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
+      updated = { ...existing, dueAt: stockDue(wordId, verdict, { now: at, since: existing.lastReviewedAt, pileSize, reviewCap, salt }) }
+    } else return null
+    if (!Number.isFinite(updated.dueAt) || updated.dueAt <= at) return null
+
+    const next = new Map(cards.value)
+    next.set(wordId, updated)
+    cards.value = next
+    idbPutMany(STORE.CARDS, [updated])
+    enqueue({ kind: 'card', card: updated })
+
+    // The day was practised. A day on which only the stock-taking was done had not one answer to its name:
+    // the streak broke and the week strip showed a missed day. One answer is entered for it — by the first
+    // of these on a day that has none yet, and never again: it must not grow with the taps, or the day's
+    // count and its accuracy would be made of 盤點.
+    rollDay()
+    if (!(today.value.total_count > 0)) bumpDay({ total_count: 1, correct_count: 1 })
+
+    // every answer, for the analysis between content updates; for a miss, what was answered instead
+    const detail = { v: verdict, ms: Number.isFinite(ms) ? Math.max(0, Math.round(ms)) : 0 }
+    if (verdict === 'miss') {
+      if (unknown) detail.unknown = 1
+      if (given) detail.given = String(given).slice(0, 40)
+      if (other) detail.other = other
+    }
+    logDetail('stock', String(wordId), detail)
     return updated
   }
 
@@ -1024,7 +1106,7 @@ export const useProgress = defineStore('progress', () => {
     seenIds, dueCards, learningCards, stats, unlockedStage, streak, dayAccuracy,
     troubleWords, troubleWordIds, questionErrors, mistakeCount, clearWordErrors,
     load, loadDay, loadHistory, loadErrors, flush,
-    cardOf, newCandidates, clearUntouchedPrefill, gradeCard, markKnown, bumpDay, setDay, logDetail,
+    cardOf, newCandidates, clearUntouchedPrefill, gradeCard, stockAnswer, markKnown, bumpDay, setDay, logDetail,
     logError, resolveError, resetAll,
     retrievability: retrievabilityV2, hardness, daysBetween
   }

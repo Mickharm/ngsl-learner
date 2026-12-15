@@ -41,7 +41,7 @@
  * knowing a card is not knowing a word.
  */
 import { clozeSentences } from './wordsrs.js'
-import { meaningOptions, wordOptions, pickOptions, letterTiles, glossOf, posOf, hashSeed } from './game.js'
+import { meaningOptions, wordOptions, pickOptions, letterTiles, glossOf, posOf, hashSeed, shuffle } from './game.js'
 import { normPos, POS_TAG } from './forms.js'
 import { slotReason } from './slot.js'
 
@@ -72,13 +72,29 @@ export function fullGloss (word) {
 
 const firstGloss = zh => String(zh || '').replace(/[（(][^）)]*[）)]/g, '').split(/[;；，,、/]/)[0].trim()
 
-/** Keep the answer and three others, in the order given. */
-function fourWithAnswer (options) {
+/**
+ * Keep the answer and the first three others — then put the four in an order
+ * of their own.
+ *
+ * v7.3.1: they used to stay in the order the nine candidates had been drawn
+ * in, the answer wherever that draw put it among nine — and so in the LAST of
+ * the four places two times out of three (counted on the learners' own decks:
+ * 10 / 12 / 11 / 67%, in 看句選義, 看字選義 and 聽音選義 alike). A learner who
+ * notices never has to read the word.
+ *
+ * The order is seeded, not random: the same word, seed and turn give the same
+ * four in the same places, so nothing moves on a re-render, judge() indexes
+ * what was drawn, and the paper's review of misses rebuilds the task it asked.
+ *
+ * @param {Array} options  candidates, the answer among them
+ * @param {number} order   seed of the order
+ */
+function fourWithAnswer (options, order) {
   const out = []
   for (const o of options) {
     if (o.correct || out.filter(x => !x.correct).length < 3) out.push(o)
   }
-  return out
+  return shuffle(out, order)
 }
 
 /** n | v | adj | adv | '' for a word: its first sense, else its family's record. */
@@ -213,8 +229,10 @@ export function taskFor ({ word, mode, pool = [], forms = null, frames = null, s
     const mine = (word.meanings || []).map(m => firstGloss(m.zh)).filter(Boolean)
     const clash = zh => mine.some(g => g === zh || g.includes(zh) || zh.includes(g))
     const drawn = meaningOptions(word, pool, seed, 9, { related })
+    // where the four go: fixed by the word, the seed and the turn (hashed, so neighbouring seeds do not give neighbouring orders)
+    const order = hashSeed(`${word.id}:${seed}:${turn}:${inSentence ? 1 : 0}`)
     if (inSentence) {
-      return fourWithAnswer(drawn.filter(o => o.correct || !clash(o.zh))).map(o => (o.correct ? { ...o, zh: senseGloss } : o))
+      return fourWithAnswer(drawn.filter(o => o.correct || !clash(o.zh)), order).map(o => (o.correct ? { ...o, zh: senseGloss } : o))
     }
     // two senses are shown for every option, so NEITHER sense of a
     // distractor may be one of the answer's ("得到；到達" next to "得到；獲得"
@@ -223,7 +241,7 @@ export function taskFor ({ word, mode, pool = [], forms = null, frames = null, s
       const w = o.correct ? word : pool.find(x => x.id === o.id)
       return { ...o, zh: (w && fullGloss(w)) || o.zh }
     })
-    return fourWithAnswer(shown.filter(o => o.correct || !o.zh.split('；').some(clash)))
+    return fourWithAnswer(shown.filter(o => o.correct || !o.zh.split('；').some(clash)), order)
   }
 
   // Not a rung: the weekend paper's partial dictation. The sentence is heard

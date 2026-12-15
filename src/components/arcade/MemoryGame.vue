@@ -95,7 +95,7 @@ onUnmounted(() => clearInterval(clock))
       >
         <span class="card3__in">
           <span class="card3__back" aria-hidden="true">?</span>
-          <span class="card3__face" :class="c.side === 'en' ? 'card3__face--en' : 'zh'">{{ c.text }}</span>
+          <span class="card3__face" :class="c.side === 'en' ? ['card3__face--en', { 'card3__face--long': c.text.length > 10, 'card3__face--longer': c.text.length > 12 }] : 'zh'" :lang="c.side === 'en' ? 'en' : null">{{ c.text }}</span>
         </span>
       </button>
     </div>
@@ -112,5 +112,10 @@ onUnmounted(() => clearInterval(clock))
 .card3__back { background: var(--slab); color: var(--slab-ink); font-family: var(--font-word); font-weight: 700; font-size: 1.6rem; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 18px -10px rgba(0, 0, 0, 0.5); background-color: var(--pen); color: #fff; background-image: radial-gradient(circle at 50% 100%, transparent 9px, rgba(255, 255, 255, 0.1) 10px, transparent 11px, transparent 15px, rgba(255, 255, 255, 0.1) 16px, transparent 17px); background-size: 28px 14px; }
 .card3__face { transform: rotateY(180deg); background: var(--surface); font-family: var(--font-kai); font-weight: 700; font-size: clamp(0.95rem, 4.2vw, 1.15rem); box-shadow: var(--shadow-1); }
 .card3__face--en { font-family: var(--font-word); font-size: clamp(0.95rem, 4.4vw, 1.2rem); }
+/* a word of eleven letters or more (administration, responsibility) is wider than a third of the screen at
+   that size: smaller, and broken only if even that does not fit — never wider than the page */
+.card3__face--long { font-size: clamp(0.78rem, 3.6vw, 0.9rem); overflow-wrap: anywhere; hyphens: auto; }
+/* thirteen letters and more (administration, representative): one line at 375 px, not "administratio|n" */
+.card3__face--longer { font-size: clamp(0.7rem, 3.1vw, 0.82rem); }
 .card3--done .card3__face { background: var(--hl-green); }
 </style>

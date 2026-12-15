@@ -265,4 +265,46 @@ ok(cueable === 0 || cued / cueable > 0.5, `most part-of-speech misses can point 
   ok(Math.abs(r.causes.reduce((a, c) => a + c.share, 0) - 1) < 1e-9, 'shares add up')
 }
 
+/* ---------------- v7.3.1: where the right meaning sits among the four ---------------- */
+{
+  // Until 7.3.1 the answer of 看句選義, 看字選義 and 聽音選義 was in the last place two times out of three (the
+  // four kept the order nine candidates were drawn in). Over the whole dictionary, each place a quarter.
+  const SEEDS = { 'the word id (盤點)': w => [w.id, 0], 'id × 31 + reps (the review)': w => [w.id * 31 + 2, 2], 'the paper': w => [70531 + w.id * 7 + 3, 1] }
+  const ASK = {
+    '看句選義': w => (clozeSentences(w).length ? { word: w, mode: 'meaning', kind: 'sense' } : null),
+    '看字選義': w => ({ word: { ...w, examples: [] }, mode: 'meaning', kind: 'word' }),
+    '聽音選義': w => ({ word: w, mode: 'listen', kind: 'listen' })
+  }
+  for (const [how, seedOf] of Object.entries(SEEDS)) {
+    for (const [name, ask] of Object.entries(ASK)) {
+      const at = [0, 0, 0, 0]; let four = 0
+      for (const [i, w] of words.entries()) {
+        const a = ask(w); if (!a) continue
+        const pool = words.slice(Math.max(0, i - 120), i + 120)
+        const [sd, turn] = seedOf(w)
+        const t = taskFor({ word: a.word, mode: a.mode, pool, forms, frames, seed: sd, turn })
+        if (t.kind !== a.kind || t.options.length !== 4) continue
+        four++; at[t.options.findIndex(o => o.correct)]++
+        if (i % 97 === 0) {
+          // the same word, seed and turn: the same four in the same places (a re-render, the paper's review of misses)
+          const again = taskFor({ word: a.word, mode: a.mode, pool, forms, frames, seed: sd, turn })
+          ok(again.options.map(o => o.id).join() === t.options.map(o => o.id).join(), () => `${w.headword} ${name}: drawn twice, the four are in the same places`)
+          // the order is its own: the four are the ones the draw gave, whatever place they are in
+          const other = taskFor({ word: a.word, mode: a.mode, pool, forms, frames, seed: sd, turn: turn + 1 })
+          ok([...other.options.map(o => o.id)].sort().join() === [...t.options.map(o => o.id)].sort().join() || a.kind === 'sense', () => `${w.headword} ${name}: another turn asks the same four (only their places and, in a sentence, the sentence change)`)
+        }
+      }
+      const share = at.map(k => k / four)
+      ok(four > 2000, () => `${name}, seeded by ${how}: nearly every word has four options (${four})`)
+      ok(share.every(x => x >= 0.2 && x <= 0.3), () => `${name}, seeded by ${how}: the right meaning is in each of the four places 20–30% of the time — ${share.map(x => (x * 100).toFixed(1) + '%').join(' / ')}`)
+    }
+  }
+  {
+    // … and judge() still reads the option that was tapped
+    const w = byHead.get('choose') || words[200]
+    const t = taskFor({ word: { ...w, examples: [] }, mode: 'meaning', pool: words.slice(0, 300), forms, frames, seed: w.id })
+    t.options.forEach((o, k) => ok(judge(t, { optionIndex: k }).correct === !!o.correct, `${w.headword}: option ${k} is judged as what it is`))
+  }
+}
+
 console.log(`tasks: ${words.length} words × ${MODES.length} rungs × 3 turns — ${n} checks ok\n  kinds: ${JSON.stringify(kinds)}`)

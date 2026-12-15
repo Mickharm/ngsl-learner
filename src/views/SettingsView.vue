@@ -251,13 +251,15 @@ async function checkUpdate () {
           :value="s.dailyMinutes" @input="settings.set({ dailyMinutes: +$event.target.value })"
         >
         <p class="note zh">
-          其他關卡的長度由單字量決定，聽力關卡則補滿剩下的時間——所以剛開始複習量少的時候會多練聽力，
-          幾個月後複習量長上來，聽力就自動縮短。這樣每天的總長度才會穩定。
+          這個數字決定聽力關卡出幾題：其他關卡排完，剩下的時間給聽力（最少 6 分鐘、最多 20 分鐘）。
+          它不是每天一定要練滿的時間——實際大約多久，看下面那一行（照你答題的速度算的）。
         </p>
+        <!-- v7.3.1: the same number as the home screen (session.plan.shownMinutes, counted from what was
+             measured). The plan's own minutes — fixed periods plus listening, 82 on a day the home screen
+             calls 28 — stood here; they size the listening period and are not how long the day takes. -->
         <p class="effect effect--budget effect--now zh">
-          今天：固定關卡約 <strong class="num">{{ Math.round(session.fixedMinutes) }}</strong> 分鐘，
-          聽力補 <strong class="num">{{ session.listenMinutes }}</strong> 分鐘（{{ session.listenCount }} 題），
-          合計約 <strong class="num">{{ session.plan.estimatedMinutes }}</strong> 分鐘。
+          今日課表約 <strong class="num">{{ session.plan.shownMinutes }}</strong> 分鐘，其中聽力
+          <strong class="num">{{ session.listenCount }}</strong> 題。
         </p>
       </div>
 

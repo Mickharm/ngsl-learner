@@ -10,6 +10,8 @@ import { useAuth } from './auth'
 import { reviewedToday } from '@/lib/wordsrs'
 import { paceToday, PACE_VERSION, reopensLesson } from '@/lib/pacing'
 import { laneDue, orderReviews } from '@/lib/lane'
+import { inPile, pileOf, stockCount } from '@/lib/inventory'
+import { reviewSeconds, shownFor, STOCK_MINUTES } from '@/lib/minutes'
 import { listenTargets } from '@/lib/listening'
 import { scoped, adopt } from '@/lib/userScope'
 import { examState, isLastClassDay, pullForward } from '@/lib/exam'
@@ -53,6 +55,9 @@ export const TRACK = Object.freeze({ BOTH: 'both', A: 'A', B: 'B' })
 export const EXAM_PHASE = Object.freeze({ key: 'exam', label: '週考', route: '/exam', minutes: 25, track: 'both' })
 
 export const PHASES = [
+  // v7.3.1: taking stock of the old pile (lib/inventory.js), before the review — which no longer serves
+  // it. On the timetable only on the days whose plan has one (fixStock); its real length is counted per word.
+  { key: 'stock',      label: '盤點',       route: '/stock?phase=1',   minutes: 5,  track: TRACK.BOTH },
   { key: 'review',     label: '複習挑戰',   route: '/review',          minutes: 15, track: TRACK.BOTH },
   { key: 'learn',      label: '新單字',     route: '/learn',           minutes: 15, track: TRACK.BOTH },
   // v3: word parts every day, short. US classrooms run word study as a daily
@@ -245,6 +250,61 @@ export const useSession = defineStore('session', () => {
   /** Friday to Sunday (v7.1) with the paper switched on: no timetable. */
   const examDay = computed(() => exam.value.enabled && exam.value.examDay)
 
+  /* ---------------- v7.3.1: taking stock of the old pile (lib/inventory.js) ---------------- */
+
+  /** The pile: overdue for more than a fortnight and not being learned. Weakest memory first. */
+  const stockPile = computed(() => pileOf(progress.dueCards, { now: progress.now, placed: progress.placedAt }))
+  /** Answers given in the stock-taking today, on this device (every answer takes its card out of the pile). */
+  const stockDone = computed(() => { rollIfNewDay(); return phase.value.stockDone || 0 })
+  /**
+   * The day's stock plan: whether there is a period today, and how many words
+   * (lib/inventory.js stockCount: fewer while the words being learned do not
+   * fit in a day). Decided ONCE, on the first look at the pile after the
+   * learner's cards are in — the way the day's pace is (fixPace) — and kept
+   * with the day. Read live, a card crossing the fourteen-day line at noon put
+   * a new first period in front of a day half done and locked every row after
+   * it, and the count moved while it was being worked through. What it was
+   * decided from is kept beside it (pile, lane, cap), for the next analysis.
+   */
+  function fixStock () {
+    rollIfNewDay()
+    if (!progress.loaded || !auth.userId) return
+    if (phase.value.stock) return
+    // A day already under way when there is no plan yet — the app updated mid-day, or this is the second device
+    // of a day practised on the first — gets no 盤點 period: put first, it would lock every row not yet done
+    // (and reopen a finished day). Tomorrow decides afresh. 再盤一批 is not offered either; nothing is lost.
+    if (Object.keys(phase.value.done || {}).length || (progress.today.day === progress.dayKey && (progress.today.total_count || 0) > 0)) {
+      phase.value = { ...phase.value, stock: { on: false, count: 0, pile: stockPile.value.length, lane: 0, cap: settings.state.reviewCap, late: true } }
+      save()
+      return
+    }
+    const pile = stockPile.value.length
+    const lane = laneDue(progress.dueCards, { now: progress.now, placed: progress.placedAt })
+    const cap = settings.state.reviewCap
+    const count = stockCount(pile, { laneDue: lane, cap })
+    phase.value = { ...phase.value, stock: { on: count > 0, count, pile, lane, cap } }
+    save()
+  }
+  watch(() => [progress.loaded, progress.dayKey, auth.userId], fixStock, { immediate: true })
+  /** Is the stock-taking a period today? (false until the day's plan is fixed: an unloaded deck has no pile to show) */
+  const stockOn = computed(() => { rollIfNewDay(); return !!phase.value.stock?.on })
+  /** The day's count, as fixed. */
+  const stockPlan = computed(() => { rollIfNewDay(); return phase.value.stock?.count || 0 })
+  /** How many are still to do today. */
+  const stockToday = computed(() => (stockOn.value ? Math.min(stockPile.value.length, Math.max(0, stockPlan.value - stockDone.value)) : 0))
+  /** 再盤一批: the day's count once more, off the pile as it is now. */
+  const stockMore = computed(() => Math.min(stockPile.value.length, stockPlan.value))
+  /**
+   * @param {number} [n]
+   * @param {string} [day] the day the screen was opened on (see markDone)
+   */
+  function addStock (n = 1, day) {
+    rollIfNewDay()
+    if (day && day !== phase.value.day) return
+    phase.value = { ...phase.value, stockDone: (phase.value.stockDone || 0) + n }
+    save()
+  }
+
   /**
    * Cards due for review, capped. v7.3: the words being learned first, a fifth
    * of the day kept for the rest, each weakest first (lib/lane.js). Through 7.2
@@ -257,6 +317,11 @@ export const useSession = defineStore('session', () => {
    * (lib/exam.js `pullForward`) — the exam days have no review to catch them,
    * and a three-day-old memory does not wait until Monday. They ride on up to
    * a quarter over the cap.
+   *
+   * v7.3.1: the pile is not served here any more. At a fifth of the day it was
+   * never worked through; the stock-taking asks it the quick way and sends
+   * back what was not known (a miss there joins the lane, and is asked here
+   * when its turn comes — within days).
    */
   const reviewCards = computed(() => {
     // v7.0.5: the cap is the day's, not the sitting's — reviews already given
@@ -264,7 +329,8 @@ export const useSession = defineStore('session', () => {
     // reopened (or reloaded) half-way used to fill back up to a full cap.
     const given = progress.today.day === progress.dayKey ? (progress.today.review_count || 0) : 0
     const cap = Math.max(0, settings.state.reviewCap - given)
-    const out = orderReviews(progress.dueCards, { cap, now: progress.now, placed: progress.placedAt })
+    const due = progress.dueCards.filter(c => !inPile(c, progress.now, progress.placedAt))
+    const out = orderReviews(due, { cap, now: progress.now, placed: progress.placedAt })
     if (exam.value.enabled && isLastClassDay(progress.now)) {
       const room = Math.max(0, Math.ceil(settings.state.reviewCap * 1.25) - given - out.length)
       // not a word already answered today (a miss is due tomorrow — Friday — and would come straight back)
@@ -299,7 +365,9 @@ export const useSession = defineStore('session', () => {
   const todayPhases = computed(() => {
     // v7: an exam day (Friday to Sunday) is one paper and nothing else
     if (examDay.value) return [{ ...EXAM_PHASE, label: exam.value.monthly ? '月考' : EXAM_PHASE.label }]
-    return PHASES.filter(p => p.track === TRACK.BOTH || p.track === track.value)
+    // v7.3.1: the stock-taking is a period on the days whose plan says so (fixStock) — from the day's first
+    // look at the pile to midnight, whatever the pile does meanwhile
+    return PHASES.filter(p => (p.track === TRACK.BOTH || p.track === track.value) && (p.key !== 'stock' || stockOn.value))
       .map(p => p.key === 'play' ? { ...p, route: `/games/${questGame(phase.value.day)}?phase=1`, game: questGame(phase.value.day) } : p)
   })
   function runsToday (key) {
@@ -323,8 +391,11 @@ export const useSession = defineStore('session', () => {
   const fixedMinutes = computed(() =>
     newIds.value.length * 1.4 +
     (reviewCards.value.length + reviewsGiven.value) * 0.7 +
+    // v7.3.1: the stock-taking by the word (four seconds), not its nominal minutes — and the day's whole
+    // count, done and still to do, for the same reason as the reviews above
+    (runsToday('stock') ? stockPlan.value * STOCK_MINUTES : 0) +
     todayPhases.value
-      .filter(p => p.key !== 'learn' && p.key !== 'review' && !p.elastic)
+      .filter(p => p.key !== 'learn' && p.key !== 'review' && p.key !== 'stock' && !p.elastic)
       .reduce((a, p) => a + p.minutes, 0)
   )
 
@@ -367,6 +438,9 @@ export const useSession = defineStore('session', () => {
     examDay: examDay.value,
     newCount: newIds.value.length,
     reviewCount: reviewCards.value.length,
+    // v7.3.1: the pile, and how many of it are still to do today
+    stockLeft: stockPile.value.length,
+    stockCount: stockToday.value,
     grammar: grammarPoint.value,
     essential: essentialUnit.value,
     parts: partsUnit.value,
@@ -374,7 +448,9 @@ export const useSession = defineStore('session', () => {
     part2Count: part2Count.value,
     pace: pace.value,
     track: track.value,
-    estimatedMinutes: examDay.value ? EXAM_PHASE.minutes : Math.round(fixedMinutes.value + listenMinutes.value)
+    estimatedMinutes: examDay.value ? EXAM_PHASE.minutes : Math.round(fixedMinutes.value + listenMinutes.value),
+    // v7.3.1: what the home screen shows instead (measured; declared below, after the periods' status)
+    shownMinutes: shownMinutes.value
   }))
 
   /* ---------------- phase gating ---------------- */
@@ -417,6 +493,8 @@ export const useSession = defineStore('session', () => {
   const phaseStatus = computed(() => {
     rollIfNewDay()
     const empty = {
+      // the pile is gone and nothing of it was done today
+      stock: stockPile.value.length === 0 && !stockDone.value,
       learn: newIds.value.length === 0,
       review: reviewCards.value.length === 0,
       grammar: !grammarPoint.value,
@@ -452,6 +530,27 @@ export const useSession = defineStore('session', () => {
   })
 
   const currentPhase = computed(() => phaseStatus.value.find(p => p.current) || phaseStatus.value.at(-1))
+
+  /**
+   * v7.3.1 — the minutes the home screen shows (lib/minutes.js): counted from
+   * what was measured, for display only. fixedMinutes and listenMinutes are
+   * the plan and stay as they are: they decide how long listening is.
+   */
+  const reviewSecs = computed(() => reviewSeconds(progress.reviews))
+  /**
+   * What one period is shown to take: what is left of it — or, `whole`, the
+   * day's whole count (the day's total must not shrink as it is worked through).
+   */
+  function shownMinutesOf (p, whole = false) {
+    if (p.key === 'stock') return shownFor('stock', whole ? stockPlan.value : stockToday.value)
+    if (p.key === 'review') return shownFor('review', reviewCards.value.length + (whole ? reviewsGiven.value : 0), reviewSecs.value)
+    if (p.key === 'learn') return shownFor('learn', newIds.value.length)
+    return shownFor(p.key, p.elastic ? listenMinutes.value : p.minutes)
+  }
+  /** The day's total: every period that has something in it today, done or not. */
+  const shownMinutes = computed(() => examDay.value
+    ? EXAM_PHASE.minutes
+    : Math.round(phaseStatus.value.filter(p => p.done || !p.empty).reduce((a, p) => a + shownMinutesOf(p, true), 0)))
 
   /**
    * Where a phase hands off to. Views used to hardcode the next route, which
@@ -588,10 +687,12 @@ export const useSession = defineStore('session', () => {
   function resetToday () {
     phase.value = { day: todayKey(), done: {}, startedAt: null, seconds: 0 }
     save()
+    fixStock()   // the day starts over: its stock plan is decided again
   }
 
   return {
     PHASES, TRACK, phase, newIds, reviewCards, reviewIds, dayWordIds, grammarPoint, essentialUnit, partsUnit, plan,
+    stockPile, stockDone, stockToday, stockMore, addStock, fixStock, shownMinutesOf,
     exam, examDay,
     learnStarted, newCountLocked, track, todayPhases, runsToday, nextRoute,
     phaseStatus, currentPhase, completedCount, allDone, minutesToday,

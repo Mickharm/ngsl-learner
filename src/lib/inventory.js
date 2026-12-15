@@ -14,16 +14,21 @@
  * four seconds a word:
  *
  *   right and quick    still there. Nothing about the card changes but its
- *                      due date, which is spread over the coming one to four
- *                      months so the pile does not come back in one evening
- *                      (the window is sized to the pile and to what a day can
- *                      take). Its rung, its memory strength, its history stay
- *                      as they were: recognising a word is no proof it can
- *                      be spelled, and when it does come due it is asked at
- *                      its own rung.
+ *                      due date: it waits as long again as it has already
+ *                      lasted without a real review (at least a month, at
+ *                      most a year), so a word that keeps passing is checked
+ *                      after about one, two, four, eight months, then yearly
+ *                      (stockDue). Its rung, its memory strength, its history
+ *                      stay as they were: recognising a word is no proof it
+ *                      can be spelled, and when it does come due it is asked
+ *                      at its own rung.
  *   right but slow     there, barely: two to three weeks.
- *   wrong / 不知道      gone. An ordinary miss: it joins the learning lane and
- *                      is taught and asked again from tomorrow.
+ *   wrong / 不認得      gone. It is taught on the spot and scheduled as a miss
+ *                      is: it joins the learning lane, and the review asks it
+ *                      again. Not an open mistake in the notebook, and not a
+ *                      miss to tell the tutor about — twenty-five of those a
+ *                      day would bury the real ones; if the review finds the
+ *                      word missed again, that miss is logged as any other.
  *
  * It does NOT go through progress.gradeCard, and that is the point of having
  * it apart: sixty recognition answers a day would use up the day's review
@@ -31,9 +36,23 @@
  * paper and the day's listening with words nobody is studying, and promote a
  * card to "mastered" on a tap.
  *
- * Simulated over eight weeks on the three learners' cards together with the
- * lane: the pile goes from 748 / 1,794 / 435 to about 50, at four to six
- * minutes a day, with no second pile forming behind it.
+ * How many a day (stockCount). Every miss here is one more word in the lane,
+ * and the lane is what the day's reviews are spent on first. While the lane
+ * does not fit in a day (more due there than the review cap), forty; with
+ * room, sixty; a hundred while the pile is very large. At a hundred a day
+ * whatever the lane held, one learner's lane grew from 173 to 300 due and her
+ * new words never left the floor.
+ *
+ * What the simulation shows (the three learners' cards, the app's own stores,
+ * two and sixteen weeks, 2026-12-15) — and what the screens may therefore say:
+ *
+ *   · a word missed here is asked by the review after a median of three to
+ *     six days, not the next day: it waits its turn in the lane;
+ *   · the period does not end. The placement pile is worked through in about
+ *     five to ten weeks; after that it goes on as a daily check of the thirty
+ *     to seventy-five words that have waited more than a fortnight for the
+ *     fifth of the day the review keeps for them. So no screen promises "all
+ *     done" or counts the days left (a count of days was wrong by half).
  */
 import { GRADE } from './srs.js'
 import { inLane } from './lane.js'
@@ -56,10 +75,29 @@ export function inPile (c, now, placed) {
   return !inLane(c, now, placed)
 }
 
-/** How many to check in a day: more while the pile is very large. */
-export function stockCount (pileSize) {
-  if (pileSize <= 0) return 0
-  return Math.min(pileSize, pileSize > 1200 ? 100 : 60)
+/** The day's count while the words being learned do not fit in a day. */
+export const STOCK_BUSY = 40
+/** … with room for them. */
+export const STOCK_DAY = 60
+/** … and while the pile is very large (more than STOCK_LARGE_PILE). */
+export const STOCK_LARGE = 100
+export const STOCK_LARGE_PILE = 1200
+
+/**
+ * How many to check in a day (see the head of this file): forty while the
+ * lane is over the day's review cap, otherwise sixty — a hundred while the
+ * pile is very large — and never more than there are.
+ *
+ * @param {number} pileSize
+ * @param {object} [o]
+ * @param {number} [o.laneDue]  due cards that are being learned (lane.js laneDue)
+ * @param {number} [o.cap]      the day's review cap
+ */
+export function stockCount (pileSize, { laneDue = 0, cap = 60 } = {}) {
+  const pile = Math.floor(Number(pileSize) || 0)
+  if (pile <= 0) return 0
+  const day = laneDue > cap ? STOCK_BUSY : pile > STOCK_LARGE_PILE ? STOCK_LARGE : STOCK_DAY
+  return Math.min(pile, day)
 }
 
 /**
@@ -86,13 +124,37 @@ export function unitOf (wordId, salt = 0) {
   return (h >>> 0) / 4294967296
 }
 
+/** A pass waits at least this long, and at most this long. */
+export const PASS_MIN_DAYS = 30
+export const PASS_MAX_DAYS = 365
+
 /**
  * When a word that was right comes due again.
+ *
+ * v7.3.1 (2026-12-15) — expanding: a word waits as long again as it has
+ * already lasted since its last real review (`since`, the card's
+ * lastReviewedAt, which taking stock never changes), clamped to 30–365 days,
+ * ±15% so that words checked on one evening do not return on one evening.
+ * A year-long simulation on the three learners' decks: with the first rule
+ * (30 days + a window sized to the pile) every passed word came back every one
+ * to three months for good — a second wave, a pile growing again to 500–1,000
+ * by the second year, and a tenth of old words waiting 110–235 days or more.
+ * With this rule the pile stays at 100–340 and the longest waits at 15–80
+ * days, at no cost in daily time. A card without a last review (none in the
+ * real decks) falls back to the first rule.
+ *
+ * @param {number} wordId
+ * @param {'pass'|'slow'} verdict
+ * @param {{ now:number, since?:number|null, pileSize?:number, reviewCap?:number, salt?:number }} o
  * @returns {number} a time
  */
-export function stockDue (wordId, verdict, { now, pileSize, reviewCap, salt = 0 }) {
+export function stockDue (wordId, verdict, { now, since = null, pileSize = 0, reviewCap = 60, salt = 0 }) {
   const u = unitOf(wordId, salt)
-  const days = verdict === 'slow' ? 14 + u * 7 : 30 + u * spreadDays(pileSize, reviewCap)
+  if (verdict === 'slow') return now + Math.round((14 + u * 7) * DAY)
+  const lasted = Number.isFinite(since) && since < now ? (now - since) / DAY : null
+  const days = lasted === null
+    ? PASS_MIN_DAYS + u * spreadDays(pileSize, reviewCap)
+    : Math.min(PASS_MAX_DAYS, Math.max(PASS_MIN_DAYS, lasted)) * (0.85 + u * 0.3)
   return now + Math.round(days * DAY)
 }
 

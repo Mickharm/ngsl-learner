@@ -29,17 +29,22 @@
  *   · a class day that cannot be finished; an exam day that is not exactly
  *     one paper; a paper whose result is not kept; a streak the exam days broke
  *   · a vocabulary answer the app marks differently from the dictionary
+ *   · v7.3.1, the stock-taking (盤點): a word that passed and has more than its due date changed; a review_log
+ *     row, a notebook row or a review counted for it (the day is marked practised with one answer, once); a
+ *     second answer for the same word that writes anything; a pile card in the day's review; a tap taken while
+ *     a new word comes up; a day's plan (is there a period, how many) that changes during the day
  */
 // PW_MODULE: a newer Playwright, when the installed Safari engine is newer than this repo's (see BROWSER)
 const { chromium, webkit } = process.env.PW_MODULE ? await import(process.env.PW_MODULE) : await import('playwright')
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
-import { join, dirname, extname } from 'node:path'
+import { join, dirname, extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeLookup } from '../src/lib/lexicon.js'
 import { taskFor, makeFrames } from '../src/lib/tasks.js'
 import { makeForms } from '../src/lib/forms.js'
+import { spreadDays, stockCount } from '../src/lib/inventory.js'
 import WORDFORMS from '../src/data/wordforms.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -93,7 +98,8 @@ const server = http.createServer(async (req, res) => {
   if (!p.startsWith(BASE)) { res.writeHead(302, { Location: BASE }); return res.end() }
   p = p.slice(BASE.length) || 'index.html'
   try {
-    const buf = await readFile(join(ROOT, process.env.DIST || 'dist', p))   // DIST=dist-dev: a development build, whose Vue warns
+    // DIST=dist-dev: a development build, whose Vue warns (a folder of the repo, or an absolute path)
+    const buf = await readFile(join(resolve(ROOT, process.env.DIST || 'dist'), p))
     res.writeHead(200, { 'Content-Type': MIME[extname(p)] || 'application/octet-stream' }); res.end(buf)
   } catch { res.writeHead(404); res.end() }
 })
@@ -151,6 +157,27 @@ const cards = ids.map((id, i) => {
     if (x) cards.push({ ...cards[0], word_id: x.id, step_index: 104, reps: x.turn, lapses: 0, interval_days: 9, due_at: iso(START.getTime() - DAY), introduced_at: iso(START.getTime() - 30 * DAY) })
   }
 }
+// v7.3.1: 100 more, written by an older placement test and never looked at since — the pile the stock-taking
+// (lib/inventory.js) is for: one shared instant 60 days ago, due 40 days ago. The first three are the longest
+// words of the dictionary (the screen sets the word on one line). Sixty are the first class day's count and
+// the week's paper asks some twenty of the rest (its older words are the weakest, which these are), so the
+// pile lasts into a second class day and then is gone.
+const PILE = (() => {
+  const taken = new Set(cards.map(c => c.word_id))
+  const longest = base.filter(w => seed[w.id]).sort((a, b) => b.h.length - a.h.length || a.id - b.id).slice(0, 3).map(w => w.id)
+  return [...new Set([...longest, ...base.map(w => w.id).filter(id => seed[id]).slice(900, 1020)])].filter(id => !taken.has(id)).slice(0, 100)
+})()
+// Every second one is a row of the OLD format (SM-2: step_index under 100, ease 2.5), the way two learners'
+// piles mostly are: the app converts those when it loads them (lib/wordsrs.js migrateLegacy) and writes them
+// back converted the first time it writes them at all — which, for a word that passes, is here.
+for (const [k, id] of PILE.entries()) {
+  cards.push({
+    user_id: USER_ID, word_id: id, state: 'review', ...(k % 2 ? { ease: 2.5, interval_days: 12, step_index: 0 } : { ease: 4, interval_days: 12, step_index: 102 }),
+    due_at: iso(START.getTime() - 40 * DAY), reps: 1, lapses: 0, streak: 1, last_grade: 2,
+    last_reviewed_at: iso(START.getTime() - 60 * DAY), introduced_at: iso(START.getTime() - 60 * DAY), updated_at: iso(START)
+  })
+}
+const idOfHead = new Map(base.map(w => [w.h.toLowerCase(), w.id]))
 const db = {
   card_progress: cards,
   daily_log: [1, 2, 3].map(k => ({ user_id: USER_ID, day: new Date(START.getTime() - k * DAY).toLocaleDateString('sv'), new_count: 8, review_count: 20, correct_count: 22, total_count: 28, seconds: 1500, completed: true })),
@@ -160,6 +187,7 @@ const db = {
 }
 const KEYS = { card_progress: ['word_id'], daily_log: ['day'], user_settings: ['user_id'], grammar_progress: ['grammar_id'] }
 let errId = 1
+let slowCards = 0
 
 /* ---------------- browser ---------------- */
 const CHROME = [process.env.CHROME_PATH].find(p => p && existsSync(p))
@@ -205,6 +233,9 @@ await ctx.route('**/*.supabase.co/**', async route => {
   const q = url.searchParams
   const eq = (row, k) => { const v = q.get(k); return !v?.startsWith('eq.') || String(row[k]) === v.slice(3) }
   if (req.method() === 'GET') {
+    // slowCards: the learner's cards take this long to arrive (a lesson opened by a reload has to wait for them);
+    // set back to 0, a request that is waiting is answered at once
+    if (table === 'card_progress') { const until = Date.now() + slowCards; while (slowCards && Date.now() < until) await new Promise(r => setTimeout(r, 100)) }
     let rows = db[table].filter(r => eq(r, 'day') && eq(r, 'grammar_id'))
     if (table === 'error_log' && q.get('resolved_at') === 'is.null') rows = rows.filter(r => !r.resolved_at)
     if (table === 'grammar_progress' && q.get('grammar_id')?.startsWith('like.')) { const pre = q.get('grammar_id').slice(5).replace('%', ''); rows = rows.filter(r => String(r.grammar_id).startsWith(pre)) }
@@ -419,8 +450,9 @@ async function playWord () {
           if (!(await vis('.as'))) { await tap('.wg__idk') }
         }
       }
-    } else if (!t.exam && chance(0.2)) {
-      // asks for help first: the sound, then a letter — still right, but helped
+    } else if (!t.exam && (stats.helped === 0 || chance(0.2))) {
+      // asks for help first: the sound, then a letter — still right, but helped (the first spelling of the run
+      // always does: on a short run one time in five may be never)
       stats.helped++; helped = true
       await tap('.wg__help'); await page.waitForTimeout(80)
       if (await tap('.wg__help:has(b)')) await page.waitForTimeout(80)
@@ -632,6 +664,322 @@ async function playPhase (label) {
   return false
 }
 
+/* ---------------- v7.3.1: the stock-taking (盤點) ---------------- */
+const stock = { sittings: 0, right: new Set(), slow: new Set(), wrong: new Set(), idk: new Set(), tops: new Set(), doubleTap: 0, earlyNext: 0 }
+const cardRow = id => db.card_progress.find(r => r.word_id === id)
+const dayRowOf = date => db.daily_log.find(r => r.day === date.toLocaleDateString('sv')) || {}
+const counts = r => `${r.review_count || 0}/${r.new_count || 0}/${r.total_count || 0}/${r.correct_count || 0}`
+/** Wait until the word on the screen is no longer `head` (the next word, or the result). */
+const wordGone = head => page.waitForFunction(h => { const w = document.querySelector('.stk__word'); return !w || w.textContent.trim() !== h }, head, { timeout: 4000 }).then(() => true).catch(() => false)
+
+/**
+ * One word: read it, answer it one way, and see that the screen does what that answer calls for.
+ * `how`: right | slow (right, after six seconds) | wrong | idk. Problems are collected in `bad`.
+ * @returns {Promise<number|null>} the word's id; null when no word is on the screen
+ */
+async function stockWord (how, bad, probe = false) {
+  const t = await page.evaluate(() => {
+    const w = document.querySelector('.stk__word'); if (!w) return null
+    const top = sel => Math.round(document.querySelector(sel)?.getBoundingClientRect().top ?? -1)
+    return {
+      head: w.textContent.trim(), opts: [...document.querySelectorAll('.stk__grid .opt')].map(e => e.textContent.trim()),
+      oneLine: w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().height < 60,
+      wide: document.scrollingElement.scrollWidth - innerWidth, tops: `${top('.stk__grid')}/${top('.stk__idk')}/${Math.round(scrollY)}`
+    }
+  })
+  if (!t) return null
+  const id = idOfHead.get(t.head.toLowerCase())
+  const right = id ? t.opts.indexOf(fullOf(id)) : -1
+  if (!id || !PILE.includes(id)) bad.push(`${t.head}: not a word of the pile`)
+  if (right < 0 || t.opts.length !== 4 || new Set(t.opts).size !== 4) bad.push(`${t.head}: options ${t.opts.join(' | ')}`)
+  if (!t.oneLine || t.wide > 1) bad.push(`${t.head}: the word does not fit on one line (page ${t.wide}px wider)`)
+  stock.tops.add(t.tops)
+  if (right < 0) how = 'idk'
+  const marks = () => page.evaluate(() => ({
+    right: [...document.querySelectorAll('.stk__grid .opt')].findIndex(e => e.classList.contains('opt--right')),
+    wrong: [...document.querySelectorAll('.stk__grid .opt')].findIndex(e => e.classList.contains('opt--wrong')),
+    reveal: document.querySelector('.stk__reveal')?.innerText || '', next: !!document.querySelector('.stk__next'), idk: !!document.querySelector('.stk__idk')
+  }))
+
+  if (how === 'right' || how === 'slow') {
+    if (how === 'slow') await page.waitForTimeout(6100)
+    await page.locator('.stk__grid .opt').nth(right).click()
+    const m = await marks()
+    // (the next word may already be up: then there is nothing left to look at)
+    if ((await page.locator('.stk__word').first().textContent().catch(() => '') || '').trim() === t.head && (m.right !== right || m.reveal || m.next)) bad.push(`${t.head}: a right answer should only turn green — ${JSON.stringify(m)}`)
+    if (probe) {
+      // the second tap of a double tap, in the very frame the next word comes up: it must not be taken
+      const p = await page.evaluate(head => new Promise(resolve => {
+        const t0 = performance.now()
+        const step = () => {
+          const w = document.querySelector('.stk__word')
+          if (!w) return resolve({ gone: true })
+          if (w.textContent.trim() !== head) {
+            document.querySelector('.stk__grid .opt')?.click()
+            document.querySelector('.stk__idk')?.click()
+            return setTimeout(() => resolve({ taken: !!document.querySelector('.stk__grid .opt[disabled], .stk__reveal') }), 60)
+          }
+          if (performance.now() - t0 > 4000) return resolve({ stuck: true })
+          requestAnimationFrame(step)
+        }
+        step()
+      }), t.head)
+      if (!p.gone) { stock.doubleTap++; if (p.taken || p.stuck) bad.push(`after ${t.head}: a tap in the moment the next word came up was taken — ${JSON.stringify(p)}`) }
+    }
+    if (!(await wordGone(t.head))) bad.push(`${t.head}: answered right, and the next word did not come by itself`)
+    stock[how].add(id)
+  } else {
+    const i = how === 'wrong' ? (right + 1 + Math.floor(rand() * 3)) % 4 : -1
+    if (probe) {
+      // 下一個 comes up where 不認得 was: the second tap of a double tap, in the frame it appears, must not skip
+      // what is being taught (both taps are made inside the page, so no slowness of this script comes between them)
+      const pressed = await page.evaluate(k => new Promise(resolve => {
+        (k < 0 ? document.querySelector('.stk__idk') : document.querySelectorAll('.stk__grid .opt')[k]).click()
+        requestAnimationFrame(() => { const b = document.querySelector('.stk__next'); b?.click(); setTimeout(() => resolve(!!b), 60) })
+      }), i)
+      stock.earlyNext++
+      if (!pressed || (await page.locator('.stk__word').first().textContent().catch(() => '') || '').trim() !== t.head || !(await vis('.stk__reveal'))) bad.push(`${t.head}: 下一個 was taken in the moment it appeared (pressed: ${pressed})`)
+    } else if (how === 'wrong') await page.locator('.stk__grid .opt').nth(i).click()
+    else await page.locator('.stk__idk').click()
+    await page.waitForTimeout(60)
+    const m = await marks()
+    const zh = String(seed[id]?.meanings?.[0]?.zh || '')
+    if (!m.next || m.idk || m.right !== right || m.wrong !== i || !m.reveal.includes(zh) || !m.reveal.includes(seed[id]?.examples?.[0]?.en || '')) bad.push(`${t.head}: a miss should show the right meaning and teach the word — ${JSON.stringify(m)}`)
+    if (stock.wrong.size + stock.idk.size === 0) await shot('stock-miss')
+    await page.waitForTimeout(470)
+    await page.locator('.stk__next').click()
+    if (!(await wordGone(t.head))) bad.push(`${t.head}: 下一個 did not move on`)
+    stock[how].add(id)
+  }
+  // a new word takes no taps for a moment (lib/tapGuard.js, 0.45 s): a learner reads it first anyway
+  await page.waitForTimeout(480)
+  return id
+}
+
+/** Answer up to `n` words of the batch on screen. The first four are one of each kind; the rest as the dice fall. */
+async function stockRun (n, bad, { first = false } = {}) {
+  const mine = { right: 0, slow: 0, miss: 0, ids: [] }
+  for (let k = 0; k < n; k++) {
+    if (!(await vis('.stk__word'))) break
+    const how = first && k < 4 ? ['wrong', 'idk', 'slow', 'right'][k] : chance(WRONG) ? (chance(0.5) ? 'idk' : 'wrong') : 'right'
+    if (first && k === 3) await shot('stock-run')
+    const id = await stockWord(how, bad, first ? k < 4 : k === 0)
+    if (id == null) break
+    mine.ids.push(id)
+    if (stock.right.has(id)) mine.right++; else if (stock.slow.has(id)) mine.slow++; else mine.miss++
+  }
+  return mine
+}
+
+/** What the result screen says, as numbers: [盤點了, 認得, 有點慢, 不認得]. */
+const stockResult = () => page.evaluate(() => [document.querySelector('.stk__res .stk__title .num'), ...document.querySelectorAll('.stk__cells .sum__cell b')].map(e => Number(e?.textContent)))
+
+/** The pile's cards as the app holds them (an old-format row is held converted), and the server's rows, before a batch. */
+async function stockBefore (date) {
+  const mem = await page.evaluate(ids => {
+    const g = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('progress')
+    return Object.fromEntries(ids.map(id => [id, g.cardOf(id) ? { ...g.cardOf(id) } : null]))
+  }, PILE)
+  return {
+    date, mem, reviews: db.review_log.length, day: { ...dayRowOf(date) }, wordRows: db.error_log.filter(e => e.kind === 'word').length,
+    cards: new Map(db.card_progress.filter(r => PILE.includes(r.word_id)).map(r => [r.word_id, { ...r }]))
+  }
+}
+
+/** The rows the stock-taking wrote, against the rows as they were (`was`) — and what it must not have written. */
+async function stockRows (tag, ids, was, pileAtStart, cap) {
+  await page.waitForTimeout(1400)   // the queue is sent 0.9 s after the last answer
+  const now = await page.evaluate(() => Date.now())
+  const bad = []
+  // What an answer may never touch is compared with the server's row as it was. The rest — the rung, the
+  // memory strength — with the card as the app held it: a row of the old format is written back converted.
+  const KEPT = ['reps', 'lapses', 'streak', 'last_grade', 'last_reviewed_at', 'introduced_at']
+  const near = (x, y) => Math.abs(Number(x) - Number(y)) < 1e-6
+  const far = spreadDays(pileAtStart, cap)
+  let old = 0
+  for (const id of ids) {
+    const a = was.cards.get(id); const m = was.mem[id]; const b = cardRow(id); const head = headOf.get(id)
+    if (!a || !m || !b) { bad.push(`${head}: no row to compare`); continue }
+    if (a.step_index < 100) old++
+    const ahead = (Date.parse(b.due_at) - now) / DAY
+    const inBook = db.error_log.filter(e => e.kind === 'word' && String(e.ref_id) === String(id))
+    const note = db.error_log.filter(e => e.kind === 'stock' && String(e.ref_id) === String(id))
+    const p = note[0]?.payload || {}
+    const asHeld = b.state === m.state && near(b.ease, m.ease) && near(b.interval_days, m.intervalDays)
+    if (stock.right.has(id) || stock.slow.has(id)) {
+      const slow = stock.slow.has(id)
+      const diff = KEPT.filter(k => String(a[k]) !== String(b[k]))
+      if (diff.length) bad.push(`${head}: passed, and ${diff.map(k => `${k} ${a[k]} → ${b[k]}`).join(', ')}`)
+      if (!asHeld || b.step_index !== m.stepIndex) bad.push(`${head}: passed, and its memory is not the card's as the app held it — rung ${m.stepIndex} → ${b.step_index}, strength ${m.intervalDays} → ${b.interval_days}, difficulty ${m.ease} → ${b.ease}`)
+      // a pass waits as long again as the word has lasted since its last real review (30–365 days, ±15%;
+      // inventory.js stockDue); a card with no last review falls back to the first rule (30 + a window)
+      const lasted = a.last_reviewed_at ? (now - Date.parse(a.last_reviewed_at)) / DAY : null
+      const span = lasted === null ? [29.99, 30 + far] : [Math.min(365, Math.max(30, lasted)) * 0.85 - 0.05, Math.min(365, Math.max(30, lasted)) * 1.15 + 0.05]
+      if (slow ? !(ahead > 13.99 && ahead <= 21) : !(ahead > span[0] && ahead <= span[1])) bad.push(`${head}: ${slow ? 'slow' : 'passed'}, due in ${ahead.toFixed(1)} days (lasted ${lasted === null ? '—' : lasted.toFixed(1)})`)
+      if (note.length !== 1 || p.v !== (slow ? 'slow' : 'pass') || !note[0].resolved_at || 'given' in p || 'unknown' in p) bad.push(`${head}: its detail row is ${JSON.stringify(note.map(e => e.payload))}`)
+    } else {
+      const idk = stock.idk.has(id)
+      // 不認得 keeps the rung; a wrong pick costs one (never under the lowest)
+      const rung = idk ? m.stepIndex : Math.max(100, m.stepIndex - 1)
+      if (b.last_grade !== 0 || b.reps !== a.reps + 1 || b.step_index !== rung || !(ahead > 0.8 && ahead <= 2.01)) bad.push(`${head}: missed (${idk ? '不認得' : 'wrong'}), and the card is grade ${b.last_grade}, reps ${a.reps} → ${b.reps}, rung ${m.stepIndex} → ${b.step_index}, due in ${ahead.toFixed(1)} days`)
+      // what was answered is in the detail row (born resolved), and nowhere else
+      if (note.length !== 1 || p.v !== 'miss' || !note[0].resolved_at || (idk ? p.unknown !== 1 || 'given' in p : !p.given || !p.other || 'unknown' in p)) bad.push(`${head}: its detail row is ${JSON.stringify(note.map(e => e.payload))}`)
+    }
+    if (inBook.length) bad.push(`${head}: has a row in the notebook (${JSON.stringify(inBook.map(e => e.payload))})`)
+  }
+  check(`${tag}: 盤點 moves only the due date of a word that passed (30 days or more; slow: two to three weeks) — old-format cards too; a miss is scheduled as a miss and its answer kept in a detail row`, bad.length === 0, bad.slice(0, 6).join(' ‖ '))
+  if (ids.length > 20) check(`${tag}: … and cards of the old format were among them`, old > 3, `${old} of ${ids.length}`)
+  check(`${tag}: 盤點 writes no review_log row and no open mistake`, db.review_log.length === was.reviews && db.error_log.filter(e => e.kind === 'word').length === was.wordRows, `review_log ${was.reviews} → ${db.review_log.length}, word rows ${was.wordRows} → ${db.error_log.filter(e => e.kind === 'word').length}`)
+  // the day is marked as practised by one answer, entered once (a day with nothing but 盤點 keeps the streak)
+  const d0 = was.day; const d1 = dayRowOf(was.date); const n = (r, k) => r[k] || 0
+  const marked = n(d0, 'total_count') > 0 ? 0 : 1
+  check(`${tag}: 盤點 counts no review; the day gets one answer to its name, once`, n(d1, 'review_count') === n(d0, 'review_count') && n(d1, 'new_count') === n(d0, 'new_count') && n(d1, 'total_count') === n(d0, 'total_count') + marked && n(d1, 'correct_count') === n(d0, 'correct_count') + marked && n(d1, 'total_count') >= 1, `review/new/total/correct ${counts(d0)} → ${counts(d1)}`)
+}
+
+/** The store itself refuses what the screen would never ask: a word answered already, an answer without the pile's size. */
+async function stockTwice (tag, doneIds, openId) {
+  const r = await page.evaluate(([done, open]) => {
+    const g = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('progress')
+    const snap = () => JSON.stringify([done.map(id => g.cardOf(id)), open ? g.cardOf(open) : null, g.today.total_count, g.today.correct_count])
+    const before = snap()
+    const o = { pileSize: 50, reviewCap: 24 }
+    const calls = []
+    for (const id of done) calls.push(g.stockAnswer(id, 'pass', o), g.stockAnswer(id, 'slow', o), g.stockAnswer(id, 'miss', { ...o, unknown: true }))
+    calls.push(g.stockAnswer(987654, 'pass', o))
+    // a word still in the pile, with a verdict that is not one (a pass here would be legitimate: it is not probed)
+    if (open) calls.push(g.stockAnswer(open, 'shrug', o), g.stockAnswer(open, '', o))
+    return { calls: calls.length, nulls: calls.filter(x => x === null).length, same: before === snap() }
+  }, [doneIds, openId || 0])
+  check(`${tag}: a second answer for a word, an answer for no card, or an answer that is not a verdict, writes nothing`, r.same && r.nulls === r.calls && r.calls >= 4, JSON.stringify(r))
+}
+
+/**
+ * The period, as the learner meets it. On the first day with a pile: opened by a reload while the cards are
+ * still on their way; left half-way and come back to; one more batch begun and left. On later days: straight
+ * through, and 下一關.
+ */
+async function playStock (tag, date) {
+  const first = stock.sittings === 0
+  stock.sittings++
+  const s0 = await state()
+  const was = await stockBefore(date)
+  const K = s0.stockToday
+  const bad = []
+  const introText = async () => (await page.locator('.stk__intro').first().innerText().catch(() => '')).replace(/\s+/g, '')
+
+  if (first) {
+    // v7.0.5's door: the lesson is opened by a reload, and the cards arrive late. An empty store is not an empty pile.
+    slowCards = 1500
+    await page.goto(URL0 + '#/stock?phase=1'); await page.waitForTimeout(150)
+    const reloaded = page.reload().catch(() => {})
+    const held = await page.locator('.boot-wait').first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)
+    await page.locator('.stk__intro .stk__title').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {})
+    await reloaded
+    slowCards = 0
+    await page.waitForTimeout(300)
+    const s1 = await state()
+    check(`${tag}: 盤點 opened by a reload waits for the cards, and does not tick itself off on an empty store`, held && (await routeNow()) === '/stock' && !s1.phases.find(p => p.key === 'stock')?.done && s1.stockToday === K && (await vis('.stk__intro .stk__title')), `held ${held}, route ${await routeNow()}, ${JSON.stringify(s1.phases.find(p => p.key === 'stock'))}, today ${s1.stockToday}/${K}`)
+    // The second lock. A device with no copy of the cards, and a network slower than App.vue is willing to wait
+    // (12 s): the lesson is let through with an empty deck — no pile, as far as it can see. The screen waits.
+    await clearCardMirror()
+    slowCards = 13500
+    const again = page.reload().catch(() => {})
+    const waited = await page.locator('.stk__dots').first().waitFor({ state: 'visible', timeout: 16000 }).then(() => true).catch(() => false)
+    const early = await page.evaluate(() => {
+      const p = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
+      const s = p._s.get('session'); const g = p._s.get('progress')
+      return { route: location.hash, loaded: g.loaded, cards: g.cards.size, ready: s.ready, done: !!s.phase.done?.stock, intro: !!document.querySelector('.stk__intro .stk__title') }
+    }).catch(e => ({ error: String(e) }))
+    await page.locator('.stk__intro .stk__title').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {})
+    await again
+    slowCards = 0
+    await page.waitForTimeout(300)
+    const s1b = await state()
+    check(`${tag}: … and let through with the cards still on their way (an empty deck), the screen itself waits for them`, waited && early.ready && !early.loaded && early.cards === 0 && !early.done && !early.intro && early.route.startsWith('#/stock') && (await routeNow()) === '/stock' && !s1b.phases.find(p => p.key === 'stock')?.done && s1b.stockToday === K && (await vis('.stk__intro .stk__title')), `${JSON.stringify(early)} → route ${await routeNow()}, today ${s1b.stockToday}/${K}`)
+    check(`${tag}: … and the day's plan, fixed this morning, is the same after both reloads`, JSON.stringify(s1b.stockPlan) === JSON.stringify(s0.stockPlan), `${JSON.stringify(s0.stockPlan)} → ${JSON.stringify(s1b.stockPlan)}`)
+  } else {
+    await tap('.now__go'); await page.waitForTimeout(450)
+  }
+  const intro = await introText()
+  check(`${tag}: 盤點 says how many are waiting, how many today and about how long — and promises neither "tomorrow" nor an end`, intro.includes(`現在有${s0.pile.length}個`) && intro.includes(`今天${K}個`) && intro.includes(`大約${Math.max(1, Math.round(K * 0.07))}分鐘`) && intro.includes('排回複習') && !/明天|四個月/.test(intro), intro)
+  await shot('stock-intro')
+  if (first) {
+    // 開始 sits right over the lower two meanings: a second tap 0.38 s later (a slow double tap) lands on one of
+    // them. Both taps are made inside the page, so this script's own slowness is not between them.
+    const slowTap = await page.evaluate(() => new Promise(resolve => {
+      document.querySelector('.stk__intro ~ .btn--primary').click()
+      setTimeout(() => {
+        const o = document.querySelectorAll('.stk__grid .opt')
+        o[2]?.click(); document.querySelector('.stk__idk')?.click()
+        setTimeout(() => resolve({ shown: o.length, taken: !!document.querySelector('.stk__grid .opt[disabled], .stk__reveal') }), 60)
+      }, 380)
+    }))
+    check(`${tag}: a slow second tap on 開始 does not answer the first word`, slowTap.shown === 4 && !slowTap.taken, JSON.stringify(slowTap))
+    await page.waitForTimeout(100)
+  } else { await tap('.stk__intro ~ .btn--primary'); await page.waitForTimeout(500) }
+
+  let mine
+  if (first && K > 30) {
+    // twenty words, then home and back: the batch goes on with the rest
+    const a = await stockRun(20, bad, { first: true })
+    await page.goto(URL0 + '#/'); await page.waitForTimeout(400)
+    const mid = await state()
+    check(`${tag}: 盤點 left half-way is not finished, and today's count is what is left of it`, !mid.phases.find(p => p.key === 'stock')?.done && mid.phases.find(p => p.current)?.key === 'stock' && mid.stockToday === K - a.ids.length && mid.pile.length === s0.pile.length - a.ids.length, `done ${mid.stockDone}, today ${mid.stockToday}, pile ${mid.pile.length}`)
+    await tap('.now__go'); await page.waitForTimeout(450)
+    check(`${tag}: … and coming back, it offers the rest`, (await introText()).includes(`今天${K - a.ids.length}個`), await introText())
+    await tap('.stk__intro ~ .btn--primary'); await page.waitForTimeout(500)
+    mine = await stockRun(K, bad)
+    mine.ids.unshift(...a.ids)
+  } else {
+    mine = await stockRun(K, bad, { first })
+  }
+  await page.locator('.stk__res').first().waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
+  await page.waitForTimeout(500)
+  await shot('stock-result')
+  const s2 = await state()
+  const said = await stockResult()
+  // (the counts are the sitting's: the words answered before going home and coming back were another one)
+  check(`${tag}: 盤點 ends on its result, with the counts of the sitting`, (await vis('.stk__res')) && said.join() === [mine.right + mine.slow + mine.miss, mine.right, mine.slow, mine.miss].join(), `screen ${said.join('/')}, played ${mine.right}/${mine.slow}/${mine.miss}`)
+  check(`${tag}: every word of 盤點 was a pile word with four fair options, on one line; a right answer moved on by itself and a miss was taught`, bad.length === 0, bad.slice(0, 5).join(' ‖ '))
+  check(`${tag}: 盤點 is ticked at its result and its words are out of the pile`, !!s2.phases.find(p => p.key === 'stock')?.done && mine.ids.length === K && s2.pile.length === s0.pile.length - K && s2.stockToday === 0, `answered ${mine.ids.length}/${K}, pile ${s0.pile.length} → ${s2.pile.length}, today ${s2.stockToday}`)
+  check(`${tag}: no pile card is in the day's review`, !s2.reviewIds.some(id => s2.pile.includes(id) || (first && PILE.includes(id))), s2.reviewIds.filter(id => PILE.includes(id)).join(','))
+  // one that passed and one that was missed, asked of the store again; and a word still in the pile, asked badly
+  await stockTwice(tag, [mine.ids.find(id => stock.right.has(id)), mine.ids.find(id => stock.wrong.has(id) || stock.idk.has(id))].filter(Boolean), s2.pile[0])
+  await stockRows(tag, mine.ids, was, s0.pile.length, s0.cap)
+
+  const more = await vis('button:has-text("再盤一批")')
+  check(`${tag}: 再盤一批 is offered while there is a pile, and only then`, more === s2.pile.length > 0, `pile ${s2.pile.length}, button ${more}`)
+  const note = (await page.locator('.stk__note').first().innerText().catch(() => '')).replace(/\s+/g, '')
+  check(`${tag}: the result says what is true — the missed words went back to the review, how many still wait; no count of days, no "all done"`, (mine.miss ? note.includes('不認得的已經排回複習，通常幾天內會問到。') : !note.includes('不認得')) && (s2.pile.length ? note.includes(`還有${s2.pile.length}個等著盤點。`) : note.includes('今天沒有要盤點的字了。')) && !/上課日|盤完|明天/.test(note), note)
+  if (first && more) {
+    // one more batch, begun and left by the ‹ of the header: what was answered counts, the rest waits
+    await tap('button:has-text("再盤一批")'); await page.waitForTimeout(500)
+    const was2 = await stockBefore(date)
+    const size = await page.locator('.shead__count').first().innerText().catch(() => '')
+    check(`${tag}: one more batch is the day's count again, off the pile as it is`, size.replace(/\s/g, '') === `1/${Math.min(s2.pile.length, s0.stockPlan.count)}`, `header says "${size}", pile ${s2.pile.length}, the day's count ${s0.stockPlan.count}`)
+    const extra = await stockRun(8, bad)
+    await tap('.shead__exit'); await page.waitForTimeout(400)
+    const s3 = await state()
+    check(`${tag}: one more batch takes more words out of the pile, and leaving it keeps the period done`, extra.ids.length === 8 && s3.pile.length === s2.pile.length - 8 && !!s3.phases.find(p => p.key === 'stock')?.done && (await routeNow()) === '/', `answered ${extra.ids.length}, pile ${s2.pile.length} → ${s3.pile.length}`)
+    await stockRows(`${tag} (再盤一批)`, extra.ids, was2, s2.pile.length, s0.cap)
+  } else {
+    await tap('.stk__res ~ .btn--primary'); await page.waitForTimeout(450)
+    const next = s2.phases.find(p => !p.done && !p.empty && p.key !== 'stock')
+    const at = await routeNow()
+    check(`${tag}: 下一關 goes on to the next period that is not done`, at !== '/stock' && (next ? at !== '/' : true), `on ${at}, next is ${next?.key}`)
+  }
+}
+
+/** Empty this device's copy of the cards (IndexedDB), as on a phone that has never held them. */
+const clearCardMirror = () => page.evaluate(() => new Promise(resolve => {
+  const req = indexedDB.open('ngsl-learner')
+  req.onerror = () => resolve(false)
+  req.onsuccess = () => {
+    const idb = req.result; const t = idb.transaction('cards', 'readwrite'); t.objectStore('cards').clear()
+    t.oncomplete = () => { idb.close(); resolve(true) }; t.onerror = () => { idb.close(); resolve(false) }
+  }
+}))
+
 /* ---------------- speech: how long each sentence waited (AUDIO=1) ---------------- */
 const speechAll = []
 async function speechReport (tag) {
@@ -657,7 +1005,12 @@ const state = () => pinia(() => {
   return {
     phases: s.phaseStatus.map(x => ({ key: x.key, done: x.done, current: x.current, empty: x.empty, unlocked: x.unlocked })),
     examDay: s.examDay, examDone: !!s.exam.done, allDone: s.allDone, streak: g.streak, due: g.dueCards.length,
-    review: s.reviewCards.length, exams: (st.state.exams || []).length, cards: g.cards.size, today: g.today.total_count
+    review: s.reviewCards.length, exams: (st.state.exams || []).length, cards: g.cards.size, today: g.today.total_count,
+    // v7.3.1: the pile, today's count of it, and the minutes the home screen shows against the plan's
+    pile: s.stockPile.map(c => c.wordId), stockToday: s.stockToday, stockDone: s.stockDone, reviewIds: s.reviewCards.map(c => c.wordId),
+    // the day's stock plan as it was fixed: { on, count, pile, lane, cap } (session.fixStock)
+    stockPlan: s.phase.stock ? { ...s.phase.stock } : null,
+    shown: s.plan.shownMinutes, planned: s.plan.estimatedMinutes, cap: st.state.reviewCap
   }
 })
 
@@ -701,8 +1054,17 @@ for (let d = 0; d < DAYS; d++) {
   }
   let s = await state()
   await shot(examDay ? (s.examDone ? 'home-exam-done' : 'home-exam') : (date.getDay() === 4 ? 'home-thursday' : 'home-weekday'))
-  console.log(`${tag}: ${s.phases.map(p => p.key).join(' › ')}  (待複習 ${s.review}/${s.due} · 連續 ${s.streak})`)
+  if (process.env.FULL && SHOTS) await page.screenshot({ path: join(SHOTS, `zz-full-home-day${d + 1}.png`), fullPage: true }).catch(() => {})
+  console.log(`${tag}: ${s.phases.map(p => p.key).join(' › ')}  (待複習 ${s.review}/${s.due} · 連續 ${s.streak}${s.pile.length ? ` · 盤點 ${s.stockToday}/${s.pile.length}` : ''})`)
 
+  // v7.3.1: 盤點 leads a class day while there is a pile, and is never part of an exam day
+  check(`${tag}: 盤點 is the first period of a class day with a pile, and of no other day`, s.phases.findIndex(p => p.key === 'stock') === (!examDay && s.pile.length ? 0 : -1), `${s.phases.map(p => p.key).join(',')} · pile ${s.pile.length}`)
+  check(`${tag}: no pile card is in the review`, !s.reviewIds.some(id => s.pile.includes(id)), s.reviewIds.filter(id => s.pile.includes(id)).join(','))
+  // how many today: fixed on the day's first look at the loaded pile, by the rule of lib/inventory.js
+  // (forty while the words being learned do not fit in a day's reviews, else sixty; never more than there are)
+  const plan = s.stockPlan
+  check(`${tag}: the day's 盤點 is planned once, from the pile and the lane as they are this morning`, !!plan && plan.pile === s.pile.length && plan.cap === s.cap && plan.count === stockCount(plan.pile, { laneDue: plan.lane, cap: plan.cap }) && plan.on === plan.count > 0 && s.stockToday === plan.count, JSON.stringify({ plan, pile: s.pile.length, today: s.stockToday }))
+  const morning = s.phases.map(p => p.key).join()
   if (examDay) {
     check(`${tag}: an exam day (Friday to Sunday) is one paper and nothing else`, s.examDay && s.phases.length === 1 && s.phases[0].key === 'exam', s.phases.map(p => p.key).join(','))
     if (!s.examDone) {
@@ -749,12 +1111,23 @@ for (let d = 0; d < DAYS; d++) {
     // SKIP=review,learn starts the day with those periods already ticked (to get at a later one quickly)
     if (process.env.SKIP) await page.evaluate(keys => { const s = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('session'); keys.forEach(k => s.markDone(k)) }, process.env.SKIP.split(','))
     if (date.getDay() === 4) check(`${tag}: Thursday pulls in young cards due Friday to Sunday`, s.review > s.due || s.review >= 24, `review ${s.review}, due ${s.due}`)
+    if (s.pile.length && !process.env.SKIP) {
+      // the home screen: the period's line, and minutes counted from what was measured (lib/minutes.js)
+      const row = (await page.locator('.steps .step').first().innerText().catch(() => '')).replace(/\s+/g, '')
+      const head = (await page.locator('.quest__count').first().innerText().catch(() => '')).replace(/\s+/g, '')
+      check(`${tag}: the timetable's first line is 盤點, with the pile and today's count`, row.startsWith('盤點') && row.includes(`很久沒複習的字${s.pile.length}個，今天盤${s.stockToday}個`), row)
+      check(`${tag}: the day's minutes on the home screen are the measured ones, well under the plan's`, head === `約${s.shown}分鐘` && s.shown > 0 && s.shown < s.planned, `${head} · shown ${s.shown}, planned ${s.planned}`)
+    }
+    // a word missed in an earlier 盤點 is the review's from then on (lib/lane.js: the last answer was wrong)
+    if (stock.sittings && !stock.laneSeen && [...stock.wrong, ...stock.idk].some(id => s.reviewIds.includes(id))) stock.laneSeen = true
     for (let k = 0; k < Number(process.env.ROUNDS || 14); k++) {
       s = await state()
       const cur = s.phases.find(p => p.current)
       if (!cur) break
       await page.evaluate(() => scrollTo(0, 0))
-      await tap('.now__go'); await page.waitForTimeout(450)
+      // 盤點 has a player of its own; where it ends in the next period, the thumb goes on from there
+      if (cur.key === 'stock') await playStock(tag, date)
+      else { await tap('.now__go'); await page.waitForTimeout(450) }
       await playPhase(`${['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][date.getDay()]}-${cur.key}`)
       await page.waitForTimeout(350)
       const after = await state()
@@ -763,6 +1136,29 @@ for (let d = 0; d < DAYS; d++) {
     }
     s = await state()
     check(`${tag}: the whole timetable can be finished`, s.allDone, s.phases.filter(p => !p.done && !p.empty).map(p => p.key).join(','))
+    {
+      // Words cross the fourteen-day line during the day (five old lesson words, put into this page's memory
+      // and taken out again): the pile sees them, the day's plan does not — no new first period in front of a
+      // day already done, no other count.
+      const seen = await page.evaluate(() => {
+        const p = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
+        const g = p._s.get('progress'); const ss = p._s.get('session')
+        const keep = g.cards; const next = new Map(keep)
+        const now = Date.now(); const DAY = 86400000
+        let k = 0
+        for (let id = 2600; k < 5 && id <= 2801; id++) {
+          if (next.has(id)) continue
+          next.set(id, { wordId: id, state: 'review', ease: 5, intervalDays: 20, stepIndex: 103, dueAt: now - 15 * DAY, reps: 4, lapses: 0, streak: 2, lastGrade: 2, lastReviewedAt: now - 40 * DAY, introducedAt: now - (90 + k) * DAY })
+          k++
+        }
+        const pile0 = ss.stockPile.length
+        g.cards = next
+        const out = { added: ss.stockPile.length - pile0, keys: ss.phaseStatus.map(x => x.key).join(), plan: JSON.stringify(ss.phase.stock), allDone: ss.allDone, current: ss.phaseStatus.find(x => x.current)?.key || '', today: ss.stockToday }
+        g.cards = keep
+        return out
+      })
+      check(`${tag}: the day's plan does not change when the pile does — 盤點 neither appears nor grows mid-day`, seen.added === 5 && seen.keys === morning && seen.plan === JSON.stringify(plan) && seen.allDone && !seen.current && seen.today === 0, `${JSON.stringify(seen)} · this morning: ${morning} ${JSON.stringify(plan)}`)
+    }
     await shot(`home-done`)
   }
   if (process.env.AUDIO) await speechReport(tag)
@@ -784,6 +1180,94 @@ for (const [route, name] of [['#/errors', 'errors'], ['#/stats', 'stats'], ['#/c
   }
 }
 
+/* ---------------- v7.3.1: how many a day follows the lane (lib/inventory.js stockCount, through session.fixStock) ---------------- */
+{
+  const home = async () => { await page.goto(URL0 + '#/me'); await page.waitForTimeout(250); await page.goto(URL0 + '#/'); await page.waitForTimeout(450) }
+  const capWas = (await state()).cap
+  // A large pile (210 placement cards two months old) and thirty words answered wrong and due — in this page's
+  // memory only. The lane is then over this learner's cap of 24 a day.
+  await page.evaluate(() => {
+    const g = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('progress')
+    const now = Date.now(); const DAY = 86400000
+    const next = new Map(g.cards); const size = g.cards.size
+    for (let id = 2001; next.size < size + 210 && id <= 2801; id++) {
+      if (!next.has(id)) next.set(id, { wordId: id, state: 'review', ease: 4, intervalDays: 12, stepIndex: 102, dueAt: now - 40 * DAY, reps: 1, lapses: 0, streak: 1, lastGrade: 2, lastReviewedAt: now - 60 * DAY, introducedAt: now - 60 * DAY })
+    }
+    let k = 0
+    for (let id = 2300; k < 30 && id <= 2801; id++) {
+      if (next.has(id)) continue
+      next.set(id, { wordId: id, state: 'review', ease: 6, intervalDays: 1, stepIndex: 101, dueAt: now - DAY, reps: 3, lapses: 1, streak: 0, lastGrade: 0, lastReviewedAt: now - 2 * DAY, introducedAt: now - 20 * DAY + k * 60000 })
+      k++
+    }
+    g.cards = next
+  })
+  await home()
+  const s0 = await state()
+  // 2026-12-15: the daily review cap is not to be raised (spec-7.3.2). However large the pile, the home screen
+  // suggests no other cap, and nothing changes it.
+  const homeText = (await page.locator('#app').innerText().catch(() => '')).replace(/\s+/g, '')
+  check('a large pile: the home screen suggests no other review cap, and the cap stays as the learner set it', s0.pile.length >= 210 && !(await vis('.cap')) && !/複習上限/.test(homeText) && s0.cap === capWas && db.user_settings[0].payload.reviewCap === capWas, `pile ${s0.pile.length}, cap ${capWas} → ${s0.cap}`)
+
+  // the day's plan decided again, once with a cap the lane does not fit in and once with one it does
+  // (the probe makes the day look unstarted while it decides — a day already under way gets no period at all,
+  // checked just below — and puts the day back as it was)
+  const decide = (cap, fresh = true) => page.evaluate(([c, f]) => {
+    const p = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
+    p._s.get('settings').set({ reviewCap: c })
+    const ss = p._s.get('session'); const pr = p._s.get('progress')
+    const done = ss.phase.done; const total = pr.today.total_count
+    ss.phase = { ...ss.phase, stock: undefined, done: f ? {} : done }
+    if (f) pr.today = { ...pr.today, total_count: 0 }
+    ss.fixStock()
+    const first = { ...ss.phase.stock }
+    ss.fixStock()   // … and a second look the same day decides nothing
+    const again = JSON.stringify(ss.phase.stock) === JSON.stringify(first)
+    ss.phase = { ...ss.phase, done }
+    pr.today = { ...pr.today, total_count: total }
+    return { ...first, again, started: Object.keys(done || {}).length + ' done, ' + total + ' answered' }
+  }, [cap, fresh])
+  const tight = await decide(24)
+  const roomy = await decide(500)
+  const late = await decide(24, false)
+  check('a day already under way when the plan is first made (the app updated mid-day, a second device) gets no 盤點 period', late.on === false && late.count === 0 && late.late === true, JSON.stringify(late))
+  check('the day\'s count of 盤點: forty while more words are being learned than a day\'s reviews hold, sixty when they fit', tight.count === 40 && tight.lane > 24 && tight.pile >= 210 && tight.on && tight.again && roomy.count === 60 && roomy.lane === tight.lane && roomy.again, `${JSON.stringify(tight)} · ${JSON.stringify(roomy)}`)
+  // the learner's own cap back
+  await page.evaluate(c => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('settings').set({ reviewCap: c }), capWas)
+}
+
+/* ---------------- v7.3.1: a network that never answers does not hold the day behind 盤點 ---------------- */
+{
+  // The app is opened on the period (iOS bringing the page back), on a device with no copy of the cards, and
+  // the cards do not come. App.vue lets the lesson through after 12 s; the screen waits (it never runs on a
+  // deck that is not loaded), and after another 12 s says so and offers to put the period off.
+  // (Opened from a blank page: reached from inside the app on a day without the period, it would only hand on.)
+  await clearCardMirror()
+  await page.goto('about:blank')
+  slowCards = 90000
+  const t0 = Date.now()
+  const re = page.goto(URL0 + '#/stock?phase=1').catch(() => {})
+  const hinted = await page.locator('.stk__wait').first().waitFor({ state: 'visible', timeout: 34000 }).then(() => true).catch(() => false)
+  const took = (Date.now() - t0) / 1000
+  const look = () => page.evaluate(() => {
+    const p = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
+    return { said: document.querySelector('.stk__desc')?.textContent.trim() || '', loaded: p._s.get('progress').loaded, intro: !!document.querySelector('.stk__intro .stk__title'), done: !!p._s.get('session').phase.done?.stock, route: location.hash }
+  }).catch(e => ({ error: String(e) }))
+  const waiting = await look()
+  await tap('.stk__wait'); await page.waitForTimeout(400)
+  const after = await look()
+  slowCards = 0
+  await re
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('progress')?.loaded, null, { timeout: 8000 }).catch(() => {})
+  await page.waitForTimeout(400)
+  check('盤點 waiting for cards that do not come says so after a while and can be put off for today — and does not run meanwhile', hinted && took > 20 && took < 32 && waiting.said === '資料還在載入。' && !waiting.loaded && !waiting.intro && !waiting.done && after.done && !after.route.startsWith('#/stock') && !after.loaded, `after ${took.toFixed(1)} s: ${JSON.stringify(waiting)} → ${JSON.stringify(after)}`)
+}
+
+if (stock.sittings) {
+  check('盤點: every way of answering was played', stock.right.size > 5 && stock.slow.size > 0 && stock.wrong.size > 0 && stock.idk.size > 0, `right ${stock.right.size}, slow ${stock.slow.size}, wrong ${stock.wrong.size}, 不認得 ${stock.idk.size}`)
+  check('盤點: the four meanings and 不認得 are in the same place for every word', stock.tops.size === 1, [...stock.tops].join(' | '))
+  check('盤點: a tap in the moment a new word (or 下一個) comes up is not taken', stock.doubleTap > 0 && stock.earlyNext > 0, `double taps ${stock.doubleTap}, early 下一個 ${stock.earlyNext}`)
+  if (stock.sittings > 1 || DAYS > 4) check('盤點: a word missed there is in the review on a later class day', !!stock.laneSeen, `${stock.wrong.size + stock.idk.size} missed`)
+}
 check('the tutor was asked about misses, and only about misses', ai.tutor > 0 && ai.tutor <= stats.wrong + stats.idk + 5, `${ai.tutor} notes for ${stats.wrong} misses`)
 // v7.3: not about every miss — a slip, a guess, 不知道 and a new word's first miss wait for 問老師
 check('the tutor is not asked about every miss', stats.askShown > 0 && ai.tutor < stats.wrong, `${ai.tutor} requests for ${stats.wrong} misses; asked at once ${stats.noteNow}, 問老師 offered ${stats.askShown}, tapped ${stats.asked}, answered ${stats.askAnswered}`)
