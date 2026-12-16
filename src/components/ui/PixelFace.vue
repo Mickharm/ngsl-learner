@@ -1,34 +1,30 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue'
-import { portrait } from '@/lib/pixelWorld'
+import { computed } from 'vue'
+import him from '@/assets/art/avatars/him.png'
+import her from '@/assets/art/avatars/her.png'
+import cat from '@/assets/art/avatars/cat.png'
 
-/** A learner's pixel portrait: the head of their character, cut from its standing sprite. */
+/**
+ * A learner's portrait (頭像, v8): head and shoulders, 29×37 art pixels at
+ * 1.5 pt each, standing on the bottom of a paper disc that is drawn in CSS.
+ */
 const props = defineProps({
   who: { type: String, default: 'him' },   // him | her | cat
-  size: { type: Number, default: 44 }
+  size: { type: Number, default: 64 }
 })
-const c = ref(null)
-function draw () {
-  const el = c.value
-  if (!el) return
-  const x = el.getContext('2d')
-  x.imageSmoothingEnabled = false
-  x.clearRect(0, 0, el.width, el.height)
-  x.drawImage(portrait(['her', 'cat'].includes(props.who) ? props.who : 'him', 22), 0, 0)
-}
-onMounted(draw)
-watch(() => props.who, draw)
+const src = computed(() => ({ him, her, cat })[props.who] || him)
 </script>
 
 <template>
-  <span class="face" :style="{ '--sz': size + 'px' }"><canvas ref="c" width="22" height="22" aria-hidden="true" /></span>
+  <span class="face" :style="{ '--sz': size + 'px' }"><img :src="src" alt="" aria-hidden="true" draggable="false"></span>
 </template>
 
 <style scoped>
 .face {
-  width: var(--sz); height: var(--sz); border-radius: 50%; display: grid; place-items: center; overflow: hidden; flex-shrink: 0;
-  background: radial-gradient(circle at 30% 25%, #fff, #f1e7d6);
-  box-shadow: inset 0 1.5px 0 0 #fff, inset -1px -1px 0 0 rgba(192, 150, 63, 0.5), 0 0 0 0.5px var(--edge), 0 6px 12px -8px rgba(58, 46, 38, 0.5);
+  position: relative; width: var(--sz); height: var(--sz); border-radius: 50%; overflow: hidden; flex-shrink: 0;
+  background: radial-gradient(circle at 34% 28%, #FFFDF8, #EFE4CF 78%);
+  box-shadow: inset 0 1.5px 0 0 #fff, inset 0 0 0 1px rgba(192, 150, 63, 0.55), 0 6px 12px -8px rgba(58, 46, 38, 0.5);
 }
-.face canvas { width: 100%; height: 100%; image-rendering: crisp-edges; image-rendering: pixelated; }
+/* 1 art px = 1.5 pt: 43.5 × 55.5 pt, shoulders on the bottom of the disc */
+.face img { position: absolute; left: 50%; bottom: 0; width: 43.5px; height: 55.5px; transform: translateX(-50%); image-rendering: crisp-edges; image-rendering: pixelated; }
 </style>

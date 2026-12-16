@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { learnerMessage } from '@/lib/gemini'
 import { useWords } from '@/stores/words'
 import { useSettings } from '@/stores/settings'
 
@@ -39,7 +40,7 @@ async function run () {
     if (state.value === 'error') message.value = '有些單字沒有成功產生資料，可以再試一次。'
   } catch (err) {
     state.value = err?.code === 'NO_KEY' ? 'nokey' : 'error'
-    message.value = err?.message || '產生單字資料時發生錯誤'
+    message.value = learnerMessage(err, '產生單字資料時發生錯誤')
   }
 }
 

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useProgress } from '@/stores/progress'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * v3 navigation, by what the learner wants to do rather than by data type:
@@ -12,10 +13,10 @@ const route = useRoute()
 const progress = useProgress()
 
 const tabs = computed(() => [
-  { to: '/', label: '今天', icon: 'today', match: ['/'] },
-  { to: '/courses', label: '課程', icon: 'course', match: ['/courses'] },
-  { to: '/games', label: '遊戲', icon: 'game', match: ['/games'] },
-  { to: '/browse', label: '單字', icon: 'book', match: ['/browse'] },
+  { to: '/', label: '今天', icon: 'home', match: ['/'] },
+  { to: '/courses', label: '課程', icon: 'courses', match: ['/courses'] },
+  { to: '/games', label: '遊戲', icon: 'games', match: ['/games'] },
+  { to: '/browse', label: '單字', icon: 'words', match: ['/browse'] },
   { to: '/me', label: '我的', icon: 'me', match: ['/me', '/errors', '/stats', '/settings', '/travel'], badge: progress.mistakeCount }
 ])
 
@@ -26,11 +27,7 @@ const isActive = t => t.to === '/' ? route.path === '/' : t.match.some(m => rout
   <nav class="tabbar" aria-label="主選單">
     <RouterLink v-for="t in tabs" :key="t.to" :to="t.to" class="tab" :class="{ 'tab--on': isActive(t) }" :aria-current="isActive(t) ? 'page' : null">
       <span class="tab__icon" aria-hidden="true">
-        <svg v-if="t.icon === 'today'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5" /><path d="M6 10v9.5h12V10" /><path d="M10 19.5v-5h4v5" /></svg>
-        <svg v-else-if="t.icon === 'course'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="7" height="7" rx="1.8" /><rect x="13.5" y="4" width="7" height="7" rx="1.8" /><rect x="3.5" y="14" width="7" height="7" rx="1.8" /><rect x="13.5" y="14" width="7" height="7" rx="1.8" /></svg>
-        <svg v-else-if="t.icon === 'game'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a4.5 4.5 0 0 1 4.4 5.4l-.9 4.4a2.3 2.3 0 0 1-3.9 1.1L14.5 16h-5l-2.1 1.9a2.3 2.3 0 0 1-3.9-1.1l-.9-4.4A4.5 4.5 0 0 1 7 7z" /><path d="M8 10v3M6.5 11.5h3" /><circle cx="15.5" cy="11" r="0.9" fill="currentColor" /><circle cx="17.5" cy="13" r="0.9" fill="currentColor" /></svg>
-        <svg v-else-if="t.icon === 'book'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v14H5.5A1.5 1.5 0 0 0 4 19.5z" /><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3" /><path d="M9 8.5h6" /></svg>
-        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20.5c1.3-3.6 4.2-5.4 7.5-5.4s6.2 1.8 7.5 5.4" /></svg>
+        <UiIcon :name="t.icon" />
       </span>
       <span class="tab__label">{{ t.label }}</span>
       <span v-if="t.badge" class="tab__badge num">{{ t.badge > 99 ? '99+' : t.badge }}</span>
@@ -48,9 +45,9 @@ const isActive = t => t.to === '/' ? route.path === '/' : t.match.some(m => rout
   display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 5px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 253, 249, 0.8), rgba(255, 251, 244, 0.58));
-  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
-  box-shadow: var(--glass-rim), inset 0 -12px 16px -14px rgba(58, 46, 38, 0.18), 0 14px 28px -14px rgba(58, 46, 38, 0.45), 0 3px 6px -2px rgba(58, 46, 38, 0.1);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(110%); backdrop-filter: blur(22px) saturate(110%);
+  box-shadow: var(--glass-rim), 0 14px 28px -14px rgba(58, 46, 38, 0.45), 0 3px 6px -2px rgba(58, 46, 38, 0.1);
 }
 .tab {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
@@ -58,14 +55,12 @@ const isActive = t => t.to === '/' ? route.path === '/' : t.match.some(m => rout
   transition: color 0.2s, background 0.25s, box-shadow 0.25s, transform 0.45s var(--spring);
 }
 .tab:active { transform: scale(0.92); }
-.tab__icon { width: 26px; height: 26px; display: grid; place-items: center; }
-.tab__icon svg { width: 23px; height: 23px; stroke-width: 1.8; }
+.tab__icon { width: 26px; height: 24px; display: grid; place-items: center; }
 .tab--on {
   color: var(--ink);
-  background: linear-gradient(180deg, #fff, rgba(255, 252, 246, 0.86));
-  box-shadow: inset 0 1.5px 0 0 #fff, inset -1px -1px 0 0 rgba(192, 150, 63, 0.4), 0 0 0 0.5px var(--edge), 0 6px 14px -8px rgba(58, 46, 38, 0.45);
+  background: url('@/assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7;
+  box-shadow: inset 0 0 0 0.75px rgba(192, 150, 63, 0.75), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.8), 0 6px 14px -8px rgba(58, 46, 38, 0.45);
 }
-.tab--on .tab__icon svg { stroke-width: 2.1; }
 .tab__label { font-size: 10.5px; font-weight: 700; font-family: var(--font-zh); letter-spacing: 0.02em; }
 .tab__badge { position: absolute; top: 3px; left: 50%; margin-left: 7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red-fill); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; line-height: 1; box-shadow: 0 0 0 2px var(--glass-solid); }
 </style>

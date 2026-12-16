@@ -11,6 +11,8 @@ import { scoped } from '@/lib/userScope'
 import { glossOf, shuffle, meaningOptions } from '@/lib/game'
 import { saveNote, loadNote } from '@/lib/notes'
 import { sfx } from '@/lib/sfx'
+import { nextClassDayWord } from '@/lib/exam'
+import { keepAffix } from '@/lib/format'
 import SessionHeader from '@/components/SessionHeader.vue'
 import DataGate from '@/components/DataGate.vue'
 import AudioButton from '@/components/AudioButton.vue'
@@ -59,6 +61,8 @@ const progress = useProgress()
 const auth = useAuth()
 const toast = useToast()
 const session = useSession()
+/** 明天, or 下星期一 on a Thursday (the next day is the paper) — lib/exam.js nextClassDayWord */
+const nextDay = computed(() => nextClassDayWord(progress.now, { enabled: session.exam.enabled }))
 const router = useRouter()
 
 const MATCH_EVERY = 4
@@ -100,6 +104,8 @@ const pool = computed(() => {
 
 const headerCurrent = computed(() => {
   if (stage.value === 'meet') return meetIndex.value + 1
+  // v8.0 QA: a 連連看 in the middle of the list is at the last word met, not the end of the list
+  if (stage.value === 'match') return meetIndex.value + 1
   if (stage.value === 'recall') return recallIndex.value + 1
   return list.value.length
 })
@@ -207,6 +213,13 @@ function onMatchDone () {
   matchFrom.value = meetIndex.value + 1
   advanceMeet()
 }
+
+/** v8.0 QA: whether the button on this word leads to a 連連看 first (stepWord's rule) — it is labelled so */
+const matchNext = computed(() => {
+  const met = meetIndex.value + 1
+  const sinceMatch = met - matchFrom.value
+  return (sinceMatch >= MATCH_EVERY || met >= list.value.length) && sinceMatch >= 3
+})
 
 const matchWords = computed(() => list.value.slice(matchFrom.value, meetIndex.value + 1))
 
@@ -390,7 +403,7 @@ onUnmounted(() => { session.stopClock(); waitLoaded?.() })
 
               <div v-if="current.usage" class="hk">
                 <h4 class="hk__t zh">最常用錯的地方</h4>
-                <p class="hk__p hk__p--warn zh">{{ current.usage }}</p>
+                <p class="hk__p hk__p--warn zh">{{ keepAffix(current.usage) }}</p>
               </div>
 
               <div v-if="links.confusables.length" class="hk">
@@ -408,12 +421,12 @@ onUnmounted(() => { session.stopClock(); waitLoaded?.() })
               <button v-if="!noteOpen" class="mine__open zh" @click="noteOpen = true">＋ 我的連結：用 <b class="en">{{ current.headword }}</b> 寫一句關於你自己的話，或它讓你想到什麼（選填）</button>
               <template v-else>
                 <label class="mine__label zh" :for="'note' + current.id">我的句子：跟自己有關的句子最好記，中英混寫也可以</label>
-                <textarea :id="'note' + current.id" v-model="note" class="input mine__note" rows="2" :placeholder="`I ${current.headword} ...`" autocapitalize="off" spellcheck="false" />
+                <textarea :id="'note' + current.id" v-model="note" class="input mine__note" rows="2" placeholder="寫在這裡" autocapitalize="off" spellcheck="false" />
               </template>
             </section>
 
             <button class="btn btn--primary btn--block zh" @click="nextWord">
-              {{ meetIndex + 1 < list.length ? '下一個字' : '開始回想' }}
+              {{ matchNext ? '先連連看' : meetIndex + 1 < list.length ? '下一個字' : '開始回想' }}
             </button>
             <button class="btn btn--quiet btn--sm lab__skip zh" @click="skipPhase">跳過這個階段</button>
           </template>
@@ -454,9 +467,9 @@ onUnmounted(() => { session.stopClock(); waitLoaded?.() })
           <h2 class="done__title zh">今天的新字都見過了</h2>
           <p class="done__desc zh">
             第一次回想答對 <b class="num">{{ correctFirst }}</b> / <span class="num">{{ list.length }}</span>。
-            答錯的字明天會先回來，答對的過幾天再考你——每次都會換一種更難的考法。
+            答錯的字{{ nextDay }}會先回來，答對的過幾天再考你——每次都會換一種更難的考法。
           </p>
-          <button class="btn btn--primary btn--block zh" @click="goNext">下一關</button>
+          <button class="btn btn--primary btn--block zh" @click="goNext">下一節</button>
         </section>
       </main>
     </DataGate>

@@ -997,5 +997,497 @@ export default [
       { kind: 'statement', q: 'Have a safe flight tomorrow!', zh: '明天一路平安！', right: ['Thanks. See you on our next call.', '謝謝。下次視訊會議見。'],
         wrong: [['The water here is safe.', '這裡的水很安全。', 'echo', 'safe'], ['My flight was three hours late.', '我的班機晚了三個小時。', 'tense', '對方說的是明天的班機']] }
     ]
+  },
+  {
+    id: 'd17',
+    ep: 17,
+    level: 2,
+    title: 'Just in Case',
+    title_zh: '以防萬一',
+    cover: '🧳',
+    scene_zh: '出發去美國的前一晚，Kai 在家收拾行李，Lin 在旁邊看。',
+    names: ['Kai', 'Lin', 'Emma', 'Ray'],
+    gloss: {},
+    words: ['economy', 'degree', 'instead', 'evidence', 'excite'],
+    irregular: ['said'],
+    phrases: [
+      { en: 'just in case', zh: '以防萬一', use_zh: '為了可能發生的狀況先做準備。可以單獨放在句尾（…, just in case.），也可以後面接一個句子：just in case it rains（以防下雨）。', ex: 'Bring a coat, just in case it gets cold.', ex_zh: '帶件外套吧，以防天氣變冷。' },
+      { en: 'make sure', zh: '一定要、確定', use_zh: '提醒對方「務必做到」，後面直接接句子：Make sure you lock the door.；也可以是自己去確認：I\'ll make sure.', ex: 'Make sure you call me when you get there.', ex_zh: '到了一定要打給我。' },
+      { en: 'have someone over', form: 'have you over', zh: '請某人到家裡來（吃飯、坐坐）', use_zh: '邀請朋友、同事到自己家。代名詞放中間：have you over、have them over。', ex: 'We\'d like to have you over for dinner next week.', ex_zh: '我們下星期想請你來家裡吃晚餐。' }
+    ],
+    notes_zh: '美國人平常用華氏溫度。Lin 和 Kai 說的 eight degrees 是攝氏八度；跟美國人說 eight degrees，對方會以為是零下十幾度。',
+    pages: [
+      { scene: '🧳 👕 😮', lines: [
+        { who: 'Lin', en: 'Kai, this bag is so heavy. What\'s in it?', zh: 'Kai，這個行李箱也太重了吧。裡面裝了什麼？' },
+        { who: 'Kai', en: 'Shirts. Eleven of them. Seven for the trip, and four just in case.', zh: '襯衫。十一件。七件是這趟要穿的，四件是以防萬一。' },
+        { who: 'Lin', en: 'Just in case of what?', zh: '防什麼萬一？' },
+        { who: 'Kai', en: 'Coffee. I always get coffee on my shirts. The evidence is on my white one.', zh: '咖啡啊。我的襯衫老是沾到咖啡。證據就在我那件白的上面。' }
+      ] },
+      { scene: '🌡️ 🧥 💺', lines: [
+        { who: 'Lin', en: 'Then take two out and pack your warm coat instead.', zh: '那拿兩件出來，改帶你那件保暖的大衣。' },
+        { who: 'Kai', en: 'A coat? But it\'s April.', zh: '大衣？可是現在是四月耶。' },
+        { who: 'Lin', en: 'I checked the weather there. It\'s eight degrees at night. Make sure you take it.', zh: '我查了那邊的天氣，晚上只有八度。一定要帶。' },
+        { who: 'Kai', en: 'Okay. It\'ll keep me warm on the plane too. My seat is in economy.', zh: '好啦。在飛機上也可以保暖。我坐的是經濟艙。' }
+      ] },
+      { scene: '📱 ▶️ 🍽️', lines: [
+        { who: 'Lin', en: 'Fifteen hours in economy? Oh, look. A voice message from Emma.', zh: '經濟艙坐十五個小時？咦，你看，Emma 傳語音訊息來了。' },
+        { who: 'Emma', en: 'Hi, Kai! Ray wants to have you over for dinner on Thursday. He\'s so excited. He\'s cooking!', zh: '嗨，Kai！Ray 想請你星期四到他家吃晚餐。他超興奮的。他要親自下廚！' },
+        { who: 'Lin', en: 'She talks fast, and you didn\'t pause it once.', zh: '她講話很快，你居然一次都沒按暫停。' },
+        { who: 'Kai', en: 'I didn\'t need to. Let me answer her. Emma, I\'d love to come!', zh: '不需要啊。我來回她。Emma，我很樂意去！' }
+      ] },
+      { scene: '🚪 👟 🎭', lines: [
+        { who: 'Lin', en: 'Wait. Dinner at an American home. Let\'s practice. I\'m Ray. Welcome, Kai! Make yourself at home.', zh: '等一下。到美國人家裡吃飯耶，我們來練習。我現在是 Ray。歡迎，Kai！別客氣，當自己家。' },
+        { who: 'Kai', en: 'Thanks for having us. Should I take my shoes off?', zh: '謝謝你們邀請我們。我要脫鞋嗎？' },
+        { who: 'Lin', en: 'Us? Am I in your bag too?', zh: '我們？我也在你的行李箱裡嗎？' },
+        { who: 'Kai', en: 'Sorry. Emma said that at our door. Thanks for having me.', zh: '抱歉，那是 Emma 在我們家門口說的。謝謝你邀請我。' }
+      ] },
+      { scene: '🍲 🙋 😄', lines: [
+        { who: 'Lin', en: 'Good. Now dinner is on the table. Help yourself.', zh: '很好。現在晚餐上桌了，自己夾，別客氣。' },
+        { who: 'Kai', en: 'Just a little, please. Can you put some on my plate?', zh: '一點點就好，謝謝。可以幫我夾一些到盤子裡嗎？' },
+        { who: 'Lin', en: 'No. Help yourself means you take it yourself. The cook won\'t do it for you.', zh: '不行。Help yourself 的意思就是你自己拿。煮飯的人不會幫你夾。' },
+        { who: 'Kai', en: 'Then I\'ll eat a lot tonight, just in case. Ray is cooking on Thursday.', zh: '那我今天晚上要多吃一點，以防萬一。星期四是 Ray 下廚。' }
+      ] }
+    ],
+    quiz: [
+      { q: 'Why does Kai pack four extra shirts?', q_zh: 'Kai 為什麼多帶四件襯衫？', options: ['He often gets coffee on them.', 'His bag might not arrive.', 'He wants to look nice every day.'], answer: 0, explain_zh: 'Kai 說「I always get coffee on my shirts.」，他的襯衫老是沾到咖啡，還說證據就在那件白襯衫上。他沒有擔心行李到不了，也沒有說想每天都穿得很體面。' },
+      { q: 'How cold does Lin say it is there at night?', q_zh: 'Lin 說那邊晚上有多冷？', options: ['Eight degrees', 'Ten degrees', 'Twelve degrees'], answer: 0, explain_zh: 'Lin 說「It\'s eight degrees at night.」，所以叫 Kai 帶大衣。對白裡沒有人說十度或十二度。' },
+      { q: 'During the practice dinner, what does Kai ask Lin to do?', q_zh: '練習吃飯的時候，Kai 請 Lin 做什麼？', options: ['Put some food on his plate', 'Cut the fish for him', 'Fill his cup with tea'], answer: 0, explain_zh: 'Kai 說「Can you put some on my plate?」，想請 Lin 幫他夾菜。Lin 說 help yourself 就是自己拿，煮飯的人不會幫你夾。對白裡沒有提到切魚或倒茶。' }
+    ],
+    replies: [
+      { kind: 'yesno', q: 'Would you like to come to dinner on Thursday?', zh: '星期四要不要來吃晚餐？', right: ['I\'d love to. What can I bring?', '我很樂意。要我帶什麼過去嗎？'],
+        wrong: [['Yes, I came here on Thursday.', '對，我星期四來過這裡。', 'tense', '對方問的是之後的星期四'], ['She\'d love to. She cooks every Thursday.', '她很樂意。她每個星期四都會煮飯。', 'subject']] },
+      { kind: 'statement', q: 'Make yourself at home.', zh: '別客氣，當自己家。', right: ['Thanks. You have a nice place.', '謝謝。你家很漂亮。'],
+        wrong: [['Okay. I\'ll be home soon.', '好。我快到家了。', 'echo', 'home'], ['Sure, he made it himself.', '對啊，那是他自己做的。', 'echo', 'make（made）']] }
+    ]
+  },
+  {
+    id: 'd18',
+    ep: 18,
+    level: 2,
+    title: 'Two Sundays',
+    title_zh: '兩個星期天',
+    cover: '🛄',
+    scene_zh: '星期天深夜，美國的機場。Ray 來接剛下飛機的 Kai。',
+    names: ['Kai', 'Ray', 'Emma', 'Lin'],
+    gloss: {},
+    words: ['entire', 'drop', 'wide', 'compare', 'population'],
+    irregular: ['said', 'got', 'lost', 'found', 'put', 'ate'],
+    phrases: [
+      { en: 'how was your flight', zh: '飛機坐得怎麼樣？', use_zh: '接機或見到剛搭完飛機的人，第一句幾乎都是這句。回答不用長：Long, but good.（很久，不過還不錯。）', ex: 'Welcome back! How was your flight?', ex_zh: '歡迎回來！飛機坐得還好嗎？' },
+      { en: 'drop someone off', form: 'drop you off', zh: '載某人到某處、讓某人下車', use_zh: '開車送人到某個地方。代名詞放中間：drop you off、drop her off。相反的是 pick someone up（去接某人）。', ex: 'I can drop you off at the station on my way to work.', ex_zh: '我上班的路上可以順便載你到車站。' },
+      { en: 'trust me', zh: '相信我', use_zh: '要對方照你的建議做，或相信你說的話。口氣輕鬆，朋友、同事之間都常用。', ex: 'Trust me, this place has the best coffee in town.', ex_zh: '相信我，這家店的咖啡是這一帶最好的。' }
+    ],
+    notes_zh: 'pick up 和 drop off 是一對：pick you up 是去接你，drop you off 是送你到某個地方、讓你下車。Ray 來機場是 pick Kai up，載他到飯店是 drop him off。',
+    pages: [
+      { scene: '🛬 👋 😄', lines: [
+        { who: 'Ray', en: 'Kai! Over here! Welcome to America!', zh: 'Kai！這邊！歡迎來到美國！' },
+        { who: 'Kai', en: 'Ray! Thank you for picking me up so late.', zh: 'Ray！謝謝你這麼晚還來接我。' },
+        { who: 'Ray', en: 'Hey, you did the same for us. So, how was your flight?', zh: '嘿，你也這樣接過我們啊。飛機坐得怎麼樣？' },
+        { who: 'Kai', en: 'Long. Everyone said have a safe flight. Nobody said have a short one.', zh: '很久。大家都祝我一路平安，就是沒有人祝我早點到。' }
+      ] },
+      { scene: '📅 🔄 🌙', lines: [
+        { who: 'Ray', en: 'Fifteen hours in economy. Did you get any sleep?', zh: '經濟艙坐十五個小時。你有睡一下嗎？' },
+        { who: 'Kai', en: 'No. I watched movies the entire flight. And look, it\'s still Sunday night!', zh: '沒有，我整趟都在看電影。而且你看，現在還是星期天晚上！' },
+        { who: 'Ray', en: 'Right. You got a day back. The one Emma lost on her way to Taipei.', zh: '對啊，你賺回了一天。就是 Emma 飛去台北的路上弄丟的那一天。' },
+        { who: 'Kai', en: 'So I found Emma\'s day. But I lost my bag. It\'s on a later flight.', zh: '所以我找到了 Emma 弄丟的那一天，卻弄丟了自己的行李箱。行李搭的是晚一點的班機。' }
+      ] },
+      { scene: '🛄 👕 😅', lines: [
+        { who: 'Ray', en: 'Oh no. So all your clothes are still in the air?', zh: '不會吧。所以你的衣服全都還在天上飛？' },
+        { who: 'Kai', en: 'Not all. Lin put one shirt in my small bag, just in case. They\'ll bring the rest tonight.', zh: '不是全部。Lin 在我的小包包裡放了一件襯衫，以防萬一。其他的今天晚上會送到。' },
+        { who: 'Ray', en: 'Lin thinks of everything. Okay, let\'s go. I\'ll drop you off at your hotel.', zh: 'Lin 真是什麼都想到了。好，走吧。我載你到飯店。' },
+        { who: 'Kai', en: 'Thank you. Wow, the roads are so wide, and there\'s nobody on them.', zh: '謝謝。哇，這裡的路好寬，而且路上都沒有人。' }
+      ] },
+      { scene: '🚗 🌲 🌙', lines: [
+        { who: 'Ray', en: 'Compared to Taipei? Sure. The population out here is small. More trees than people.', zh: '跟台北比？當然。這一帶人口很少，樹比人還多。' },
+        { who: 'Kai', en: 'Is the hotel far?', zh: '飯店很遠嗎？' },
+        { who: 'Ray', en: 'Don\'t worry. We\'re almost there.', zh: '別擔心，我們快到了。' },
+        { who: 'Kai', en: 'Almost there? Ray, we haven\'t even started the car.', zh: '快到了？Ray，我們連車子都還沒發動耶。' }
+      ] },
+      { scene: '🏨 🛌 🐟', lines: [
+        { who: 'Ray', en: 'I learned that from you, on a small hill. Tomorrow, take a break. Come in after lunch.', zh: '這句是在一座小山上跟你學的。明天先休息一下，吃完午餐再進公司。' },
+        { who: 'Kai', en: 'After lunch? But I want to meet the team in the morning.', zh: '吃完午餐？可是我想早上就跟大家見面。' },
+        { who: 'Ray', en: 'Trust me, you\'ll need the rest. And on Thursday, I want to have you over.', zh: '相信我，你會需要休息的。還有，星期四我想請你來我家。' },
+        { who: 'Kai', en: 'I know. I\'m looking forward to it. I ate a lot last night, just in case.', zh: '我知道。我很期待。我昨天晚上吃了很多，以防萬一。' }
+      ] }
+    ],
+    quiz: [
+      { q: 'What did Kai do during the flight?', q_zh: 'Kai 在飛機上做了什麼？', options: ['He watched movies the whole way.', 'He slept most of the way.', 'He worked on his slides.'], answer: 0, explain_zh: 'Ray 問他有沒有睡，Kai 說「No. I watched movies the entire flight.」，整趟都在看電影。他沒有睡，對白裡也沒有說他在飛機上準備投影片。' },
+      { q: 'How long was Kai\'s flight?', q_zh: 'Kai 這趟飛機飛了多久？', options: ['Fifteen hours', 'Fourteen hours', 'Sixteen hours'], answer: 0, explain_zh: 'Ray 說「Fifteen hours in economy.」，Lin 在上一集也說過經濟艙要坐十五個小時。對白裡沒有提到十四或十六個小時。' },
+      { q: 'What does Kai say about the roads?', q_zh: 'Kai 說這裡的路怎麼樣？', options: ['There\'s nobody on them.', 'There are so many big cars.', 'They all look the same.'], answer: 0, explain_zh: 'Kai 說「Wow, the roads are so wide, and there\'s nobody on them.」，路很寬，而且路上都沒有人。對白裡沒有說車很多，也沒有說每條路看起來都一樣。' }
+    ],
+    replies: [
+      { kind: 'how', q: 'How was your flight?', zh: '飛機坐得怎麼樣？', right: ['Long, but I watched some good movies.', '很久，不過我看了幾部好看的電影。'],
+        wrong: [['It leaves at seven. Don\'t be late.', '七點起飛，別遲到。', 'tense', '對方問的是已經坐完的這一趟'], ['Yes, it was.', '對，是的。', 'yesno']] },
+      { kind: 'yesno', q: 'Can Ray drop you off at the hotel?', zh: 'Ray 可以載你到飯店嗎？', right: ['Yes. He says it\'s on his way home.', '可以。他說剛好順路。'],
+        wrong: [['Oh no. I dropped my phone last night.', '慘了，我昨天晚上把手機摔到地上了。', 'echo', 'drop'], ['Sure. I\'ll drop you off at six.', '好啊，我六點載你過去。', 'subject']] }
+    ]
+  },
+  {
+    id: 'd19',
+    ep: 19,
+    level: 2,
+    title: 'Four in the Afternoon',
+    title_zh: '下午四點',
+    cover: '🕓',
+    scene_zh: '星期一凌晨四點，美國的飯店房間。Kai 打視訊給台北的 Lin。',
+    names: ['Kai', 'Lin', 'Ray'],
+    gloss: { jet: '噴射機（jet lag：長途飛行後的時差疲倦）', lag: '落後（jet lag：長途飛行後的時差疲倦）' },
+    words: ['situation', 'fairly', 'suppose', 'ahead', 'treatment'],
+    irregular: ['slept', 'came'],
+    phrases: [
+      { en: 'go back to sleep', zh: '再睡回去', use_zh: '半夜或太早醒來，再繼續睡。也可以說 I couldn\'t go back to sleep.（我醒了就睡不回去了。）', ex: 'The baby woke up at two, but she went back to sleep.', ex_zh: '寶寶兩點醒來，不過又睡回去了。' },
+      { en: 'the other way around', zh: '反過來、正好相反', use_zh: '說「兩件事的關係正好顛倒」。常放在句尾：Your dinner is my breakfast, and the other way around.', ex: 'I thought he was helping her, but it was the other way around.', ex_zh: '我以為是他在幫她，結果正好相反。' },
+      { en: 'I mean', zh: '我是說、我的意思是', use_zh: '說錯或說得不清楚時，馬上改口或補充說明。口語裡非常常見。', ex: 'See you on Monday. I mean, Tuesday.', ex_zh: '星期一見。我是說，星期二。' }
+    ],
+    pages: [
+      { scene: '🕓 📱 🛏️', lines: [
+        { who: 'Lin', en: 'Kai? It\'s four in the afternoon here. What time is it there?', zh: 'Kai？我這裡是下午四點。你那邊幾點？' },
+        { who: 'Kai', en: 'Four in the morning. I slept for two hours. Ray was right. I need the rest.', zh: '凌晨四點。我只睡了兩個小時。Ray 說得沒錯，我需要休息。' },
+        { who: 'Lin', en: 'Is it the jet lag?', zh: '是時差的關係嗎？' },
+        { who: 'Kai', en: 'Not only that. The hotel called at three. My bag came.', zh: '不只這樣。飯店三點打來，我的行李箱到了。' }
+      ] },
+      { scene: '🧳 👕 😅', lines: [
+        { who: 'Lin', en: 'Good news! So what\'s the situation? Do you have everything?', zh: '好消息！那現在情況怎麼樣？東西都到齊了嗎？' },
+        { who: 'Kai', en: 'Everything. Now I have too many shirts again.', zh: '全都到了。現在我的襯衫又太多了。' },
+        { who: 'Lin', en: 'Then you can get coffee on a different one every day.', zh: '那你每天都可以換一件沾咖啡。' },
+        { who: 'Kai', en: 'Very funny. I suppose nothing is open at four. I want breakfast.', zh: '很好笑喔。我猜凌晨四點應該沒有店開吧。我想吃早餐。' }
+      ] },
+      { scene: '🏮 ☀️ 🍳', lines: [
+        { who: 'Lin', en: 'Our breakfast shop is closed too. It\'s afternoon here, remember?', zh: '我們家附近的早餐店也關了。別忘了，我這裡是下午。' },
+        { who: 'Kai', en: 'So nothing is open anywhere. What\'s the best treatment for jet lag?', zh: '所以兩邊都沒有店開。治時差最好的方法是什麼？' },
+        { who: 'Lin', en: 'The sun. Make sure you go outside when it comes up.', zh: '曬太陽。太陽出來的時候，一定要到外面走走。' },
+        { who: 'Kai', en: 'It comes up at six. That\'s two more hours.', zh: '太陽六點才出來，還要再等兩個小時。' }
+      ] },
+      { scene: '🔮 😄 💬', lines: [
+        { who: 'Lin', en: 'You know, I\'m twelve hours ahead of you. I know how your day ends.', zh: '你知道嗎，我比你快十二個小時。我知道你這一天的結局。' },
+        { who: 'Kai', en: 'Then tell me. How does my first day go?', zh: '那告訴我，我第一天上班會怎麼樣？' },
+        { who: 'Lin', en: 'Fairly well. You make one joke, and nobody laughs.', zh: '還算順利。你講了一個笑話，沒有人笑。' },
+        { who: 'Kai', en: 'So, a normal day.', zh: '所以就是平常的一天嘛。' }
+      ] },
+      { scene: '🍽️ 🔄 🌙', lines: [
+        { who: 'Lin', en: 'Call me after work. Your dinner is my breakfast, and the other way around.', zh: '下班後打給我。你的晚餐是我的早餐，反過來也一樣。' },
+        { who: 'Kai', en: 'So we eat together every day. Just not the same meal.', zh: '所以我們每天都一起吃飯，只是吃的不是同一餐。' },
+        { who: 'Lin', en: 'Exactly. Now try to go back to sleep.', zh: '沒錯。好了，你再回去睡睡看吧。' },
+        { who: 'Kai', en: 'Okay. Good night. I mean, have a good afternoon.', zh: '好。晚安。我是說，祝你下午愉快。' }
+      ] }
+    ],
+    quiz: [
+      { q: 'When does the sun come up, according to Kai?', q_zh: 'Kai 說太陽幾點出來？', options: ['At six', 'At seven', 'At half past six'], answer: 0, explain_zh: 'Lin 叫他太陽出來時到外面走走，Kai 說「It comes up at six. That\'s two more hours.」。對白裡沒有提到七點或六點半。' },
+      { q: 'What does Lin say about her breakfast shop?', q_zh: 'Lin 說她家附近的早餐店怎麼了？', options: ['It\'s closed.', 'It\'s very busy.', 'It\'s out of eggs.'], answer: 0, explain_zh: 'Kai 說凌晨四點應該沒有店開，Lin 說「Our breakfast shop is closed too. It\'s afternoon here.」，台北那邊是下午，早餐店也關了。對白裡沒有說很忙或蛋賣完了。' },
+      { q: 'When does Lin want Kai to call her?', q_zh: 'Lin 要 Kai 什麼時候打給她？', options: ['After work', 'At lunch time', 'Before his first meeting'], answer: 0, explain_zh: 'Lin 說「Call me after work. Your dinner is my breakfast, and the other way around.」。對白裡沒有說午餐時間或第一個會議之前。' }
+    ],
+    replies: [
+      { kind: 'what', q: 'What time is it there?', zh: '你那邊現在幾點？', right: ['Almost seven. I\'m just getting up.', '快七點了，我正要起床。'],
+        wrong: [['I\'ll be there at nine.', '我九點會到那裡。', 'echo', 'there'], ['It took about fifteen hours. It was long.', '大概花了十五個小時，很久。', 'wh', '多久']] },
+      { kind: 'request', q: 'Try to go back to sleep, okay?', zh: '再回去睡睡看，好嗎？', right: ['Okay, I\'ll try. Talk to you later.', '好，我試試看。晚點再聊。'],
+        wrong: [['Sure. I went back there on Sunday.', '好啊。我星期天回去那裡了。', 'tense', '對方說的是現在去睡'], ['I always sleep well on planes.', '我在飛機上都睡得很好。', 'off']] }
+    ]
+  },
+  {
+    id: 'd20',
+    ep: 20,
+    level: 2,
+    title: 'Lights Out',
+    title_zh: '午休關燈',
+    cover: '😴',
+    scene_zh: '星期一，Kai 第一天到美國的辦公室上班。中午到了。',
+    names: ['Kai', 'Emma', 'Ray', 'Lin'],
+    gloss: { nap: '午睡、小睡' },
+    words: ['society', 'cultural', 'employee', 'similar', 'court'],
+    irregular: ['went', 'got'],
+    phrases: [
+      { en: 'back home', zh: '在我們那裡、在家鄉', use_zh: '人在外地或國外時，說自己家鄉的習慣或情況。', ex: 'Back home, we eat dinner at six.', ex_zh: '在我們那裡，六點就吃晚餐了。' },
+      { en: 'what do you mean', zh: '你是說…？什麼意思？', use_zh: '聽不懂對方的意思，或覺得意外、想問清楚時說。語氣平常就好，不是在生氣。', ex: 'What do you mean? The store is open today.', ex_zh: '什麼意思？那家店今天有開啊。' },
+      { en: 'no way', zh: '不會吧、怎麼可能', use_zh: '聽到讓人吃驚、不敢相信的事。也可以表示「才不要」：No way. I\'m not doing that.', ex: 'No way! You ran ten miles before work?', ex_zh: '不會吧！你上班前跑了十英里？' }
+    ],
+    notes_zh: 'back home 是出門在外的人說「在我們那裡、在我老家」。Kai 在美國說 back home，指的是台灣；回到台灣之後就不會這樣說了。',
+    pages: [
+      { scene: '🏢 ☀️ 👋', lines: [
+        { who: 'Emma', en: 'Kai, welcome! Did you go back to sleep after four?', zh: 'Kai，歡迎！你四點醒來之後有再睡回去嗎？' },
+        { who: 'Kai', en: 'For one hour. Then I went out in the sun. Lin says it helps.', zh: '睡了一個小時。然後我出去曬太陽。Lin 說這樣有用。' },
+        { who: 'Emma', en: 'Good. Everyone here wants to meet you. Get ready for one question.', zh: '很好。這裡每個人都想認識你。你要有心理準備，大家都會問同一個問題。' },
+        { who: 'Kai', en: 'Let me guess. How was your flight?', zh: '我猜猜看。飛機坐得怎麼樣？' }
+      ] },
+      { scene: '💬 🔁 😅', lines: [
+        { who: 'Ray', en: 'So, Kai, how many people asked about your flight?', zh: '所以呢，Kai，有幾個人問你飛機坐得怎麼樣？' },
+        { who: 'Kai', en: 'Eleven. My answer got shorter every time. Now I just say long, but good.', zh: '十一個。我的回答一次比一次短。現在只剩「很久，不過還不錯」。' },
+        { who: 'Ray', en: 'Perfect small talk. Lin would be proud.', zh: '完美的閒聊。Lin 知道了一定很欣慰。' }
+      ] },
+      { scene: '🕛 💡 😴', lines: [
+        { who: 'Kai', en: 'It\'s twelve thirty. When do we turn off the lights?', zh: '十二點半了。我們什麼時候關燈？' },
+        { who: 'Ray', en: 'Turn off the lights? What do you mean?', zh: '關燈？什麼意思？' },
+        { who: 'Kai', en: 'For the nap. Back home, every employee sleeps for half an hour after lunch.', zh: '午睡啊。在我們那裡，每個員工吃完午餐都會睡半個小時。' },
+        { who: 'Ray', en: 'No way. The whole office sleeps? At work?', zh: '不會吧。整間公司都在睡覺？上班時間？' },
+        { who: 'Emma', en: 'It\'s a cultural thing, Ray. Kai\'s office did it every day. You were always out eating.', zh: '這是文化上的差異，Ray。Kai 的公司每天都這樣。你那時候都跑出去吃東西了。' }
+      ] },
+      { scene: '🏀 🥤 🤔', lines: [
+        { who: 'Kai', en: 'So there\'s nothing similar here? What do people do after lunch?', zh: '所以這裡沒有類似的習慣？大家吃完午餐都做什麼？' },
+        { who: 'Ray', en: 'Most of us eat at our desks. Some guys play ball on the court out back.', zh: '我們大部分人都在座位上吃。有些人會到後面的球場打球。' },
+        { who: 'Emma', en: 'And nobody sleeps. In American society, sleeping at your desk looks bad.', zh: '而且沒有人睡覺。在美國社會，在座位上睡覺給人的印象不太好。' },
+        { who: 'Kai', en: 'I understand. No nap for me this week.', zh: '我懂了。這個星期我就不午睡了。' }
+      ] },
+      { scene: '😪 🇹🇼 😄', lines: [
+        { who: 'Emma', en: 'Good. Ray, can you show Kai the test room? Ray?', zh: '很好。Ray，你可以帶 Kai 去看測試室嗎？Ray？' },
+        { who: 'Ray', en: 'Sorry. My eyes were closed. I mean, I\'m studying the culture of Taiwan.', zh: '抱歉，我剛剛閉上眼睛了。我是說，我在研究台灣文化。' },
+        { who: 'Emma', en: 'Kai, look what you started.', zh: 'Kai，你看，都是你起的頭。' },
+        { who: 'Ray', en: 'Trust me, Emma. Half an hour, and I\'ll work twice as hard.', zh: '相信我，Emma。睡半個小時，我會加倍努力工作。' }
+      ] }
+    ],
+    quiz: [
+      { q: 'How many people asked Kai about his flight?', q_zh: '有幾個人問 Kai 飛機坐得怎麼樣？', options: ['Eleven', 'Nine', 'Seventeen'], answer: 0, explain_zh: 'Ray 問有幾個人問過，Kai 說「Eleven.」，還說他的回答一次比一次短。對白裡沒有人說九或十七。' },
+      { q: 'Where does Ray say most people eat lunch?', q_zh: 'Ray 說大部分的人午餐在哪裡吃？', options: ['At their desks', 'In the office kitchen', 'At a place across the road'], answer: 0, explain_zh: 'Ray 說「Most of us eat at our desks.」，大部分人都在自己的座位上吃。對白裡沒有提到茶水間或對面的店。' },
+      { q: 'At the end, what does Ray say will happen after half an hour?', q_zh: '最後 Ray 說睡半個小時之後會怎樣？', options: ['He\'ll get much more done.', 'He\'ll show Kai the test room.', 'He\'ll stop feeling so tired.'], answer: 0, explain_zh: 'Ray 說「Half an hour, and I\'ll work twice as hard.」，睡一下會做更多事。Emma 剛剛請他帶 Kai 去看測試室，但他沒有說睡完要去；也沒有說他就不會累了。' }
+    ],
+    replies: [
+      { kind: 'why', q: 'Why do you turn off the lights at twelve thirty?', zh: '你們為什麼十二點半要關燈？', right: ['So everyone can sleep a little after lunch.', '讓大家吃完午餐可以睡一下。'],
+        wrong: [['For about half an hour.', '大概半個小時。', 'wh', '多久'], ['No, they\'re on. It\'s not dark.', '不，燈是開著的，不暗啊。', 'yesno']] },
+      { kind: 'yesno', q: 'Is it similar in your office?', zh: '你們公司也差不多嗎？', right: ['No. Back home, we sleep after lunch.', '不一樣。在我們那裡，吃完午餐會睡一下。'],
+        wrong: [['Her office is on the fifth floor.', '她的辦公室在五樓。', 'echo', 'office'], ['He works in a similar office.', '他在一間差不多的辦公室上班。', 'subject']] }
+    ]
+  },
+  {
+    id: 'd21',
+    ep: 21,
+    level: 2,
+    title: 'On the Same Page',
+    title_zh: '在同一頁？',
+    cover: '📄',
+    scene_zh: '星期二，年度會議第一天。Emma 開會時用了好幾個會議用語。',
+    names: ['Kai', 'Emma', 'Ray'],
+    gloss: { ultimately: '說到底、到頭來' },
+    words: ['opinion', 'discussion', 'extent', 'conclusion', 'sector'],
+    irregular: ['heard'],
+    phrases: [
+      { en: 'on the same page', zh: '想法一致、有共識', use_zh: '開會或合作前，確定大家理解的是同一件事。跟頁數無關。', ex: 'We talked for an hour, and now we\'re on the same page.', ex_zh: '我們談了一個小時，現在想法一致了。' },
+      { en: 'circle back', zh: '之後再回頭談', use_zh: '開會時把一件事先放著，之後再回來討論。後面常接 to：circle back to that。', ex: 'Good question. Let\'s circle back to it after the break.', ex_zh: '好問題。休息之後我們再回頭談這個。' },
+      { en: 'touch base', zh: '簡短聯絡一下、碰個面談一下', use_zh: '工作上跟某人簡單談一談、確認進度。後面接 with 某人：touch base with Emma。', ex: 'I\'ll touch base with you on Friday.', ex_zh: '我星期五再跟你聯絡一下。' }
+    ],
+    notes_zh: '這一集的三個說法都是開會常聽到的話，平常聊天比較少用。on the same page 是「想法一致」，circle back 是「之後再回頭談」，touch base 是「簡短聯絡、談一下」。',
+    pages: [
+      { scene: '📋 👥 📄', lines: [
+        { who: 'Emma', en: 'Okay, everyone. Before we start, let\'s make sure we\'re all on the same page.', zh: '好，各位。開始之前，先確定大家都「在同一頁上」。' },
+        { who: 'Kai', en: 'Which page? I only have pages one and two.', zh: '哪一頁？我只有第一頁和第二頁。' },
+        { who: 'Ray', en: 'It\'s a saying, Kai. It means we all understand the same thing.', zh: '那是一句慣用語啦，Kai。意思是大家理解的是同一件事。' },
+        { who: 'Kai', en: 'Oh. Like the plate. There\'s no real page.', zh: '喔，就跟那個盤子一樣，不是真的有哪一頁。' }
+      ] },
+      { scene: '🏥 🗣️ 🔁', lines: [
+        { who: 'Emma', en: 'Exactly. Our new customer is in the health care sector. They want the new version by June.', zh: '沒錯。我們的新客戶是醫療保健業的，他們要在六月以前拿到新版本。' },
+        { who: 'Ray', en: 'In my opinion, June is fine. But we need two more people.', zh: '我的看法是，六月沒問題。不過我們還需要兩個人。' },
+        { who: 'Emma', en: 'Good point. Let\'s circle back to that.', zh: '說得有道理。這個我們之後再回頭談。' },
+        { who: 'Kai', en: 'Circle back? So we talk about people first, and June later?', zh: '回頭談？所以我們先談人力，之後再談六月？' },
+        { who: 'Ray', en: 'No, the other way around. June first. People later. Or never.', zh: '不是，正好相反。先談六月，人力之後再說。或是永遠不談。' }
+      ] },
+      { scene: '✅ 🤔 🧪', lines: [
+        { who: 'Emma', en: 'Not helping, Ray. Okay, good discussion, everyone. So, June it is?', zh: 'Ray，你這樣沒幫上忙喔。好，各位，剛才討論得很好。那就六月囉？' },
+        { who: 'Kai', en: 'To some extent, yes. But I have one concern about the tests.', zh: '某種程度上是。不過測試方面，我有一件擔心的事。' },
+        { who: 'Emma', en: 'Then let\'s touch base at lunch, just the two of us.', zh: '那我們午餐的時候談一下，就我們兩個。' },
+        { who: 'Kai', en: 'Touch base? What do you mean?', zh: 'Touch base？那是什麼意思？' }
+      ] },
+      { scene: '📝 🤷 🔄', lines: [
+        { who: 'Ray', en: 'A short talk. Meeting words. Nobody talks like this at home.', zh: '就是簡短談一下。開會用語啦。在家裡沒有人這樣講話。' },
+        { who: 'Kai', en: 'Back home, every meeting has a conclusion. What\'s ours?', zh: '在我們那裡，每個會議都會有個結論。我們這次的結論是什麼？' },
+        { who: 'Ray', en: 'Ultimately, June and more meetings. Want to get lunch, Kai?', zh: '說到底，就是六月，還有更多會要開。Kai，要不要一起吃午餐？' }
+      ] },
+      { scene: '🍔 😄 🚗', lines: [
+        { who: 'Kai', en: 'Sorry. I have to touch base with Emma. Let\'s circle back tomorrow.', zh: '抱歉，我要跟 Emma 談一下。我們明天再回頭談。' },
+        { who: 'Ray', en: 'Oh no. Two days in America, and he talks like Emma.', zh: '完了。才來美國兩天，他講話就跟 Emma 一樣了。' },
+        { who: 'Emma', en: 'I heard that, Ray. Kai, I\'ll drop you off at your hotel after work.', zh: '我聽到了喔，Ray。Kai，下班後我載你回飯店。' },
+        { who: 'Kai', en: 'Thanks, Emma. Let\'s touch base in the car.', zh: '謝謝，Emma。我們在車上談一下吧。' }
+      ] }
+    ],
+    quiz: [
+      { q: 'By when does the new customer want the new version?', q_zh: '新客戶要在什麼時候以前拿到新版本？', options: ['By June', 'By August', 'By September'], answer: 0, explain_zh: 'Emma 說「They want the new version by June.」，後面大家也一直在講六月。對白裡沒有提到八月或九月。' },
+      { q: 'What does Ray say the team needs?', q_zh: 'Ray 說團隊需要什麼？', options: ['Two more people', 'Two more weeks', 'A bigger test room'], answer: 0, explain_zh: 'Ray 說「In my opinion, June is fine. But we need two more people.」，六月可以，但還需要兩個人。他沒有要更多時間，也沒有提到測試室。' },
+      { q: 'Why does Kai say no to lunch with Ray?', q_zh: 'Kai 為什麼沒有跟 Ray 去吃午餐？', options: ['He has to talk with Emma.', 'He has to call home.', 'He has to fix a test.'], answer: 0, explain_zh: 'Ray 約 Kai 吃午餐，Kai 說「I have to touch base with Emma.」，因為 Emma 剛說要在午餐時間跟他談測試的事。他擔心的是測試，可是沒有說要去修；也沒有說要打電話回家。' }
+    ],
+    replies: [
+      { kind: 'choice', q: 'Do you want to talk now or after lunch?', zh: '你想現在談，還是午餐後再談？', right: ['After lunch is better for me, I think.', '我覺得午餐後比較好。'],
+        wrong: [['Yes, I want to.', '對，我想談。', 'yesno'], ['Thanks. I already had lunch.', '謝謝。我已經吃過午餐了。', 'echo', 'lunch']] },
+      { kind: 'what', q: 'What\'s Ray\'s opinion on the June date?', zh: 'Ray 對六月這個時間有什麼看法？', right: ['He thinks June is fine for us.', '他覺得六月對我們來說沒問題。'],
+        wrong: [['My sister visits in June. She loves it.', '我妹妹六月會來玩。她很喜歡。', 'echo', 'June'], ['Since last June, I think.', '我想是從去年六月開始的。', 'wh', '從什麼時候']] }
+    ]
+  },
+  {
+    id: 'd22',
+    ep: 22,
+    level: 2,
+    title: 'The Third Sentence',
+    title_zh: '第三句話',
+    cover: '🎤',
+    scene_zh: '星期三，年度會議。輪到 Kai 上台報告，螢幕卻突然黑掉了。',
+    names: ['Kai', 'Emma', 'Ray'],
+    gloss: { nervous: '緊張的', regardless: '不管怎樣、無論如何', cable: '電線、纜線' },
+    words: ['trial', 'director', 'senior', 'attention', 'financial'],
+    irregular: ['went', 'found', 'took'],
+    phrases: [
+      { en: 'go well', zh: '進行得順利', use_zh: '問或說一件事的結果好不好：Did it go well?（順利嗎？）It went well.（很順利。）', ex: 'I hope your interview goes well tomorrow.', ex_zh: '希望你明天面試順利。' },
+      { en: 'you\'ve got this', zh: '你可以的、你一定沒問題', use_zh: '在對方要上場、要做一件難事之前，幫他打氣。比 Good luck 更有「我相信你做得到」的意思。', ex: 'Don\'t worry about the test. You\'ve got this.', ex_zh: '別擔心考試，你一定沒問題的。' },
+      { en: 'here goes', zh: '要開始了、豁出去了', use_zh: '自己要開始做一件有點緊張、沒把握的事之前說。', ex: 'Okay, here goes. I\'m calling her now.', ex_zh: '好，豁出去了。我現在就打給她。' }
+    ],
+    pages: [
+      { scene: '🎤 🧪 ✅', lines: [
+        { who: 'Emma', en: 'Kai, you\'re next. Did the trial run go well?', zh: 'Kai，下一個就是你。預演順利嗎？' },
+        { who: 'Kai', en: 'Yes. I tried it twice this morning. The screen and I are on the same page.', zh: '順利。我今天早上試了兩次。螢幕跟我很有共識。' },
+        { who: 'Ray', en: 'Good, because the director is in the front row. With all the senior managers.', zh: '很好，因為總監就坐在第一排。所有的高階主管也都在。' },
+        { who: 'Kai', en: 'The director? Now I\'m nervous again.', zh: '總監？我現在又緊張起來了。' }
+      ] },
+      { scene: '🖥️ ⬛ 😨', lines: [
+        { who: 'Emma', en: 'Everyone, may I have your attention, please? Next up is Kai, from our Taipei team.', zh: '各位，麻煩注意這邊一下。接下來是我們台北團隊的 Kai。' },
+        { who: 'Kai', en: 'Wait. Emma, the screen just went black!', zh: '等一下。Emma，螢幕突然黑掉了！' },
+        { who: 'Ray', en: 'Hang on. I\'ll fix it. Give me a second.', zh: '等一下，我來修。給我一秒鐘。' },
+        { who: 'Emma', en: 'We don\'t have time. Regardless, you\'re next. Can you start without slides?', zh: '我們沒有時間了。不管怎樣，下一個就是你。你可以不用投影片就開始嗎？' }
+      ] },
+      { scene: '💪 🗣️ 👀', lines: [
+        { who: 'Kai', en: 'Without slides? No way. Not in front of the director.', zh: '不用投影片？不行啦。總監就坐在前面耶。' },
+        { who: 'Emma', en: 'You know this work better than anyone here. You\'ve got this.', zh: '這些工作你比在場的任何人都清楚。你一定沒問題的。' },
+        { who: 'Kai', en: 'Okay. Here goes.', zh: '好。豁出去了。' }
+      ] },
+      { scene: '😂 👏 🌟', lines: [
+        { who: 'Ray', en: 'Kai! You opened with the third sentence!', zh: 'Kai！你一開場就用了第三句話！' },
+        { who: 'Kai', en: 'I did. Hello, everyone. I\'m a little nervous today. It was true.', zh: '對啊。「大家好，我今天有點緊張。」這是實話。' },
+        { who: 'Emma', en: 'Everybody laughed, and then everybody listened. The director loved it.', zh: '大家都笑了，然後大家都很專心聽。總監很喜歡。' },
+        { who: 'Ray', en: 'Even the financial planning team wants your notes. And they never want anything.', zh: '連財務規劃團隊都想要你的講稿。他們從來不跟人要東西的。' }
+      ] },
+      { scene: '🔌 📱 😄', lines: [
+        { who: 'Kai', en: 'Thanks. Ray, what happened to the screen?', zh: '謝謝。Ray，螢幕到底怎麼了？' },
+        { who: 'Ray', en: 'Good news, I found the problem. Bad news, it was me.', zh: '好消息，我找到問題了。壞消息，問題就是我。' },
+        { who: 'Emma', en: 'You? How?', zh: '你？怎麼會？' },
+        { who: 'Ray', en: 'My phone was dying. So I took the screen\'s cable to charge it.', zh: '我的手機快沒電了，所以我把螢幕的線拿去充電。' },
+        { who: 'Kai', en: 'So you fix things. But sometimes you break them first.', zh: '所以你負責修東西。不過有時候是你自己先弄壞的。' }
+      ] }
+    ],
+    quiz: [
+      { q: 'How many times did Kai try his slides that morning?', q_zh: '那天早上 Kai 試了幾次投影片？', options: ['Twice', 'Once', 'Five times'], answer: 0, explain_zh: 'Emma 問預演順不順利，Kai 說「I tried it twice this morning.」。對白裡沒有說一次或五次。' },
+      { q: 'Which team does Ray say wants Kai\'s notes?', q_zh: 'Ray 說哪一個團隊想要 Kai 的講稿？', options: ['The financial planning team', 'The customer support team', 'The product design team'], answer: 0, explain_zh: 'Ray 說「Even the financial planning team wants your notes. And they never want anything.」，是財務規劃團隊。對白裡沒有提到客服團隊或產品設計團隊。' },
+      { q: 'Why did the screen go black?', q_zh: '螢幕為什麼會突然黑掉？', options: ['Ray took its cable to charge his phone.', 'Ray took its cable to play music in the kitchen.', 'Ray tried to fix it and broke it.'], answer: 0, explain_zh: 'Ray 說「My phone was dying. So I took the screen\'s cable to charge it.」，他把螢幕的線拿去給手機充電了。對白裡沒有說他拿線去廚房放音樂；Ray 說要修是螢幕黑掉之後的事，不是他修壞的。' }
+    ],
+    replies: [
+      { kind: 'yesno', q: 'Did the trial run go well?', zh: '預演順利嗎？', right: ['Yes. We tried it twice this morning.', '順利，我們今天早上試了兩次。'],
+        wrong: [['Ray will run there after lunch.', 'Ray 午餐後會跑步去那裡。', 'echo', 'run'], ['Yes, it will go well tomorrow morning.', '會，明天早上會很順利。', 'tense', '問的是已經試過的那一次']] },
+      { kind: 'statement', q: 'You\'ve got this, Kai.', zh: '你一定沒問題的，Kai。', right: ['I hope you\'re right.', '希望你說得對。'],
+        wrong: [['I got this shirt in Taipei.', '這件襯衫是我在台北買的。', 'echo', 'got'], ['We have this one too. It\'s blue.', '我們也有這一個，是藍色的。', 'echo', 'this']] }
+    ]
+  },
+  {
+    id: 'd23',
+    ep: 23,
+    level: 2,
+    title: 'Ray\'s Kitchen',
+    title_zh: 'Ray 下廚',
+    cover: '🐟',
+    scene_zh: '星期四晚上，Kai 和 Emma 到 Ray 家吃晚餐。這次換 Ray 下廚。',
+    names: ['Kai', 'Ray', 'Emma', 'Lin'],
+    gloss: {},
+    words: ['nurse', 'fill', 'roll', 'influence', 'property'],
+    irregular: ['ate', 'came'],
+    phrases: [
+      { en: 'no need', zh: '不用了、不必', use_zh: '客氣地告訴對方不用麻煩。比 You don\'t need to 簡短。', ex: 'No need to wait for me. I\'ll be late.', ex_zh: '不用等我，我會晚到。' },
+      { en: 'that\'s why', zh: '所以才…、就是因為這樣', use_zh: '說明前面那件事就是原因：She\'s a nurse. That\'s why she works nights.', ex: 'I missed the bus. That\'s why I\'m late.', ex_zh: '我沒趕上公車，所以才遲到。' },
+      { en: 'tell me the truth', zh: '老實告訴我', use_zh: '希望對方說真話，就算答案不好聽。常用在問別人的意見時。', ex: 'Tell me the truth. Do you like my new shirt?', ex_zh: '老實告訴我，你喜歡我的新襯衫嗎？' }
+    ],
+    pages: [
+      { scene: '🚪 👟 🍵', lines: [
+        { who: 'Ray', en: 'Emma! Kai! Come in, come in. Kai, make yourself at home.', zh: 'Emma！Kai！快進來。Kai，別客氣，當自己家。' },
+        { who: 'Kai', en: 'Thanks for having me. This tea is from Lin. Should I take my shoes off?', zh: '謝謝你邀請我。這茶是 Lin 送的。我要脫鞋嗎？' },
+        { who: 'Ray', en: 'No need. Keep them on. But thanks for asking.', zh: '不用，穿著就好。不過謝謝你先問一聲。' },
+        { who: 'Emma', en: 'Your place is so quiet tonight, Ray. Where\'s your wife?', zh: 'Ray，你家今天晚上好安靜。你太太呢？' }
+      ] },
+      { scene: '🏥 🌙 🍳', lines: [
+        { who: 'Ray', en: 'At work. She\'s a nurse, Kai. She works nights this week. So tonight, I\'m the cook.', zh: '在上班。Kai，她是護理師，這個星期上夜班。所以今天晚上我下廚。' },
+        { who: 'Emma', en: 'That\'s why I ate before I came.', zh: '所以我才先吃過再來。' },
+        { who: 'Ray', en: 'Very funny. Wait until you see the fish.', zh: '很好笑喔。等你們看到那條魚再說。' },
+        { who: 'Kai', en: 'Fish? You cook fish?', zh: '魚？你會煮魚？' }
+      ] },
+      { scene: '🐟 🍵 😮', lines: [
+        { who: 'Ray', en: 'Tonight I do. Here goes. Fill your plates. There are rolls on the table too.', zh: '今天晚上就會。豁出去了。盤子裝滿吧，桌上還有小餐包。' },
+        { who: 'Kai', en: 'Wait. This tastes just like Lin\'s tea fish.', zh: '等一下。這吃起來跟 Lin 的茶香魚一模一樣。' },
+        { who: 'Ray', en: 'That\'s because it\'s Lin\'s tea fish. She walked me through it on a video call.', zh: '因為這就是 Lin 的茶香魚。她用視訊一步一步教我的。' },
+        { who: 'Emma', en: 'When? You two are twelve hours apart.', zh: '什麼時候？你們兩個相隔十二個小時耶。' },
+        { who: 'Ray', en: 'Monday night for me. Tuesday morning for her. She\'s a great teacher.', zh: '我這邊是星期一晚上，她那邊是星期二早上。她很會教。' }
+      ] },
+      { scene: '🤝 🌳 🏡', lines: [
+        { who: 'Emma', en: 'Lin is a good influence on you, Ray. You never cook.', zh: 'Lin 對你的影響真好，Ray。你從來不下廚的。' },
+        { who: 'Ray', en: 'For Kai, I cook. He showed us his city. I can show him my kitchen.', zh: '為了 Kai，我願意下廚。他帶我們看了他的城市，我也可以帶他看看我的廚房。' },
+        { who: 'Kai', en: 'And your yard. It\'s huge. Is all of this yours?', zh: '還有你的院子，好大喔。這些全都是你的嗎？' },
+        { who: 'Ray', en: 'The whole property, up to that big tree. Help yourself to more fish.', zh: '整塊地都是，一直到那棵大樹。魚再多夾一點，別客氣。' }
+      ] },
+      { scene: '🍽️ 🤫 😄', lines: [
+        { who: 'Emma', en: 'Look at Kai. He hasn\'t said a word since his second plate.', zh: '你看 Kai。夾了第二盤之後，他就一句話都沒說了。' },
+        { who: 'Ray', en: 'Is it bad? Tell me the truth.', zh: '很難吃嗎？老實告訴我。' },
+        { who: 'Kai', en: 'It\'s wonderful. Lin says a quiet guest is the best thing a cook can hear.', zh: '超好吃的。Lin 說，對煮飯的人來說，客人安靜吃飯就是最好的讚美。' }
+      ] }
+    ],
+    quiz: [
+      { q: 'Why is Ray the cook tonight?', q_zh: '為什麼今天晚上是 Ray 下廚？', options: ['His wife works nights this week.', 'His wife is away for work this week.', 'His wife is visiting her mother this week.'], answer: 0, explain_zh: 'Ray 說「At work. She\'s a nurse, Kai. She works nights this week. So tonight, I\'m the cook.」，太太是護理師，這星期上夜班。她沒有出差，對白裡也沒有說她回娘家。' },
+      { q: 'Besides the fish, what does Ray say is on the table?', q_zh: '除了魚，Ray 說桌上還有什麼？', options: ['Some rolls', 'Some chips', 'Some greens'], answer: 0, explain_zh: 'Ray 說「Fill your plates. There are rolls on the table too.」，桌上還有小餐包。對白裡沒有提到洋芋片或青菜。' },
+      { q: 'How did Lin teach Ray to make the fish?', q_zh: 'Lin 是怎麼教 Ray 做這道魚的？', options: ['On a video call', 'In a long voice message', 'In a note she sent with Kai'], answer: 0, explain_zh: 'Ray 說「She walked me through it on a video call.」，還說是他的星期一晚上、Lin 的星期二早上。Kai 帶來的是 Lin 送的茶，沒有紙條；對白裡也沒有提到語音訊息。' }
+    ],
+    replies: [
+      { kind: 'yesno', q: 'Should Kai take his shoes off?', zh: 'Kai 要脫鞋嗎？', right: ['No need. He can keep them on.', '不用，他穿著就好。'],
+        wrong: [['I like your shoes. Are they new?', '我喜歡你的鞋子。是新的嗎？', 'echo', 'shoes'], ['I took my shoes off at the door.', '我在門口就把鞋子脫了。', 'subject']] },
+      { kind: 'statement', q: 'Help yourself to more fish.', zh: '魚再多夾一點，別客氣。', right: ['Thanks, I will. It\'s really wonderful.', '謝謝，我會自己來。真的很好吃。'],
+        wrong: [['Thanks for all your help.', '謝謝你幫了這麼多忙。', 'echo', 'help'], ['Lin cooked it all herself.', '那全部是 Lin 自己煮的。', 'subject']] }
+    ]
+  },
+  {
+    id: 'd24',
+    ep: 24,
+    level: 2,
+    title: 'Welcome Home',
+    title_zh: '歡迎回家',
+    cover: '🥞',
+    scene_zh: '星期天凌晨四點，台北的家。剛回國的 Kai 睡不著，Lin 也醒了。',
+    names: ['Kai', 'Lin', 'Emma', 'Ray'],
+    gloss: { jet: '噴射機（jet lag：長途飛行後的時差疲倦）', lag: '落後（jet lag：長途飛行後的時差疲倦）' },
+    words: ['statement', 'demand', 'experience', 'beyond', 'decide'],
+    irregular: ['said', 'saw', 'told'],
+    phrases: [
+      { en: 'tell me everything', zh: '通通說給我聽、我全都要聽', use_zh: '對方剛旅行回來、剛發生大事時，表示你很想聽細節。', ex: 'You met him? Tell me everything!', ex_zh: '你見到他了？快說，我全都要聽！' },
+      { en: 'welcome home', zh: '歡迎回家', use_zh: '家人或朋友出遠門回來時說。也可以說 Welcome back.（歡迎回來），辦公室、學校都可以用。', ex: 'Welcome home! How was your trip?', ex_zh: '歡迎回家！這趟旅行怎麼樣？' },
+      { en: 'it\'s good to be back', form: 'good to be back', zh: '回來真好', use_zh: '出遠門回到家、回到熟悉的地方時說。', ex: 'It was a long trip. It\'s good to be back.', ex_zh: '這趟出門好久，回來真好。' }
+    ],
+    pages: [
+      { scene: '🏠 🕓 🌙', lines: [
+        { who: 'Lin', en: 'Kai? It\'s four in the morning. Why are you up?', zh: 'Kai？現在凌晨四點耶。你怎麼醒著？' },
+        { who: 'Kai', en: 'Jet lag again. My body thinks it\'s afternoon. That\'s why I\'m up.', zh: '又是時差。我的身體以為現在是下午，所以我才醒著。' },
+        { who: 'Lin', en: 'Then tell me everything. On our calls you only said fine. Did your talk really go well?', zh: '那你通通說給我聽。打電話的時候你都只說「還好」。你的報告真的順利嗎？' },
+        { who: 'Kai', en: 'Better than well. The screen died, but the third sentence worked.', zh: '何止順利。螢幕掛了，不過第三句話很管用。' }
+      ] },
+      { scene: '📋 💳 🏆', lines: [
+        { who: 'Lin', en: 'And Ray\'s list? I saw your card statement. A lot of food.', zh: '那 Ray 的清單呢？我看到你的信用卡帳單了，買了好多吃的。' },
+        { who: 'Kai', en: 'Thirty-one things. One more than Ray in Taipei.', zh: '三十一樣。比 Ray 在台北多一樣。' },
+        { who: 'Lin', en: 'Thirty-one? That\'s beyond my expectations. Did you tell him?', zh: '三十一樣？遠遠超出我的預期了。你有跟他說嗎？' },
+        { who: 'Kai', en: 'I told him every day. The whole office knows.', zh: '我每天都跟他說。整間辦公室都知道了。' }
+      ] },
+      { scene: '📱 ▶️ 📣', lines: [
+        { who: 'Lin', en: 'Your phone. A voice message from Emma. It\'s afternoon there.', zh: '你的手機響了。Emma 傳語音訊息來了。她那邊是下午。' },
+        { who: 'Emma', en: 'Hi, Kai! Big news. The company decided to send me to Taipei for three months!', zh: '嗨，Kai！大消息。公司決定派我去台北三個月！' },
+        { who: 'Kai', en: 'Three months! Wait, let me pause it.', zh: '三個月！等一下，我先按暫停。' },
+        { who: 'Lin', en: 'You paused her first message too. Six times.', zh: '她第一則訊息你也按了暫停。按了六次。' },
+        { who: 'Kai', en: 'Only once this time. This is big news.', zh: '這次只按一次。這是大消息耶。' }
+      ] },
+      { scene: '🍵 📈 🤝', lines: [
+        { who: 'Emma', en: 'And Ray wants more of Lin\'s tea. It\'s in high demand here. Let\'s touch base on Monday!', zh: '對了，Ray 還想再要一些 Lin 的茶。那茶在這裡超搶手的。我們星期一再聯絡！' },
+        { who: 'Lin', en: 'Three months. Then we can have her over every Friday.', zh: '三個月耶。那我們每個星期五都可以請她來家裡吃飯。' },
+        { who: 'Kai', en: 'And who washes the dishes every Friday?', zh: '那每個星期五誰洗碗？' }
+      ] },
+      { scene: '🥞 🏮 😄', lines: [
+        { who: 'Lin', en: 'Let\'s circle back to that. So, how was the whole experience?', zh: '這個我們之後再回頭談。那這次出差，整體的經驗怎麼樣？' },
+        { who: 'Kai', en: 'Wonderful. But nothing was open at four there. What\'s open at four here?', zh: '很棒。不過在那邊，凌晨四點什麼都沒開。這裡四點有什麼開著？' },
+        { who: 'Lin', en: 'In Taipei? The breakfast shop on our street. Welcome home, Kai.', zh: '在台北？我們這條街上的早餐店。歡迎回家，Kai。' },
+        { who: 'Kai', en: 'It\'s good to be back. Let\'s go. Breakfast is on me.', zh: '回來真好。走吧，早餐我請。' }
+      ] }
+    ],
+    quiz: [
+      { q: 'When does Emma want to touch base with Kai?', q_zh: 'Emma 想什麼時候跟 Kai 聯絡？', options: ['On Monday', 'On Tuesday', 'On Friday'], answer: 0, explain_zh: 'Emma 的訊息最後說「Let\'s touch base on Monday!」。星期五是 Lin 說可以請 Emma 來家裡吃飯的日子，不是聯絡的日子；對白裡沒有提到星期二。' },
+      { q: 'How long will Emma be in Taipei?', q_zh: 'Emma 會在台北待多久？', options: ['Three months', 'Four months', 'About a year'], answer: 0, explain_zh: 'Emma 說「The company decided to send me to Taipei for three months!」，Kai 和 Lin 也都重複了 Three months。對白裡沒有提到四個月或一年左右。' },
+      { q: 'What does Emma say Ray wants?', q_zh: 'Emma 說 Ray 想要什麼？', options: ['More of Lin\'s tea', 'A cooking lesson from Lin', 'A visit from Lin'], answer: 0, explain_zh: 'Emma 說「And Ray wants more of Lin\'s tea. It\'s in high demand here.」。這則訊息沒有說他要上做菜的課，也沒有說要 Lin 去美國。' }
+    ],
+    replies: [
+      { kind: 'why', q: 'Why are you up at four in the morning?', zh: '你怎麼凌晨四點就醒了？', right: ['I\'m still on American time.', '我的身體還在美國時間。'],
+        wrong: [['Since about three. I can\'t remember.', '大概從三點吧，我記不太清楚。', 'wh', '從什麼時候'], ['Yes, I\'m going up now.', '對，我現在要上樓了。', 'echo', 'up']] },
+      { kind: 'statement', q: 'Welcome home! We missed you.', zh: '歡迎回家！我們好想你。', right: ['Thanks. It\'s good to be back.', '謝謝，回來真好。'],
+        wrong: [['I missed the bus this morning.', '我今天早上沒趕上公車。', 'echo', 'miss'], ['No, I\'m coming home on Friday.', '不，我星期五才回家。', 'tense', '對方說的是你現在已經回來了']] }
+    ]
   }
 ]

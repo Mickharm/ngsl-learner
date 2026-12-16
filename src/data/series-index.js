@@ -19,5 +19,13 @@ export default [
   { id: 'd13', ep: 13, title: 'Face to Face', title_zh: '面對面', cover: '🔦' },
   { id: 'd14', ep: 14, title: 'Make Yourself at Home', title_zh: '別客氣，當自己家', cover: '🏠' },
   { id: 'd15', ep: 15, title: 'Almost There', title_zh: '快到了', cover: '⛰️' },
-  { id: 'd16', ep: 16, title: 'Your Turn', title_zh: '換你了', cover: '🎁' }
+  { id: 'd16', ep: 16, title: 'Your Turn', title_zh: '換你了', cover: '🎁' },
+  { id: 'd17', ep: 17, title: 'Just in Case', title_zh: '以防萬一', cover: '🧳' },
+  { id: 'd18', ep: 18, title: 'Two Sundays', title_zh: '兩個星期天', cover: '🛄' },
+  { id: 'd19', ep: 19, title: 'Four in the Afternoon', title_zh: '下午四點', cover: '🕓' },
+  { id: 'd20', ep: 20, title: 'Lights Out', title_zh: '午休關燈', cover: '😴' },
+  { id: 'd21', ep: 21, title: 'On the Same Page', title_zh: '在同一頁？', cover: '📄' },
+  { id: 'd22', ep: 22, title: 'The Third Sentence', title_zh: '第三句話', cover: '🎤' },
+  { id: 'd23', ep: 23, title: 'Ray\'s Kitchen', title_zh: 'Ray 下廚', cover: '🐟' },
+  { id: 'd24', ep: 24, title: 'Welcome Home', title_zh: '歡迎回家', cover: '🥞' }
 ]

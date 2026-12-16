@@ -14,11 +14,13 @@ import { inPile, pileOf, stockCount } from '@/lib/inventory'
 import { reviewSeconds, shownFor, STOCK_MINUTES } from '@/lib/minutes'
 import { listenTargets } from '@/lib/listening'
 import { scoped, adopt } from '@/lib/userScope'
-import { examState, isLastClassDay, pullForward } from '@/lib/exam'
+import { examState, isLastClassDay, pullForward, examMinutes, classDayTrack, dayTrack, withDayTrack } from '@/lib/exam'
 import { prefetch, prefetchesSpeech } from '@/lib/tts'
 import { dayAudioPlan, reviewSentences, learnTiers, partsWords, grammarSentences, storySentences, listenSentences, listenWarm, seriesSentences } from '@/lib/dayAudio'
 import { planStory, storyLevel, storyKeys } from '@/lib/storyPlan'
-import { seriesKey, readLog, writeLog, nextEpisode, logOpen, logFinish } from '@/lib/series'
+import { seriesKey, readLog, writeLog, nextEpisode, logOpen, logFinish, canStartNew } from '@/lib/series'
+import { readCoachNote } from '@/lib/coachNote'
+import { supabase, isOnline } from '@/lib/supabase'
 import PART2 from '@/data/part2'
 import SERIES_INDEX from '@/data/series-index'
 
@@ -99,10 +101,17 @@ const LISTEN_MAX_MINUTES = 20
  * Which track a date falls on. Keyed off the date itself rather than a stored
  * counter so a skipped day cannot desync the two, and so the same day always
  * resolves the same way on both devices.
+ *
+ * v8.0: the tracks alternate by CLASS day, not by calendar day — by calendar
+ * parity a Thursday and the Monday after it (the weekend between them is the
+ * paper) could both be 文法日. Class days are counted from a fixed anchor, the
+ * v8.0 release day (Wednesday 2026-12-16), which keeps the track it had under
+ * the old rule, so no learner's day changes under them on the day they update.
+ * With the weekend paper off (`enabled` false) every day is a class day: the
+ * same as the old calendar parity.
  */
-export function trackFor (dayKey = todayKey()) {
-  const days = Math.floor(Date.parse(`${dayKey}T00:00:00Z`) / 86400000)
-  return days % 2 === 0 ? TRACK.A : TRACK.B
+export function trackFor (dayKey = todayKey(), { enabled = true } = {}) {
+  return classDayTrack(dayKey, { enabled }) === 'A' ? TRACK.A : TRACK.B
 }
 
 const LS_KEY = 'ngsl.session'
@@ -301,13 +310,39 @@ export const useSession = defineStore('session', () => {
   /** 再盤一批: the day's count once more, off the pile as it is now. */
   const stockMore = computed(() => Math.min(stockPile.value.length, stockPlan.value))
   /**
-   * @param {number} [n]
+   * v7.4.1 — the batch on the screen, kept with the day: its words in order,
+   * the pile when they were taken (it sizes the spread of a pass, stockDue),
+   * and how each word answered so far was answered ({ [id]: 'pass' | 'miss' }).
+   * The screens are built from it (lib/stockScreen.js, seeded by the learner
+   * and the day), so leaving and coming back — or a reload — shows the same
+   * screen, with the answers already given marked where they were. A word is
+   * never answered twice: progress.stockAnswer writes nothing for a card that
+   * is no longer in the pile.
+   */
+  const stockBatch = computed(() => { rollIfNewDay(); return phase.value.stockBatch || null })
+  /**
+   * @param {number[]} ids
+   * @param {number} pile  the pile's size when they were taken
    * @param {string} [day] the day the screen was opened on (see markDone)
    */
-  function addStock (n = 1, day) {
+  function keepStockBatch (ids, pile, day) {
     rollIfNewDay()
     if (day && day !== phase.value.day) return
-    phase.value = { ...phase.value, stockDone: (phase.value.stockDone || 0) + n }
+    phase.value = { ...phase.value, stockBatch: { ids: [...ids], pile, got: {} } }
+    save()
+  }
+  /**
+   * @param {number} [n]
+   * @param {string} [day] the day the screen was opened on (see markDone)
+   * @param {{ id:number, v:string }} [got] v7.4.1: the answer, kept with the batch it belongs to
+   */
+  function addStock (n = 1, day, got = null) {
+    rollIfNewDay()
+    if (day && day !== phase.value.day) return
+    const next = { ...phase.value, stockDone: (phase.value.stockDone || 0) + n }
+    const b = next.stockBatch
+    if (got && b?.ids?.includes(got.id)) next.stockBatch = { ...b, got: { ...(b.got || {}), [got.id]: got.v } }
+    phase.value = next
     save()
   }
 
@@ -366,8 +401,19 @@ export const useSession = defineStore('session', () => {
     return [...new Set([...newIds.value, ...reviewIds.value, ...answered])].sort((a, b) => a - b)
   })
 
-  /** Today's track, and the phases that belong to it. */
-  const track = computed(() => { rollIfNewDay(); return trackFor(phase.value.day) })
+  /**
+   * Today's track, and the phases that belong to it. v8.0: fixed on the day's first look, once the learner's
+   * settings are in, and kept with the day (lib/exam.js dayTrack) — toggling the weekend paper mid-day recounted
+   * the class days, flipped the track and reopened a finished day. A day saved without one computes it.
+   */
+  const track = computed(() => { rollIfNewDay(); return dayTrack(phase.value, { enabled: exam.value.enabled }) === 'A' ? TRACK.A : TRACK.B })
+  function fixTrack () {
+    rollIfNewDay()
+    if (!settings.loaded || !auth.userId) return
+    const next = withDayTrack(phase.value, { enabled: exam.value.enabled })
+    if (next !== phase.value) { phase.value = next; save() }
+  }
+  watch(() => [settings.loaded, auth.userId, progress.dayKey, phase.value.day, phase.value.track], fixTrack, { immediate: true })
   /**
    * v7.4.0 — the day the app updated, after the periods that come after 影集 were done: the new period would
    * stand in front of them, lock them and reopen a finished day (the same as 盤點 on its update day, fixStock).
@@ -381,7 +427,7 @@ export const useSession = defineStore('session', () => {
   })
   const todayPhases = computed(() => {
     // v7: an exam day (Friday to Sunday) is one paper and nothing else
-    if (examDay.value) return [{ ...EXAM_PHASE, label: exam.value.monthly ? '月考' : EXAM_PHASE.label }]
+    if (examDay.value) return [{ ...EXAM_PHASE, label: exam.value.monthly ? '月考' : EXAM_PHASE.label, minutes: examMinutes(exam.value.monthly) }]
     // v7.3.1: the stock-taking is a period on the days whose plan says so (fixStock) — from the day's first
     // look at the pile to midnight, whatever the pile does meanwhile
     return PHASES.filter(p => (p.track === TRACK.BOTH || p.track === track.value) && (p.key !== 'stock' || stockOn.value) && (p.key !== 'series' || !seriesLate.value))
@@ -398,6 +444,10 @@ export const useSession = defineStore('session', () => {
   watch(() => auth.userId, uid => { seriesLog.value = readLog(seriesKey(uid)) })
   /** The next episode: the first without stars (null when every episode written so far has them). */
   const seriesEpisode = computed(() => nextEpisode(SERIES_INDEX, seriesLog.value))
+  /** v8.0: a new episode may be begun today — none was finished for the first time today (lib/series.js canStartNew) */
+  // v8.0: on the session's clock — the day fixSeries fixes on and noteSeriesFinish logs (todayKey()); progress.dayKey
+  // only ticks every 60 s, so it lagged them for up to a minute after midnight. Read to re-run on the tick.
+  const seriesNewOpen = computed(() => { void progress.dayKey; rollIfNewDay(); return canStartNew(seriesLog.value, phase.value.day) })
   /**
    * The day's episode. Once its period has been opened (fixSeries) it is kept for the day: finished, it has
    * stars and the next one becomes "next" — which must not become today's. One episode a class day.
@@ -405,13 +455,14 @@ export const useSession = defineStore('session', () => {
   const seriesToday = computed(() => {
     rollIfNewDay()
     const id = phase.value.seriesId
-    return (id && SERIES_INDEX.find(e => e.id === id)) || seriesEpisode.value
+    // v8.0: not fixed yet, and a new one was already finished today (from 課本目錄): none today
+    return (id && SERIES_INDEX.find(e => e.id === id)) || (seriesNewOpen.value ? seriesEpisode.value : null)
   })
   /** The period opens: today's episode is fixed for the day. `day`: the day the screen was opened on. */
   function fixSeries (day) {
     rollIfNewDay()
     if (day && day !== phase.value.day) return seriesToday.value
-    if (!phase.value.seriesId && seriesEpisode.value) {
+    if (!phase.value.seriesId && seriesEpisode.value && seriesNewOpen.value) {
       phase.value = { ...phase.value, seriesId: seriesEpisode.value.id }
       save()
     }
@@ -424,6 +475,34 @@ export const useSession = defineStore('session', () => {
   function noteSeriesFinish (id, stars) {
     seriesLog.value = logFinish(readLog(seriesKey(auth.userId)), id, todayKey(), stars)
     writeLog(seriesKey(auth.userId), seriesLog.value)
+  }
+
+  /* ---------------- v7.5: 本期觀察, the coach's note (lib/coachNote.js) ---------------- */
+
+  /**
+   * The newest note the coach left this learner, as read today. Null when there is none, when the table
+   * is not there yet, or when today's read has not been made (or could not be: offline). Kept with the
+   * rest of the day's state, so it is read once a day: a new note comes with an update of the question
+   * bank, not in the middle of a day.
+   */
+  const coachNote = computed(() => { rollIfNewDay(); return phase.value.coach?.note || null })
+  let coachReading = null
+  /** Today's read, unless it has been made. Never rejects; a read that was no answer (offline, the server) is not kept. */
+  function loadCoachNote () {
+    rollIfNewDay()
+    const uid = auth.userId
+    const day = phase.value.day
+    if (!uid || phase.value.coach) return Promise.resolve()
+    const key = `${uid}|${day}`
+    if (coachReading?.key === key) return coachReading.done
+    const done = readCoachNote(supabase, uid, { online: isOnline() }).then(r => {
+      // kept only for the learner and the day it was asked for
+      if (!r.keep || auth.userId !== uid || phase.value.day !== day || phase.value.coach) return
+      phase.value = { ...phase.value, coach: { note: r.note } }
+      save()
+    }).catch(() => {}).finally(() => { if (coachReading?.done === done) coachReading = null })
+    coachReading = { key, done }
+    return done
   }
 
   const grammarPoint = computed(() => runsToday('grammar') ? grammar.todayPoint : null)
@@ -501,7 +580,7 @@ export const useSession = defineStore('session', () => {
     part2Count: part2Count.value,
     pace: pace.value,
     track: track.value,
-    estimatedMinutes: examDay.value ? EXAM_PHASE.minutes : Math.round(fixedMinutes.value + listenMinutes.value),
+    estimatedMinutes: examDay.value ? examMinutes(exam.value.monthly) : Math.round(fixedMinutes.value + listenMinutes.value),
     // v7.3.1: what the home screen shows instead (measured; declared below, after the periods' status)
     shownMinutes: shownMinutes.value
   }))
@@ -604,7 +683,7 @@ export const useSession = defineStore('session', () => {
   }
   /** The day's total: every period that has something in it today, done or not. */
   const shownMinutes = computed(() => examDay.value
-    ? EXAM_PHASE.minutes
+    ? examMinutes(exam.value.monthly)
     : Math.round(phaseStatus.value.filter(p => p.done || !p.empty).reduce((a, p) => a + shownMinutesOf(p, true), 0)))
 
   /**
@@ -616,7 +695,7 @@ export const useSession = defineStore('session', () => {
    * period is already done — it opens the next unit, the next grammar point —
    * so a period finished out of order (or a lesson reopened on the day the
    * pacing rules changed, see fixPace) used to hand off into a period the
-   * learner had finished, and 下一關 by 下一關 the day was done twice.
+   * learner had finished, and 下一節 by 下一節 the day was done twice.
    */
   function nextRoute (key) {
     const list = todayPhases.value
@@ -753,8 +832,9 @@ export const useSession = defineStore('session', () => {
 
   return {
     PHASES, TRACK, phase, newIds, reviewCards, reviewIds, dayWordIds, grammarPoint, essentialUnit, partsUnit, plan,
-    seriesLog, seriesEpisode, seriesToday, fixSeries, noteSeriesOpen, noteSeriesFinish,
-    stockPile, stockDone, stockToday, stockMore, addStock, fixStock, shownMinutesOf,
+    seriesLog, seriesEpisode, seriesNewOpen, seriesToday, fixSeries, noteSeriesOpen, noteSeriesFinish,
+    coachNote, loadCoachNote,
+    stockPile, stockDone, stockToday, stockMore, addStock, fixStock, shownMinutesOf, stockBatch, keepStockBatch,
     exam, examDay,
     learnStarted, newCountLocked, track, todayPhases, runsToday, nextRoute,
     phaseStatus, currentPhase, completedCount, allDone, minutesToday,

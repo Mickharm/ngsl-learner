@@ -14,10 +14,12 @@ import { dayNumber, GAME_BY_ID } from '@/lib/arcade'
 import WordAnatomy from '@/components/WordAnatomy.vue'
 import AudioButton from '@/components/AudioButton.vue'
 import PixelIcon from '@/components/ui/PixelIcon.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import Bowl from '@/components/ui/Bowl.vue'
 import Seal from '@/components/ui/Seal.vue'
-import { gradeOf, weekStart } from '@/lib/exam'
+import { gradeOf, gradeLine, weekStart, examMinutes, nextClassDayWord, GRADE_SEAL_TONE } from '@/lib/exam'
 import { songOfWeek } from '@/lib/series'
+import { notePreview, periodLabel } from '@/lib/coachNote'
 import { todayKey } from '@/stores/progress'
 import SONGS from '@/data/songs'
 
@@ -87,7 +89,9 @@ const META = {
   write: () => '和 AI 角色用英文聊一個情境，最多 5 回合',
   read: () => '讀一篇看得懂的圖文故事，再玩三個小遊戲',
   // v7.4: the day's episode (fixed once its period is opened — session.seriesToday)
-  series: p => (session.seriesToday ? `第 ${session.seriesToday.ep} 集　${session.seriesToday.title_zh}` : p.done ? '今天這一集看完了' : '這一批看完了，下一批在路上'),
+  // v8.0: no episode today because a new one was already finished today (from 課本目錄) — not "the batch is done"
+  series: p => (session.seriesToday ? `第 ${session.seriesToday.ep} 集　${session.seriesToday.title_zh}` : p.done ? '今天這一集看完了'
+    : session.seriesEpisode ? '今天的新一集看過了，下一集明天開放' : '這一批看完了，下一批在路上'),
   play: p => p.empty ? '先學幾個字再來玩' : `${GAME_BY_ID[p.game]?.title || '遊戲'}：用今天的字玩一局`,
   listen: () => `${session.listenCount} 題，只聽不看`,
   summary: () => '看今天的成績'
@@ -110,7 +114,8 @@ function go (p) { if (ready.value && p.unlocked) router.push(p.route) }
 const current = computed(() => session.phaseStatus.find(p => p.current))
 const currentIndex = computed(() => session.phaseStatus.findIndex(p => p.current))
 const ORDINAL = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
-const ICON = { stock: 'bento', review: 'cards', learn: 'sprout', parts: 'puzzle', grammar: 'brush', essentials: 'book', write: 'talk', read: 'scroll', series: 'tv', play: 'dango', listen: 'ear', summary: 'matcha', exam: 'seal' }
+// v8: the lesson icon set, by meaning (components/ui/PixelIcon.vue)
+const ICON = { stock: 'drawer', review: 'cards', learn: 'sprout', parts: 'puzzle', grammar: 'brush', essentials: 'book', write: 'talk', read: 'picturebook', series: 'tv', play: 'kendama', listen: 'headphones', summary: 'scroll', exam: 'seal' }
 const total = computed(() => session.todayPhases.length)
 const doneShare = computed(() => (total.value ? session.completedCount / total.value : 0))
 
@@ -129,6 +134,8 @@ const week = computed(() => {
   })
 })
 const exam = computed(() => session.exam)
+/** 明天, or 下星期一 on a Thursday (the next day is the paper) — lib/exam.js nextClassDayWord */
+const nextDay = computed(() => nextClassDayWord(progress.now, { enabled: exam.value.enabled }))
 const examGrade = computed(() => (exam.value.done ? gradeOf(exam.value.done.pct) : null))
 const greeting = computed(() => {
   const h = new Date(progress.now).getHours()
@@ -137,6 +144,17 @@ const greeting = computed(() => {
 
 /** v7.4: the song of the week — not a period; a quiet card under the timetable (views/SongView.vue). */
 const song = computed(() => songOfWeek(SONGS, progress.dayKey || todayKey()))
+
+/**
+ * v7.5: 本期觀察 — the coach's note for the period: its title and first lines, the whole of it one tap
+ * away (views/CoachView.vue). Read once a day and kept with the day (session.loadCoachNote): a look at
+ * this screen asks only while today has not been read, and so does coming back online. No note, no
+ * table yet, offline: no card, and never an error.
+ */
+const coach = computed(() => session.coachNote)
+const coachPreview = computed(() => notePreview(coach.value?.body))
+const lookForNote = () => { session.loadCoachNote() }
+watch(() => [auth.userId, progress.dayKey], lookForNote, { immediate: true })
 
 /** One word part a day: a course example, preferring words already met. */
 const wotd = computed(() => {
@@ -152,11 +170,15 @@ const wotd = computed(() => {
 onMounted(() => {
   session.rollIfNewDay()
   session.startClock()
+  window.addEventListener('online', lookForNote)
 })
 // a learner with an empty deck and no placement yet: decided once the deck has
 // loaded (on mount it usually has not, and the check never ran again)
 watch(needsPlacement, v => { if (v) router.replace('/setup') }, { immediate: true })
-onUnmounted(() => session.stopClock())
+onUnmounted(() => {
+  session.stopClock()
+  window.removeEventListener('online', lookForNote)
+})
 </script>
 
 <template>
@@ -186,11 +208,11 @@ onUnmounted(() => session.stopClock())
         <div class="now__text">
           <p class="now__n zh">{{ exam.monthly ? '月考' : '週考' }}　已交卷</p>
           <h2 class="now__t"><span class="fig">{{ exam.done.pct }}</span><small class="zh">分</small></h2>
-          <p class="now__m zh">{{ examGrade.line }}</p>
+          <p class="now__m zh">{{ gradeLine(exam.done.pct, !!exam.done.monthly) }}</p>
         </div>
-        <Seal :text="examGrade.seal" tone="red" :size="84" />
+        <Seal :text="examGrade.seal" :tone="GRADE_SEAL_TONE" :size="84" />
       </div>
-      <p class="now__rest zh">星期五到日不用複習。星期一照常上課，錯的題目會先回來。</p>
+      <p class="now__rest zh">星期五到日不用複習，星期一照常上課。</p>
       <RouterLink to="/stats" class="btn btn--ghost btn--block zh">看歷次成績</RouterLink>
     </section>
     <section v-else-if="session.examDay && current" class="now">
@@ -203,7 +225,7 @@ onUnmounted(() => session.stopClock())
         <Seal text="試" tone="ink" :size="76" />
       </div>
       <button class="btn btn--primary btn--block now__go zh" :disabled="!ready" @click="go(current)">
-        <span>{{ ready ? '開始作答' : '載入中…' }}</span><span v-if="ready" class="now__min">約 20 分鐘</span>
+        <span>{{ ready ? '開始作答' : '載入中…' }}</span><span v-if="ready" class="now__min">約 {{ examMinutes(exam.monthly) }} 分鐘</span>
       </button>
     </section>
     <section v-else-if="session.examDay" class="now now--done">
@@ -218,7 +240,7 @@ onUnmounted(() => session.stopClock())
         <div class="now__text">
           <p class="now__n zh">{{ total }} 節都上完了</p>
           <h2 class="now__t zh">今天到這裡</h2>
-          <p class="now__m zh">複習量已經排到明天。想再練，下面每一節都可以重上。</p>
+          <p class="now__m zh">複習量已經排到{{ nextDay }}。想再練，下面每一節都可以重上。</p>
         </div>
         <Bowl :level="1" :size="92"><b class="fig bowl__n">{{ total }}/{{ total }}</b></Bowl>
       </div>
@@ -247,12 +269,12 @@ onUnmounted(() => session.stopClock())
     <!-- ============ this week ============ -->
     <section class="week card" aria-label="這一週">
       <div v-for="d in week" :key="d.label" class="wk" :class="{ 'wk--done': d.done, 'wk--today': d.today, 'wk--missed': d.past && !d.done }">
-        <span class="wk__dot"><svg v-if="d.done" viewBox="0 0 24 24"><path d="M6.5 12.5l3.6 3.6 7.4-7.6" /></svg></span>
+        <span class="wk__dot" />
         <span class="wk__l zh">{{ d.label }}</span>
       </div>
       <span class="week__sep" aria-hidden="true" />
       <RouterLink to="/exam" class="wk wk--exam" :class="{ 'wk--done': !!exam.done, 'wk--today': session.examDay && !exam.done }">
-        <Seal v-if="exam.done" :text="examGrade.seal" tone="red" :size="30" />
+        <Seal v-if="exam.done" :text="examGrade.seal" :tone="GRADE_SEAL_TONE" :size="30" />
         <span v-else class="wk__dot wk__dot--exam zh">考</span>
         <span class="wk__l zh">五六日</span>
       </RouterLink>
@@ -272,7 +294,7 @@ onUnmounted(() => session.stopClock())
           :class="{ 'step--done': p.done, 'step--current': p.current, 'step--locked': !p.unlocked, 'step--empty': p.empty && !p.done, 'step--two': p.key === 'stock' }"
         >
           <button class="step__btn" :disabled="!p.unlocked || !ready" @click="go(p)">
-            <span class="step__n" aria-hidden="true"><PixelIcon :name="ICON[p.key] || 'book'" :scale="2" /></span>
+            <span class="step__n" aria-hidden="true"><PixelIcon :name="ICON[p.key] || 'book'" /></span>
             <span class="step__body">
               <span class="step__label zh">{{ p.label }}</span>
               <span class="step__meta zh">{{ META[p.key]?.(p) }}</span>
@@ -290,10 +312,23 @@ onUnmounted(() => session.stopClock())
 
     <!-- v7.4: the song of the week, quietly: something to look forward to, not something to do -->
     <RouterLink v-if="song" to="/song" class="songcard zh">
-      <span class="songcard__k">本週一歌</span>
-      <span class="songcard__t"><span class="songcard__en">{{ song.title }}</span> — {{ song.artist }}</span>
-      <svg class="songcard__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      <PixelIcon name="radio" class="songcard__ic" />
+      <span class="songcard__body">
+        <span class="songcard__k">本週一歌</span>
+        <span class="songcard__t"><span class="songcard__en">{{ song.title }}</span> — {{ song.artist }}</span>
+      </span>
+      <UiIcon name="chevR" tight class="songcard__go" />
     </RouterLink>
+
+    <!-- v7.5: 本期觀察, the coach's note for the period (no note, no table yet, offline: no card) -->
+    <section v-if="coach" class="coach">
+      <div class="sec__head"><h2 class="sec__t">本期觀察</h2><span class="coach__date zh">{{ periodLabel(coach.period) }}</span></div>
+      <RouterLink to="/coach" class="coach__card card">
+        <span class="coach__t zh">{{ coach.title }}</span>
+        <span class="coach__p zh">{{ coachPreview }}</span>
+        <span class="coach__more zh">看全部</span>
+      </RouterLink>
+    </section>
 
     <!-- one word part a day -->
     <section v-if="wotd" class="wotd">
@@ -312,15 +347,15 @@ onUnmounted(() => session.stopClock())
       <div class="sec__head"><h2 class="sec__t">{{ session.examDay ? '想多練一點' : '下課玩一下' }}</h2><RouterLink to="/games" class="sec__link zh">全部遊戲</RouterLink></div>
       <div class="play__row">
         <RouterLink to="/games/wordle" class="pl">
-          <span class="pl__i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" fill="currentColor" /></svg></span>
+          <span class="pl__i" aria-hidden="true"><UiIcon name="grid" /></span>
           <span class="pl__t zh">每日猜字</span><span class="pl__s zh">五個字母，六次機會</span>
         </RouterLink>
         <RouterLink to="/games/rain" class="pl">
-          <span class="pl__i" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4.5c2 3 3 4.8 3 6.4a3 3 0 0 1-6 0c0-1.6 1-3.4 3-6.4z" /><path d="M16.5 10c2 3 3 4.8 3 6.4a3 3 0 0 1-6 0c0-1.6 1-3.4 3-6.4z" /></svg></span>
+          <span class="pl__i" aria-hidden="true"><UiIcon name="drop" /></span>
           <span class="pl__t zh">單字雨</span><span class="pl__s zh">落地前點出意思</span>
         </RouterLink>
         <RouterLink to="/games/builder" class="pl">
-          <span class="pl__i" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="12" width="8" height="7.5" rx="2" /><rect x="12.5" y="12" width="8" height="7.5" rx="2" /><rect x="8" y="4.5" width="8" height="7.5" rx="2" /></svg></span>
+          <span class="pl__i" aria-hidden="true"><UiIcon name="blocks" /></span>
           <span class="pl__t zh">零件積木</span><span class="pl__s zh">60 秒拼字</span>
         </RouterLink>
       </div>
@@ -377,8 +412,13 @@ onUnmounted(() => session.stopClock())
 .hero__meta { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); padding: 0 4px; }
 .hero__date { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); }
 .hero .page-title { font-size: 2.25rem; line-height: 1.1; }
-/* room for the temple, the pagoda and the deer between the title and the card */
-.hero__sky { height: 132px; }
+/* v8.0: under a dark sky (PixelScene sets :root[data-night]) the date and title are paper-white; under
+   a mid-grey dusk sky (:root[data-dusk]) the date takes the title's full ink */
+:root[data-night] .hero__date, :root[data-night] .hero .page-title { color: #F6F0E2; text-shadow: 0 1px 2px rgba(20, 24, 48, 0.45); }
+:root[data-dusk] .hero__date { color: var(--ink); }
+/* room for the temple, the pagoda and the deer between the title and the card;
+   on a short screen 60 pt less, as the scene itself moves up (PixelScene sceneTop) */
+.hero__sky { height: calc(236px + clamp(-60px, (100dvh - 844px) / 2, 0px)); }
 
 .lvl { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0; padding: 7px 14px 6px; border-radius: 18px; }
 .lvl__badge { font-size: var(--step-0); line-height: 1.1; }
@@ -401,7 +441,7 @@ onUnmounted(() => session.stopClock())
 .now__t small { font-size: var(--step-0); font-weight: 600; color: var(--ink-2); margin-left: 4px; }
 .now__m { font-size: var(--step--1); color: var(--ink-2); line-height: 1.55; margin-top: 6px; }
 .now__rest { font-size: var(--step--1); color: var(--jade); font-weight: 600; line-height: 1.55; }
-.now .btn { min-height: 56px; font-size: var(--step-1); }
+.now .btn { --h: 56px; font-size: var(--step-1); }
 .now__go { justify-content: space-between; padding: 0 var(--sp-5) 0 var(--sp-6); }
 .now__min { font-size: var(--step--1); font-weight: 500; opacity: 0.8; }
 /* v7.0.1: the count and its unit on two clear lines (Safari set 節 into the foot of the 8) */
@@ -410,12 +450,16 @@ onUnmounted(() => session.stopClock())
 
 /* ---- the week ---- */
 .week { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 12px var(--sp-4) 10px; }
+/* no corner leaf on the week strip: it sat on the 考 circle */
+.week.card::after { content: none; }
 .wk { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 34px; }
-.wk__dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 1px 2px rgba(58, 46, 38, 0.16), inset 0 0 0 1px var(--rule); background: var(--surface-2); }
-.wk__dot svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
-.wk--done .wk__dot { background: var(--green); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 3px 6px -3px rgba(105, 124, 67, 0.7); }
+.wk__dot { color: #fff; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 1px 2px rgba(58, 46, 38, 0.16), inset 0 0 0 1px var(--rule); background: var(--surface-2); }
+/* v8: a day done gets the teacher's red brush circle (multiply, like ink) */
+.wk--done .wk__dot { background: url('@/assets/art/objects/mark-circle.webp') center / 112% 112% no-repeat; box-shadow: none; mix-blend-mode: multiply; }
 .wk--today .wk__dot { box-shadow: inset 0 0 0 2px var(--ink); background: transparent; }
-.wk--today.wk--done .wk__dot { background: var(--green); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 0 0 2px var(--surface-solid), 0 0 0 3.5px var(--ink); }
+/* today, once answered: the red circle stays (the rule above comes later and would blank it) */
+.wk--today.wk--done .wk__dot { box-shadow: none; background: url('@/assets/art/objects/mark-circle.webp') center / 112% 112% no-repeat; }
+.wk--today.wk--done .wk__l { color: var(--ink); }
 .wk--missed .wk__dot { background: transparent; box-shadow: inset 0 0 0 1px var(--rule-strong); }
 .wk__l { font-size: 11px; font-weight: 600; color: var(--ink-3); }
 .wk--today .wk__l { color: var(--ink); }
@@ -453,14 +497,27 @@ onUnmounted(() => session.stopClock())
 .sec__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-3); padding: 0 4px; }
 
 /* ---- the song of the week: a quiet line, not a card that asks for anything ---- */
-.songcard { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: calc(var(--sp-2) * -1); padding: 12px 14px 12px 18px; border-radius: var(--r-control); background: var(--surface); box-shadow: var(--rim); transition: transform 0.4s var(--spring); }
+.songcard { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: calc(var(--sp-2) * -1); padding: 10px 14px 10px 16px; border-radius: var(--r-control); background: url('@/assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7; box-shadow: inset 0 0 0 0.75px rgba(192, 150, 63, 0.7), 0 6px 14px -10px rgba(58, 46, 38, 0.4); transition: transform 0.4s var(--spring); }
 .songcard:active { transform: scale(0.98); }
-.songcard__k { font-size: var(--step--2); font-weight: 700; color: var(--ink-2); background: var(--gold-wash); padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.songcard__k { display: inline-flex; align-items: center; gap: 6px; font-size: var(--step--2); font-weight: 700; color: var(--ink-2); white-space: nowrap; }
 /* title and artist whole: a long name takes a second line rather than being cut */
 .songcard__t { min-width: 0; font-size: var(--step--1); color: var(--ink-2); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .songcard__en { font-family: var(--font-word); font-weight: 600; color: var(--ink); }
-.songcard__go { width: 16px; height: 16px; color: var(--ink-3); }
+.songcard__body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.songcard__go { color: var(--ink-3); }
 .sec__link { font-size: var(--step--1); color: var(--pen); font-weight: 600; }
+
+/* ---- v7.5: 本期觀察 — its title and first three lines; the whole card opens it ---- */
+.coach__date { font-size: var(--step--1); color: var(--ink-2); }
+/* the heading and its date sit on the scenery (the pagoda): a paper halo, and the date a small paper tab, as the login kicker */
+.coach .sec__t, .coach__date { text-shadow: 0 0 6px rgba(250, 246, 236, 0.95), 0 0 2px rgba(250, 246, 236, 0.9); }
+.coach .sec__t, .coach__date { padding: 1px 10px; border-radius: 999px; background: rgba(250, 246, 236, 0.86); box-shadow: 0 0 0 1px rgba(192, 150, 63, 0.35); }
+.coach .sec__t { padding: 2px 12px; margin-left: -4px; }
+.coach__card { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-4) var(--sp-5); transition: transform 0.4s var(--spring); }
+.coach__card:active { transform: scale(0.98); }
+.coach__t { font-weight: 700; font-size: var(--step-0); line-height: 1.45; }
+.coach__p { font-size: var(--step--1); color: var(--ink-2); line-height: 1.75; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.coach__more { align-self: flex-end; font-size: var(--step--1); font-weight: 600; color: var(--pen); }
 
 .wotd__body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-4) var(--sp-4); }
 .wotd__more { font-size: var(--step--1); color: var(--pen); align-self: center; font-weight: 600; }
@@ -469,7 +526,6 @@ onUnmounted(() => session.stopClock())
 .pl { display: flex; flex-direction: column; gap: 2px; padding: 14px 12px 12px; min-height: 116px; border-radius: 20px; transition: transform 0.4s var(--spring); }
 .pl:active { transform: scale(0.96); }
 .pl__i { width: 38px; height: 38px; border-radius: var(--r-inset); display: grid; place-items: center; margin-bottom: 8px; background: var(--pen-wash); color: var(--pen); }
-.pl__i svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .pl__t { font-weight: 700; font-size: var(--step--1); }
 .pl__s { font-size: var(--step--2); color: var(--ink-2); line-height: 1.4; }
 

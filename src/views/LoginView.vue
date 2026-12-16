@@ -96,12 +96,12 @@ async function submit () {
 
     <div v-else class="login__inner">
       <!-- the scenery shows through here -->
-      <div class="login__sky" aria-hidden="true" />
+      <div class="login__sky" :class="{ 'login__sky--short': picked }" aria-hidden="true" />
 
       <section class="brand">
         <p class="brand__kicker zh">每天一點點的</p>
         <h1 class="brand__title"><span class="staff brand__staff">English</span></h1>
-        <p class="brand__sub zh">高頻 2801 字・文法・聽力，星期一到四上課，五到日一張考卷</p>
+        <p v-if="!picked" class="brand__sub zh">高頻 2801 字・文法・聽力・一到四上課・五到日考卷</p>
       </section>
 
       <!-- ---------- who is it ---------- -->
@@ -118,7 +118,7 @@ async function submit () {
       <!-- ---------- password ---------- -->
       <form v-else class="form card" @submit.prevent="submit">
         <header class="who__head">
-          <PixelFace :who="picked.avatar" :size="52" />
+          <PixelFace :who="picked.avatar" :size="58" />
           <div class="who__meta">
             <div class="who__hi">{{ picked.name }}</div>
             <div class="who__mail">{{ picked.email }}</div>
@@ -132,7 +132,7 @@ async function submit () {
           <label class="label" for="pw">密碼</label>
           <input
             id="pw" ref="pwField" v-model="password" class="input" type="password"
-            :autocomplete="mode === 'signup' ? 'new-password' : 'current-password'" placeholder="至少 6 個字元" required minlength="6"
+            :autocomplete="mode === 'signup' ? 'new-password' : 'current-password'" :placeholder="mode === 'signup' ? '至少 6 個字元' : ''" required minlength="6"
           >
         </div>
 
@@ -178,26 +178,30 @@ async function submit () {
   display: flex; justify-content: center;
   padding: calc(env(safe-area-inset-top) + var(--sp-4)) var(--sp-5) calc(env(safe-area-inset-bottom) + 190px);
 }
-.login__inner { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--sp-5); }
-/* room for the temple and the pagoda above the words */
-.login__sky { height: 232px; margin-bottom: calc(var(--sp-4) * -1); }
+.login__inner { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--sp-3); }
+/* room for the temple, the pagoda and the deer above the words; less on a short screen, as the scene moves up with it.
+   v8.0: 24 pt less than before, and the name cards tighter, so the cards end above the characters' fog (≤ 600 pt on an 844 pt screen) */
+.login__sky { height: calc(274px + clamp(-60px, (100dvh - 844px) / 2, 0px)); margin-bottom: calc(var(--sp-4) * -1); }
+/* the password step is a taller card than the names: 125 pt less sky and no subtitle (it would sit on the
+   temple), so 進入 and the note under the toggle stand above the characters' fog, on a 667 pt screen too (v8.0 QA) */
+.login__sky--short { height: calc(149px + clamp(-60px, (100dvh - 844px) / 2, 0px)); }
 
 .brand { display: flex; flex-direction: column; gap: 4px; }
-.brand__kicker { font-size: var(--step-0); font-weight: 600; color: var(--ink-2); }
+/* on a short screen the words start on the scene's grass: a breath of paper around them */
+.brand__kicker, .brand__sub { text-shadow: 0 0 6px rgba(250, 246, 236, 0.95), 0 0 2px rgba(250, 246, 236, 0.9); }
+/* the kicker sits on the scene's torii and grass: a small paper tab under it, not only a halo */
+.brand__kicker { font-size: var(--step-0); font-weight: 600; color: var(--ink-2); align-self: flex-start; padding: 1px 10px; border-radius: 999px; background: rgba(250, 246, 236, 0.86); box-shadow: 0 0 0 1px rgba(192, 150, 63, 0.35); }
 .brand__title { line-height: 1; }
 .brand__staff { font-size: clamp(2.7rem, 13vw, 3.4rem); font-weight: 700; }
-.brand__sub { font-size: var(--step--1); color: var(--ink-2); margin-top: 6px; line-height: 1.6; }
+/* one line: the name cards above the characters' fog (v8.0) */
+.brand__sub { font-size: var(--step--1); color: var(--ink-2); margin-top: 2px; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.pick { display: flex; flex-direction: column; gap: var(--sp-3); }
+.pick { display: flex; flex-direction: column; gap: var(--sp-2); }
 .pick__label { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); }
 .pick__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
-.book { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: var(--sp-4) var(--sp-2) var(--sp-4); border-radius: var(--radius-xl); transition: transform 0.45s var(--spring); }
+.book { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--sp-3) var(--sp-2); border-radius: var(--radius-xl); transition: transform 0.45s var(--spring); }
 .book:active { transform: scale(0.96); }
 .book__name { font-family: var(--font-word); font-size: var(--step-2); font-weight: 700; }
-.book--blue { --tint: rgba(91, 123, 168, 0.1); }
-.book--pink { --tint: rgba(213, 138, 144, 0.12); }
-.book--yellow { --tint: rgba(196, 154, 60, 0.12); }
-.book { background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(162deg, rgba(255, 253, 249, 0.94), rgba(255, 251, 244, 0.82)); }
 
 .form { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); }
 .who__head { display: flex; align-items: center; gap: var(--sp-3); }

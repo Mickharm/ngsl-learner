@@ -11,6 +11,7 @@ import { songOfWeek, earlierSongs, songOpen, songsKey, readLog, writeLog, answer
 import SessionHeader from '@/components/SessionHeader.vue'
 import AudioButton from '@/components/AudioButton.vue'
 import PhraseCard from '@/components/PhraseCard.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * v7.4 — 每週一歌: not a period, something to look forward to on the home screen. One song a week (data/
@@ -66,7 +67,7 @@ onUnmounted(() => stopSpeaking())
 
 <template>
   <div class="view">
-    <SessionHeader title="每週一歌" exit-to="/" />
+    <SessionHeader :title="song === thisWeek ? '本週一歌' : '之前的歌'" exit-to="/" />
 
     <main v-if="song" class="shell song">
       <section class="sg card">
@@ -75,7 +76,7 @@ onUnmounted(() => stopSpeaking())
         <p class="sg__by">{{ song.artist }}<span v-if="song.year" class="sg__year num">{{ song.year }}</span></p>
         <a class="btn btn--primary btn--block sg__go zh" :href="song.link.url" target="_blank" rel="noopener noreferrer">
           到 YouTube 看官方影片
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+          <UiIcon name="external" tight />
         </a>
         <p class="sg__fine zh">{{ song.public_domain ? '這首歌的詞曲已經是公有領域；影片裡的錄音仍有版權，所以用連結。' : '歌詞與錄音的版權屬於原作者，這裡不收錄；連結會開啟 YouTube。' }}</p>
       </section>
@@ -153,7 +154,6 @@ onUnmounted(() => stopSpeaking())
 .sg__by { font-size: var(--step-0); color: var(--ink-2); }
 .sg__year { margin-left: 10px; color: var(--ink-3); font-size: var(--step--1); }
 .sg__go { margin-top: var(--sp-3); }
-.sg__go svg { width: 18px; height: 18px; }
 .sg__fine { font-size: var(--step--2); color: var(--ink-3); line-height: 1.6; margin-top: 4px; max-width: 32ch; }
 .sg__intro { font-size: var(--step--1); color: var(--ink-2); line-height: 1.8; padding: 0 4px; }
 

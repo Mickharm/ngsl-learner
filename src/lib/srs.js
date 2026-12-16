@@ -239,15 +239,30 @@ export function previewIntervals (card, now = Date.now()) {
 
 export function formatDelay (ms) {
   const mins = ms / MIN
-  if (mins < 1) return '<1 分'
-  if (mins < 60) return `${Math.round(mins)} 分`
+  if (mins < 1) return '不到 1 分鐘'
+  if (Math.round(mins) < 60) return `${Math.round(mins)} 分鐘`
   const hours = mins / 60
-  if (hours < 24) return `${Math.round(hours)} 時`
+  // 23.5 hours and up is a day (it said "24 時")
+  if (Math.round(hours) < 24) return `${Math.round(hours)} 小時`
   const days = hours / 24
   if (days < 30) return `${Math.round(days)} 天`
   const months = days / 30
   if (months < 12) return `${months.toFixed(months < 2 ? 1 : 0)} 月`
   return `${(days / 365).toFixed(1)} 年`
+}
+
+/**
+ * When a card comes back, by the calendar (v8.0 QA — the word list said "24 時" and "<1 分"): 今天複習,
+ * 明天複習, 3 天後, 2 個月後.
+ */
+export function formatDue (dueAt, now = Date.now()) {
+  const day = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime() }
+  const n = Math.round((day(dueAt) - day(now)) / 86400000)
+  if (n <= 0) return '今天複習'
+  if (n === 1) return '明天複習'
+  if (n < 30) return `${n} 天後`
+  if (n < 365) return `${Math.round(n / 30)} 個月後`
+  return `${(n / 365).toFixed(1)} 年後`
 }
 
 /**

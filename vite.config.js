@@ -44,13 +44,17 @@ export default defineConfig({
       // v7.0.5: src/lib/updater.js registers the worker itself and decides
       // when the page reloads into a new build (not in the middle of a lesson)
       injectRegister: false,
-      includeAssets: ['icons/*.png'],
+      // v8: the painted icon (final/appicon). The big manifest icons are for the system to fetch at install,
+      // not for the precache (half a megabyte nobody's page needs)
+      includeAssets: ['icons/favicon-16.png', 'icons/favicon-32.png', 'icons/apple-touch-icon-180.png'],
+      includeManifestIcons: false,
       manifest: {
         name: 'NGSL Learner',
         short_name: 'NGSL',
         description: 'NGSL 2801 單字 · 文法 · 閱讀 每日闖關',
         theme_color: '#FBF6EC',
-        background_color: '#F6F0E4',
+        // the launch screen: the icon's black lacquer
+        background_color: '#200703',
         display: 'standalone',
         orientation: 'portrait',
         scope: '/ngsl-learner/',
@@ -58,12 +62,12 @@ export default defineConfig({
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,json,woff2}'],
-        globIgnores: ['version.json'],
+        globPatterns: ['**/*.{js,css,html,png,webp,svg,json,woff2}'],
+        globIgnores: ['version.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         // Without these, a redeploy keeps serving the previous build until the
         // user closes every tab — which on an iPhone home-screen app is

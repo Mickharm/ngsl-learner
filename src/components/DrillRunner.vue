@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import AudioButton from './AudioButton.vue'
 import { matchesAnswer, worthJudging } from '@/lib/answer'
-import { judgeSentence } from '@/lib/gemini'
+import { judgeSentence, learnerMessage } from '@/lib/gemini'
 import { useSettings } from '@/stores/settings'
 import { scramble, hashSeed } from '@/lib/game'
 
@@ -19,7 +19,7 @@ const props = defineProps({
   /** Shown above the question, e.g. the unit title. */
   label: { type: String, default: '' }
 })
-const emit = defineEmits(['done', 'exit', 'miss'])
+const emit = defineEmits(['done', 'exit', 'miss', 'step'])
 
 const settings = useSettings()
 
@@ -31,7 +31,11 @@ const judging = ref(false)
 const results = ref([])
 
 const drill = computed(() => props.drills[index.value] || null)
+/** v8.0 QA: the page header shows which drill this is (1-based) — the index is otherwise private */
+watch(index, i => emit('step', i + 1), { immediate: true })
 const correctCount = computed(() => results.value.filter(Boolean).length)
+/** v8.0: the tally shows from the first answer — before it, 「答對 0 / 0」 */
+const answeredCount = computed(() => results.value.filter(r => r !== undefined).length)
 
 /* ---- order ---- */
 const built = ref([])
@@ -136,7 +140,7 @@ async function settleFreeText (learner, { task, targetError = '' }) {
     }
     record(!!r.correct)
   } catch (e) {
-    verdict.value = { correct: false, source: 'local', explain: `AI 批改連線失敗（${e.message}），改用嚴格比對。` }
+    verdict.value = { correct: false, source: 'local', explain: `AI 批改沒有完成（${learnerMessage(e)}），改用嚴格比對。` }
     record(false)
   } finally {
     judging.value = false
@@ -168,7 +172,7 @@ const TYPE_LABEL = { choice: '選擇題', correct: '找出錯誤', order: '句�
     <div class="dr__top">
       <span class="chip chip--plain">{{ TYPE_LABEL[drill.type] || '練習' }}</span>
       <span v-if="drill.generated" class="chip chip--violet">AI 出題</span>
-      <span class="dr__count num">{{ correctCount }} / {{ results.filter(r => r !== undefined).length }}</span>
+      <span v-if="answeredCount" class="dr__count zh">答對 <span class="num">{{ correctCount }} / {{ answeredCount }}</span></span>
     </div>
 
     <!-- choice -->
@@ -278,7 +282,7 @@ const TYPE_LABEL = { choice: '選擇題', correct: '找出錯誤', order: '句�
       </div>
     </Transition>
 
-    <button class="btn btn--quiet btn--sm dr__exit zh" @click="emit('exit')">離開</button>
+    <button class="btn btn--quiet btn--sm dr__exit zh" @click="emit('exit')">回到說明</button>
   </div>
 </template>
 

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onUnmounted } from 'vue'
 import { supabase } from '@/lib/supabase'
-import { generateDialogue } from '@/lib/gemini'
+import { generateDialogue, learnerMessage } from '@/lib/gemini'
 import { useSettings } from '@/stores/settings'
 import { useAuth } from '@/stores/auth'
 import { useWords } from '@/stores/words'
@@ -32,7 +32,7 @@ const SCENES = [
   { key: 'pharmacy', icon: '💊', label: '藥局', prompt: '在藥局描述不舒服的症狀、買成藥' },
   { key: 'lost', icon: '🎒', label: '東西掉了', prompt: '行李或錢包遺失，到服務台求助報案' },
   { key: 'sim', icon: '📱', label: '辦網路卡', prompt: '在電信櫃檯辦 SIM 卡或 eSIM、詢問流量' },
-  { key: 'atm', icon: '🏧', label: '換匯提款', prompt: '在銀行或匯兌處換錢、詢問手續費' },
+  { key: 'atm', icon: '💱', label: '換匯', prompt: '在銀行或匯兌處換錢、詢問手續費' },
   { key: 'tickets', icon: '🎟️', label: '買門票', prompt: '在景點售票口買票、詢問開放時間' },
   { key: 'smalltalk', icon: '💬', label: '閒聊', prompt: '和旅途中認識的人閒聊，介紹自己來自台灣' },
   { key: 'business', icon: '💼', label: '出差會面', prompt: '出差時與海外同事初次見面、簡短自我介紹' },
@@ -89,7 +89,7 @@ async function openScene (scene) {
       }, { onConflict: 'user_id,scene_key' }).then(() => {}, () => {})
     }
   } catch (e) {
-    errMsg.value = e?.message || '產生對話時發生錯誤'
+    errMsg.value = learnerMessage(e, '產生對話時發生錯誤')
   } finally {
     loading.value = false
   }
@@ -129,7 +129,7 @@ onUnmounted(() => { playing.value = false; stopSpeaking() })
   <main class="shell travel">
     <template v-if="!active">
       <header class="travel__head">
-        <h1 class="page-title zh">旅遊情境會話</h1>
+        <h1 class="page-title zh">旅遊會話</h1>
         <p class="travel__sub zh">
           20 個出國真的會用到的場景。每個對話會用上你最近學過的單字，生成一次之後就存起來，沒網路也能看。
         </p>

@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import AudioButton from '@/components/AudioButton.vue'
 import { CAUSES, LEECH_AT } from '@/lib/explain'
+import UiIcon from '@/components/ui/UiIcon.vue'
+import { keepAffix } from '@/lib/format'
 
 /**
  * Why an answer was wrong, laid out (v7). The sheet after a miss, the exam's
@@ -85,7 +87,7 @@ const colloc = computed(() => props.fb.colloc?.[0] || null)
       </table>
     </details>
 
-    <p v-if="usage" class="why__line zh"><span class="why__k">用法</span>{{ usage }}</p>
+    <p v-if="usage" class="why__line zh"><span class="why__k">用法</span>{{ keepAffix(usage) }}</p>
     <p v-if="fb.hook && fb.cause" class="why__line zh"><span class="why__k">記法</span>{{ fb.hook }}</p>
     <p v-if="colloc && fb.cause && !compact" class="why__line">
       <span class="why__k zh">搭配</span><b class="en">{{ colloc.en }}</b><span class="zh dim">　{{ colloc.zh }}</span>
@@ -99,7 +101,7 @@ const colloc = computed(() => props.fb.colloc?.[0] || null)
       <template v-else><i /><i /><i /></template>
     </div>
     <button v-else-if="canAsk" class="tutor-ask zh" @click="$emit('ask')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.8c0 1.6-2.4 2-2.4 3.4M12 16.6v.1" /></svg>
+      <UiIcon name="ask" tight />
       還是不懂？問老師
     </button>
 
@@ -159,7 +161,6 @@ const colloc = computed(() => props.fb.colloc?.[0] || null)
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 .tutor-ask { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--pen-wash); color: var(--pen); font-size: var(--step--1); font-weight: 600; }
-.tutor-ask svg { width: 16px; height: 16px; }
 
 .why__n { font-size: var(--step--2); color: var(--ink-3); }
 .why__n--leech { color: var(--redpen); font-weight: 600; }

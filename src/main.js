@@ -11,6 +11,11 @@ import { setTutorKey } from './lib/tutor'
 import { useSettings } from './stores/settings'
 import { useToast } from './stores/toast'
 import { useProgress } from './stores/progress'
+import lacquerNormal from './assets/art/objects/lacquer-pill-normal.webp'
+import lacquerPressed from './assets/art/objects/lacquer-pill-pressed.webp'
+
+// v8.0: the lacquer of the main button is asked for before the first page, so no button is ever painted without it
+for (const url of [lacquerNormal, lacquerPressed]) { const im = new Image(); im.decoding = 'async'; im.src = url }
 
 const app = createApp(App)
 app.use(createPinia())

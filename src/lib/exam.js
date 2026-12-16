@@ -52,6 +52,57 @@ const EXAM_FROM = 4
 export function isExamDay (now = Date.now()) { return EXAM_DAYS.includes(new Date(now).getDay()) }
 export function isLastClassDay (now = Date.now()) { return new Date(now).getDay() === LAST_CLASS_DAY }
 
+/**
+ * The next class day, as the learner would say it (v8.0 QA): 明天 from Sunday to Wednesday; on Thursday the
+ * next day is the paper and class resumes on Monday — 下星期一; on Friday and Saturday 星期一. With the paper
+ * switched off (`enabled` false) every day is a class day: always 明天.
+ */
+export function nextClassDayWord (now = Date.now(), { enabled = true } = {}) {
+  if (!enabled) return '明天'
+  const d = new Date(now).getDay()
+  return d === LAST_CLASS_DAY ? '下星期一' : d === 5 || d === 6 ? '星期一' : '明天'
+}
+
+/**
+ * v8.0 — the day's track (session.js trackFor), 'A' (文法日) or 'B', alternating by CLASS day: by calendar
+ * parity a Thursday and the Monday after it could both be A. Class days are counted from a fixed anchor, the
+ * v8.0 release day (Wednesday 2026-12-16), which keeps the track it had under the calendar parity (B), so no
+ * learner's day changes under them on the day they update. A class day is Monday to Thursday, or any day with
+ * the weekend paper off (`enabled` false) — then this is the old calendar parity exactly. A day of the paper
+ * keeps the track of the class day before it (it has no tracks: it is the paper).
+ */
+export const TRACK_ANCHOR = '2026-12-16'
+const dayNumber = key => Math.floor(Date.parse(`${key}T00:00:00Z`) / 86400000)
+const isClassDayNumber = (n, enabled) => !enabled || !EXAM_DAYS.includes(new Date(n * 86400000).getUTCDay())
+/** Class days from the anchor to `dayKey` (YYYY-MM-DD): after the anchor up to the day, or minus those after the day up to the anchor. */
+export function classDaysFromAnchor (dayKey, { enabled = true } = {}) {
+  const a = dayNumber(TRACK_ANCHOR)
+  const d = dayNumber(dayKey)
+  let k = 0
+  if (d >= a) { for (let n = a + 1; n <= d; n++) if (isClassDayNumber(n, enabled)) k++ } else { for (let n = d + 1; n <= a; n++) if (isClassDayNumber(n, enabled)) k-- }
+  return k
+}
+export function classDayTrack (dayKey, { enabled = true } = {}) {
+  const anchorA = dayNumber(TRACK_ANCHOR) % 2 === 0   // the calendar parity's track of the anchor
+  return (Math.abs(classDaysFromAnchor(dayKey, { enabled })) % 2 === 0) === anchorA ? 'A' : 'B'
+}
+
+/**
+ * v8.0 — the track a day's state (session.js `phase`) runs on. It is decided on the day's first look and kept
+ * with the day: computed live, switching the weekend paper off or on mid-day recounted the class days, flipped
+ * today's track and reopened a finished day with the other track's periods. A state saved before the track was
+ * kept (or not fixed yet) falls back to computing it.
+ */
+export function dayTrack (state, { enabled = true } = {}) {
+  const t = state?.track
+  return t === 'A' || t === 'B' ? t : classDayTrack(state?.day, { enabled })
+}
+/** The day's state with its track fixed: the same object when it already has one. */
+export function withDayTrack (state, { enabled = true } = {}) {
+  if (state?.track === 'A' || state?.track === 'B') return state
+  return { ...state, track: classDayTrack(state.day, { enabled }) }
+}
+
 /** The Monday (local midnight) of the week `now` falls in. */
 export function weekStart (now = Date.now()) {
   const d = new Date(now)
@@ -86,6 +137,13 @@ export const EXAM_SIZE = Object.freeze({
   weekly: { listen: 5, dictation: 4, vocab: 18, grammar: 10 },
   monthly: { listen: 6, dictation: 5, vocab: 26, grammar: 14 }
 })
+/** About how long an item takes, in seconds, by section (a listening item is heard before it is answered). */
+const ITEM_SECONDS = Object.freeze({ listen: 40, dictation: 45, vocab: 30, grammar: 30 })
+/** About how long the paper takes, in minutes: the weekly one about 20, the monthly one about 28. */
+export function examMinutes (monthly = false) {
+  const size = monthly ? EXAM_SIZE.monthly : EXAM_SIZE.weekly
+  return Math.round(Object.entries(size).reduce((a, [k, n]) => a + n * ITEM_SECONDS[k], 0) / 60)
+}
 
 /** The rung a word is ASKED at in the paper: one above where it stands, never a bare recognition. */
 export function examMode (card, word, forms) {
@@ -214,6 +272,14 @@ export const GRADES = Object.freeze([
   { min: 0, key: 'D', seal: '再', line: '這一週的份量可能太多了。錯的都排進下週一，新字量會自動調低。' }
 ])
 export const gradeOf = pct => GRADES.find(g => pct >= g.min) || GRADES[GRADES.length - 1]
+/** A grade's line for its paper: the monthly paper speaks of 這個月, not 這一週 (v8.0 QA) */
+export const gradeLine = (pct, monthly = false) => (monthly ? gradeOf(pct).line.replace('這一週', '這個月') : gradeOf(pct).line)
+/**
+ * The colour of a grade's seal, the same on every screen (v8.0 QA): a paper that has been marked gets the
+ * teacher's red, whatever the grade — 再 included. The black (ink) seal is for a paper not yet taken (試, 月).
+ * (A seal under 40 pt is the small red ring in any case — components/ui/Seal.vue.)
+ */
+export const GRADE_SEAL_TONE = 'red'
 
 /**
  * Mark the paper.

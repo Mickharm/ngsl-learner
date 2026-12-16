@@ -6,12 +6,13 @@ import { useSession } from '@/stores/session'
 import { useProgress } from '@/stores/progress'
 import { useSettings } from '@/stores/settings'
 import { useToast } from '@/stores/toast'
-import { generateDrills } from '@/lib/gemini'
+import { generateDrills, learnerMessage } from '@/lib/gemini'
 import { inlineMd } from '@/lib/format'
 import { variedDrills } from '@/lib/variate'
 import SessionHeader from '@/components/SessionHeader.vue'
 import DrillRunner from '@/components/DrillRunner.vue'
 import AudioButton from '@/components/AudioButton.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * Foundation units: read the rule, drill it, then keep drilling with generated
@@ -46,6 +47,8 @@ const drills = ref([])
 const score = ref({ correct: 0, total: 0 })
 const extraLoading = ref(false)
 const roundsDone = ref(0)
+/** the drill on screen (1-based), from DrillRunner — the header's position */
+const drillAt = ref(0)
 
 const rec = computed(() => unit.value ? essentials.recOf(unit.value.id) : null)
 const isNew = computed(() => !rec.value)
@@ -81,7 +84,7 @@ async function startGenerated (count = 6) {
     drills.value = fresh
     stage.value = 'drill'
   } catch (e) {
-    toast.error(e.message)
+    toast.error(learnerMessage(e))
   } finally {
     extraLoading.value = false
   }
@@ -137,7 +140,7 @@ const GROUP_LABEL = {
   <div class="view">
     <SessionHeader
       title="基礎知識"
-      :current="stage === 'result' ? drills.length : 0"
+      :current="stage === 'result' ? drills.length : stage === 'drill' ? drillAt : 0"
       :total="stage === 'drill' || stage === 'result' ? drills.length : 0"
     />
 
@@ -183,7 +186,7 @@ const GROUP_LABEL = {
 
         <section class="pit">
           <div class="pit__head zh">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8.5v5M12 16.8v.2" /><circle cx="12" cy="12" r="9" /></svg>
+            <UiIcon name="bang" tight />
             最常錯的地方
           </div>
           <ul class="pit__list">
@@ -205,6 +208,7 @@ const GROUP_LABEL = {
         :label="unit.title"
         @done="onDone"
         @miss="onMiss"
+        @step="i => (drillAt = i)"
         @exit="stage = 'teach'"
       />
 
@@ -218,18 +222,19 @@ const GROUP_LABEL = {
           <p class="res__line zh">答對 <strong class="num">{{ score.correct }}</strong> / {{ score.total }} 題</p>
           <p class="res__note zh">
             <template v-if="score.correct / score.total >= 0.75">
-              這個單元幾天後會再出現確認。想再練可以出一批新題目。
+              這個單元幾天後會再出現確認。<template v-if="settings.hasGeminiKey">想再練可以出一批新題目。</template>
             </template>
             <template v-else>
-              正確率偏低，這個單元明天會再出現。多練一輪會更有把握。
+              正確率偏低，這個單元下一次上基礎知識時會再出現。多練一輪會更有把握。
             </template>
           </p>
         </div>
 
-        <button class="btn btn--ghost btn--block zh" :disabled="extraLoading" @click="startGenerated(6)">
+        <!-- v8.0 QA: AI-made questions need a key; without one the button is not offered -->
+        <button v-if="settings.hasGeminiKey" class="btn btn--ghost btn--block zh" :disabled="extraLoading" @click="startGenerated(6)">
           {{ extraLoading ? '出題中…' : '再來 6 題（AI 出新題）' }}
         </button>
-        <button class="btn btn--primary btn--block zh" @click="finish">繼續，進入主題對話</button>
+        <button class="btn btn--primary btn--block zh" @click="finish">{{ browsingUnit ? '返回' : !inPhase ? '回課本目錄' : '下一節' }}</button>
         <button class="btn btn--quiet btn--sm zh ess__skip" @click="stage = 'teach'">再看一次說明</button>
       </template>
     </main>
@@ -290,7 +295,6 @@ const GROUP_LABEL = {
   display: flex; flex-direction: column; gap: var(--sp-2);
 }
 .pit__head { display: flex; align-items: center; gap: 6px; color: var(--rose); font-weight: 700; font-size: var(--step--1); }
-.pit__head svg { width: 16px; height: 16px; }
 .pit__list { display: flex; flex-direction: column; gap: var(--sp-2); }
 .pit__list li { font-size: var(--step--1); line-height: 1.7; color: var(--ink-2); }
 .pit__list :deep(code) {

@@ -52,6 +52,27 @@ const tokens = computed(() => {
   return out
 })
 
+/**
+ * v8.0 QA: the tokens grouped between spaces — a word and the punctuation touching it ("did", "not," and
+ * '," she') are one unbreakable group, so a line never starts with a comma or a closing quote. The spaces
+ * between groups are where lines may break.
+ */
+const groups = computed(() => {
+  const out = []
+  let cur = null
+  const close = () => { if (cur) out.push(cur); cur = null }
+  const add = tok => { if (!cur) cur = { parts: [] }; cur.parts.push(tok) }
+  for (const tok of tokens.value) {
+    if (tok.w) { add(tok); continue }
+    for (const piece of tok.t.split(/(\s+)/)) {
+      if (!piece) continue
+      if (/^\s+$/.test(piece)) { close(); out.push({ space: piece }) } else add({ t: piece, w: false })
+    }
+  }
+  close()
+  return out
+})
+
 /** The sentence a token sits in — context for glossing an unlisted word. */
 function sentenceAt (index) {
   const text = props.text
@@ -79,15 +100,20 @@ function tap (tok, ev) {
 
 <template>
   <p class="tt">
-    <template v-for="(tok, i) in tokens" :key="i">
-      <button
-        v-if="tok.w"
-        class="tt__w"
-        :class="{ 'tt__w--today': highlight.has(tok.id), 'tt__w--gloss': tok.gloss && !highlight.has(tok.id) }"
-        type="button"
-        @click="tap(tok, $event)"
-      >{{ tok.t }}</button>
-      <span v-else>{{ tok.t }}</span>
+    <template v-for="(g, k) in groups" :key="k">
+      <template v-if="g.space">{{ g.space }}</template>
+      <span v-else class="tt__g">
+        <template v-for="(tok, i) in g.parts" :key="i">
+          <button
+            v-if="tok.w"
+            class="tt__w"
+            :class="{ 'tt__w--today': highlight.has(tok.id), 'tt__w--gloss': tok.gloss && !highlight.has(tok.id) }"
+            type="button"
+            @click="tap(tok, $event)"
+          >{{ tok.t }}</button>
+          <template v-else>{{ tok.t }}</template>
+        </template>
+      </span>
     </template>
   </p>
 </template>
@@ -111,14 +137,18 @@ function tap (tok, ev) {
   transition: background 0.12s;
 }
 .tt__w:active { background: var(--jade-wash); }
+/* a word and the punctuation touching it break as one */
+.tt__g { white-space: nowrap; }
 
 .tt__w--today {
   color: var(--jade);
   font-weight: 600;
-  border-bottom: 2px solid var(--jade-edge);
+  /* drawn inside the word's box (a border made its line taller — v8.0 QA) */
+  box-shadow: inset 0 -2px 0 var(--jade-edge);
 }
 /* a glossed word: quieter than a word being learned — it is there to be understood, not learned */
 .tt__w--gloss {
-  border-bottom: 1.5px dotted var(--ink-3);
+  text-decoration: underline dotted 1.5px var(--ink-3);
+  text-underline-offset: 4px;
 }
 </style>

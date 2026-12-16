@@ -15,7 +15,8 @@ import { taskFor } from '../src/lib/tasks.js'
 import { LADDER } from '../src/lib/wordsrs.js'
 import {
   isExamDay, isLastClassDay, weekKey, weekStart, nextMonday, isMonthlyWeek, examState, composeExam, examMode,
-  scoreExam, addExam, gradeOf, pullForward, streakWithRest, EXAM_SIZE
+  scoreExam, addExam, gradeOf, gradeLine, pullForward, streakWithRest, EXAM_SIZE, examMinutes, nextClassDayWord,
+  classDayTrack, TRACK_ANCHOR, dayTrack, withDayTrack
 } from '../src/lib/exam.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -157,5 +158,55 @@ ok(streakWithRest(days('2026-12-07', '2026-12-06', '2026-12-03'), MON) === 3, 's
 ok(streakWithRest(days('2026-12-03', '2026-12-01'), MON) === 1, 'a missed class day still breaks it')
 ok(streakWithRest(days('2026-12-03', '2026-12-02'), MON, { rest: false }) === 0, 'with the paper off, Friday to Sunday are ordinary days')
 ok(streakWithRest(days(), MON) === 0 && streakWithRest(days('2026-12-05'), SUN) === 1 && streakWithRest(days('2026-12-03'), SAT) === 1, 'edges')
+
+/* ---- v8.0 QA: what the screens say about the next class day, and how long a paper takes ---- */
+ok(nextClassDayWord(at(2026, 12, 2)) === '明天' && nextClassDayWord(at(2026, 12, 6)) === '明天', 'Wednesday and Sunday: 明天')
+ok(nextClassDayWord(at(2026, 12, 3)) === '下星期一', 'Thursday: the next day is the paper, class is 下星期一')
+ok(nextClassDayWord(at(2026, 12, 4)) === '星期一' && nextClassDayWord(at(2026, 12, 5)) === '星期一', 'Friday and Saturday: 星期一')
+ok(nextClassDayWord(at(2026, 12, 3), { enabled: false }) === '明天', 'with the paper off every day is a class day')
+ok(examMinutes(false) === 20 && examMinutes(true) > examMinutes(false), `the weekly paper about 20 minutes, the monthly one longer (${examMinutes(true)})`)
+
+ok(gradeLine(95, true).includes('這個月') && !gradeLine(95, true).includes('這一週') && gradeLine(95) === gradeOf(95).line, 'the monthly paper says 這個月')
+
+/* ---- v8.0: the tracks alternate by class day (session.js trackFor) ---- */
+{
+  const key = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10)
+  const calendar = k => (Math.floor(Date.parse(`${k}T00:00:00Z`) / DAY) % 2 === 0 ? 'A' : 'B')
+  ok(TRACK_ANCHOR === '2026-12-16' && classDayTrack('2026-12-16') === calendar('2026-12-16'), 'the release day keeps the track it had by calendar parity')
+  ok(classDayTrack('2026-12-17') !== classDayTrack('2026-12-21'), 'a Thursday and the Monday after it are on different tracks')
+  // over a year either side: consecutive class days always differ; the paper's days do not count
+  let last = null; let flips = 0; let classDays = 0
+  for (let i = -400; i <= 400; i++) {
+    const k = key(2026, 12, 16 + i)
+    const wd = new Date(`${k}T00:00:00Z`).getUTCDay()
+    if (wd === 5 || wd === 6 || wd === 0) continue
+    const t = classDayTrack(k)
+    if (last !== null) { flips += t !== last ? 1 : 0; classDays++ }
+    last = t
+  }
+  ok(flips === classDays, `every class day has the other track from the class day before it (${flips} of ${classDays})`)
+  let same = true
+  for (let i = -60; i <= 60; i++) { const k = key(2026, 12, 16 + i); if (classDayTrack(k, { enabled: false }) !== calendar(k)) same = false }
+  ok(same, 'with the weekend paper off every day is a class day: the calendar parity')
+}
+
+/* ---- v8.0: the day's track is kept with the day (session.js phase.track) ---- */
+{
+  // a Monday whose track differs with the paper on and off: toggling it mid-day must not flip the day
+  let day = null
+  for (let i = 0; i < 30 && !day; i++) {
+    const k = new Date(Date.UTC(2026, 11, 21 + i)).toISOString().slice(0, 10)
+    if (classDayTrack(k, { enabled: true }) !== classDayTrack(k, { enabled: false })) day = k
+  }
+  ok(day, 'some class day has a different track with the weekend paper off')
+  const fresh = { day, done: { review: true } }
+  ok(dayTrack(fresh, { enabled: true }) === classDayTrack(day) && dayTrack(fresh, { enabled: false }) === classDayTrack(day, { enabled: false }),
+    'a day saved without a track computes it (the state of the day the app updated)')
+  const fixed = withDayTrack(fresh, { enabled: true })
+  ok(fixed.track === classDayTrack(day) && fixed.done.review && fixed !== fresh && !('track' in fresh), 'the first look fixes the track, keeping the rest of the day')
+  ok(dayTrack(fixed, { enabled: false }) === fixed.track && dayTrack(fixed, { enabled: true }) === fixed.track, 'switching the weekend paper mid-day keeps the day\'s track')
+  ok(withDayTrack(fixed, { enabled: false }) === fixed, 'a fixed track is never decided again that day')
+  ok(dayTrack({ day, track: 'X' }, { enabled: true }) === classDayTrack(day), 'a stored value that is not a track is ignored')
+}
 
 console.log(`exam: ${n} checks ok (weekly ${paper.total} items, monthly ${monthly.total})`)

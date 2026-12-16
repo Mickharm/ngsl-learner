@@ -84,7 +84,7 @@ ok(!R('You have to ', ' one.', 'n').found, 'to ___ offers no cue for a noun')
 ok(!R('The room is very ', '.', 'n').found, 'very ___ offers no cue for a noun')
 for (const pos of ['n', 'v', 'adj', 'adv']) {
   const r = R('', '', pos)
-  ok(!r.found && r.why === GENERAL[pos], `nothing to go on (${pos}) → the general rule, marked as not found`)
+  ok(!r.found && r.why.startsWith('這一句沒有明顯的線索字') && r.why.endsWith(GENERAL[pos].split('：')[1]), `nothing to go on (${pos}) → the general rule, said as general, marked as not found`)
 }
 ok(R('x', 'y', 'prep').why === '' && !R('x', 'y', 'prep').found, 'an unknown part of speech says nothing')
 // punctuation and case do not matter

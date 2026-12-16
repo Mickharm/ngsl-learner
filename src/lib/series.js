@@ -5,7 +5,8 @@
  *
  * Episodes are watched in order, one a class day: the day's episode is the first one without stars, and
  * it stays the day's (session.fixSeries) once its period has been opened, so that finishing it does not
- * put the next one in its place the same day.
+ * put the next one in its place the same day. v8.0: and at most one NEW episode a calendar day, however it
+ * is opened (canStartNew).
  */
 import { scoped } from './userScope.js'
 
@@ -37,11 +38,26 @@ export function logOpen (log, id) {
   return { ...(log || {}), [id]: { ...e, opens: (e.opens || 0) + 1 } }
 }
 
-/** Finished on `day` with `stars`: the best stars are kept, the day is the latest. Returns a new log. */
+/**
+ * Finished on `day` with `stars`: the best stars are kept, the day is the latest. Returns a new log.
+ * v8.0: `first` is the day it was first finished — the day it was a NEW episode (an entry from before v8.0
+ * has none: a replay of it takes the day it was last finished before, the best that is known).
+ */
 export function logFinish (log, id, day, stars) {
   const e = log?.[id] || {}
-  return { ...(log || {}), [id]: { ...e, stars: Math.max(e.stars || 0, stars), at: day, opens: Math.max(1, e.opens || 0) } }
+  const first = e.first || (e.stars >= 1 ? (e.at || '') : day)
+  return { ...(log || {}), [id]: { ...e, stars: Math.max(e.stars || 0, stars), at: day, first, opens: Math.max(1, e.opens || 0) } }
 }
+
+/**
+ * v8.0 — one NEW episode a calendar day, strictly (weekends too): a new episode (one never finished before)
+ * may be begun only if none was finished for the first time on `day` (YYYY-MM-DD, local). Old ones can be
+ * watched again at any time. (An entry from before v8.0 counts by the day it was last finished.)
+ */
+export function newFinishedOn (log, day) {
+  return Object.values(log || {}).some(e => e?.stars >= 1 && (e.first || e.at) === day)
+}
+export function canStartNew (log, day) { return !newFinishedOn(log, day) }
 
 /** Stars for a sitting, as the stories give them: all right 3, at least three of five 2, otherwise 1. */
 export function starsFor (right, total = 5) {

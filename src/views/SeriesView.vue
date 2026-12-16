@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { learnerMessage } from '@/lib/gemini'
 import { useRouter, useRoute } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useSession } from '@/stores/session'
@@ -18,6 +19,10 @@ import AudioButton from '@/components/AudioButton.vue'
 import TappableText from '@/components/TappableText.vue'
 import WordPopover from '@/components/WordPopover.vue'
 import PhraseCard from '@/components/PhraseCard.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
+import Cover from '@/components/ui/Cover.vue'
+import StarMarks from '@/components/ui/StarMarks.vue'
+import { faceOf } from '@/lib/covers'
 
 /**
  * v7.4 — 影集: one episode of a graded series, a class day's period (?phase=1) or a replay (?ep=d03, from
@@ -50,8 +55,20 @@ const stage = ref('cover')     // cover | listen | read | phrases | quiz | done 
 const lines = computed(() => linesOf(ep.value))
 const speakers = computed(() => speakersOf(ep.value))
 const voice = who => voiceOf(CAST, who)
-/** the header counts the three stages before the questions; the questions count themselves (1/5 … 5/5) */
-const STAGE_N = { listen: 1, read: 2, phrases: 3 }
+/**
+ * The header counts the four stages, the questions the fourth (v8.0 QA: it used to stand at a full 3/3 while
+ * five questions remained); the questions count themselves (1/5 … 5/5) beside them.
+ */
+const STAGE_N = { listen: 1, read: 2, phrases: 3, quiz: 4 }
+/** a short screen (375×667): a smaller cover and the cast in one row, so the buttons are in view (v8.0 QA) */
+const shortScreen = typeof window !== 'undefined' && window.matchMedia?.('(max-height: 700px)').matches
+/** After an answer, its explanation and 繼續 are brought into view if they are below the fold (v8.0 QA). */
+function showFeedback () {
+  nextTick(() => {
+    const el = document.querySelector('.qfb')
+    if (el && el.getBoundingClientRect().bottom > window.innerHeight) el.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  })
+}
 
 const tts = extra => ({ rate: settings.state.ttsRate, voiceURI: settings.state.ttsVoiceURI, leadIn: settings.state.ttsLeadIn, ...extra })
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -96,8 +113,10 @@ function pickEpisode () {
   }
   const id = String(route.query.ep || '')
   const e = SERIES.find(x => x.id === id)
-  // a replay: one already watched, or the next one; an episode further on waits its turn
-  if (e && (session.seriesLog[e.id]?.stars >= 1 || session.seriesEpisode?.id === e.id)) return e
+  // a replay: one already watched, or the next one; an episode further on waits its turn.
+  // v8.0: the next one only while a new one may be begun today (or it is today's, fixed by the period)
+  const nextOk = session.seriesEpisode?.id === e?.id && (session.seriesNewOpen || session.seriesToday?.id === e?.id)
+  if (e && (session.seriesLog[e.id]?.stars >= 1 || nextOk)) return e
   return null
 }
 
@@ -133,10 +152,6 @@ function startListening () { go('listen'); playFrom(0) }
 function pauseListening () { stopAll(); speaking.value = '' }
 function resumeListening () { playFrom(Math.min(at.value, lines.value.length - 1)) }
 const listenPct = computed(() => (lines.value.length ? Math.round((Math.min(at.value + (listening.value ? 1 : 0), lines.value.length) / lines.value.length) * 100) : 0))
-const scene = computed(() => {
-  const l = lines.value[Math.min(at.value, lines.value.length - 1)]
-  return l ? ep.value.pages[l.page].scene : ''
-})
 
 /* ---------------- READ ---------------- */
 const allZh = ref(false)
@@ -204,7 +219,7 @@ async function openWord ({ id, surface, context, rect }) {
     const e = await words.gloss(surface, context)
     if (req === popReq && e) popWord.value = e
   } catch (e) {
-    if (req === popReq) popError.value = e?.message || '查不到這個字'
+    if (req === popReq) popError.value = learnerMessage(e, '查不到這個字')
   } finally { if (req === popReq) popLoading.value = false }
 }
 function closePop () { popReq++; popWord.value = null; popLoading.value = false }
@@ -254,6 +269,7 @@ function pickQuiz (k) {
   if (picked.value !== null || tapsHeld()) return
   picked.value = k
   if (order.value[k] === quizQ.value.answer) right.value++
+  showFeedback()
 }
 /** The reply's question, in the first voice. Called inside the tap that brought it up (iOS plays only from a tap). */
 async function playReplyQ () {
@@ -270,6 +286,7 @@ function pickReply (i) {
   stopAll()
   picked.value = i
   if (laid.value.options[i].correct) right.value++
+  showFeedback()
 }
 function nextQ () {
   if (tapsHeld()) return
@@ -333,7 +350,7 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
     <SessionHeader
       :title="ep ? `第 ${ep.ep} 集　${ep.title_zh}` : '影集'"
       :current="STAGE_N[stage] || 0"
-      :total="STAGE_N[stage] ? 3 : 0"
+      :total="STAGE_N[stage] ? 4 : 0"
       :exit-action="exit"
     />
 
@@ -341,22 +358,30 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
       <!-- ================= nothing to watch ================= -->
       <template v-if="stage === 'none'">
         <section class="res">
-          <h2 class="res__title zh">這一批看完了</h2>
-          <p class="res__note zh">下一批在路上。想再看一次，從課本目錄的「影集」挑一集。</p>
-          <button class="btn btn--primary btn--block zh" @click="skipPhase">下一關</button>
+          <!-- v8.0: one new episode a day — the next one is there, but not before tomorrow -->
+          <template v-if="session.seriesEpisode">
+            <h2 class="res__title zh">今天的新一集看過了</h2>
+            <p class="res__note zh">下一集明天開放。想再看一次，從課本目錄的「影集」挑一集。</p>
+          </template>
+          <template v-else>
+            <h2 class="res__title zh">這一批看完了</h2>
+            <p class="res__note zh">下一批在路上。想再看一次，從課本目錄的「影集」挑一集。</p>
+          </template>
+          <button class="btn btn--primary btn--block zh" @click="skipPhase">下一節</button>
         </section>
       </template>
 
       <!-- ================= COVER ================= -->
       <template v-else-if="stage === 'cover' && ep">
         <section class="cov card">
-          <div class="cov__art" aria-hidden="true">{{ ep.cover }}</div>
+          <Cover :id="ep.id" :emoji="ep.cover" :size="shortScreen ? 112 : 144" class="cov__art" />
           <p class="cov__n zh">第 {{ ep.ep }} 集</p>
           <h1 class="cov__title">{{ ep.title }}</h1>
           <p class="cov__zh zh">{{ ep.title_zh }}</p>
           <p class="cov__scene zh">{{ ep.scene_zh }}</p>
           <ul class="cast" aria-label="這一集的人">
             <li v-for="who in speakers" :key="who" class="cast__p">
+              <img v-if="faceOf(who)" class="cast__face" :src="faceOf(who)" alt="" aria-hidden="true">
               <span class="who" :class="`who--${voice(who)}`">{{ who }}</span>
               <span class="cast__role zh">{{ CAST[who].zh }}</span>
             </li>
@@ -371,9 +396,10 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
       <!-- ================= LISTEN ================= -->
       <template v-else-if="stage === 'listen' && ep">
         <section class="tune card" aria-live="polite">
-          <div class="tune__scene" aria-hidden="true">{{ scene }}</div>
+          <Cover :id="ep.id" :emoji="ep.cover" :size="112" />
           <ul class="cast cast--live" aria-label="誰在說話">
-            <li v-for="who in speakers" :key="who" class="cast__p">
+            <li v-for="who in speakers" :key="who" class="cast__p cast__p--live" :class="{ 'cast__p--on': speaking === who }">
+              <img v-if="faceOf(who)" class="cast__face" :src="faceOf(who)" alt="" aria-hidden="true">
               <span class="who" :class="[`who--${voice(who)}`, { 'who--on': speaking === who }]">{{ who }}</span>
             </li>
           </ul>
@@ -405,7 +431,7 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
         </div>
         <p v-if="silentNote" class="tune__note tune__note--on zh" role="status">這一句沒有播出來</p>
         <template v-for="(p, pi) in ep.pages" :key="pi">
-          <div class="divider" aria-hidden="true"><span>{{ p.scene }}</span></div>
+          <div class="divider" aria-hidden="true"><span class="divider__leaf" /></div>
           <div
             v-for="(l, i) in p.lines" :id="`sl-${indexOf(pi, i)}`" :key="i"
             class="sl" :class="{ 'sl--on': reading === indexOf(pi, i) }"
@@ -456,7 +482,7 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
             >{{ quizQ.options[oi] }}</button>
           </div>
           <div v-if="picked !== null" class="card qfb">
-            <p class="qfb__verdict zh" :class="{ 'qfb__verdict--right': order[picked] === quizQ.answer }">{{ order[picked] === quizQ.answer ? '答對了' : '不對' }}</p>
+            <p class="qfb__verdict zh" :class="{ 'qfb__verdict--right': order[picked] === quizQ.answer }">{{ order[picked] === quizQ.answer ? '答對了' : '再看一次' }}</p>
             <p class="zh">{{ quizQ.explain_zh }}</p>
             <button class="btn btn--primary btn--block zh" @click="nextQ">繼續</button>
           </div>
@@ -466,9 +492,7 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
         <template v-else-if="laid">
           <div v-if="picked === null" class="rq">
             <button class="rq__play" :class="{ 'rq__play--on': replyPlaying }" aria-label="播放這一句" @click="playReplyQ">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-              </svg>
+              <UiIcon name="speakerWaves" />
             </button>
             <p class="rq__label zh">{{ replyPlaying ? '正在播放…' : replyHeard ? '再聽一次' : '播放這一句' }}</p>
             <!-- it could not be heard: then it is read -->
@@ -488,7 +512,12 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
               class="ro__o"
               :class="{ 'ro__o--right': picked !== null && o.correct, 'ro__o--picked': picked === i && !o.correct, 'ro__o--mute': picked !== null && picked !== i && !o.correct }"
             >
-              <button class="qopt ro__btn" :disabled="picked !== null" @click="pickReply(i)">
+              <!-- v8.0 QA: the button itself is marked, as every answered choice is (a wash over the whole button) -->
+              <button
+                class="qopt ro__btn"
+                :class="{ 'qopt--right': picked !== null && o.correct, 'qopt--wrong': picked === i && !o.correct, 'qopt--mute': picked !== null && picked !== i && !o.correct }"
+                :disabled="picked !== null" @click="pickReply(i)"
+              >
                 <span class="ro__l fig">{{ o.letter }}</span>
                 <span class="ro__en">{{ o.en }}</span>
               </button>
@@ -513,13 +542,15 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
 
       <!-- ================= DONE ================= -->
       <section v-else-if="stage === 'done' && ep" class="res">
-        <div class="res__cover" aria-hidden="true">{{ ep.cover }}</div>
-        <div class="res__stars" :aria-label="`${stars} 顆星`">{{ '★'.repeat(stars) }}<span class="dim">{{ '☆'.repeat(3 - stars) }}</span></div>
+        <Cover :id="ep.id" :emoji="ep.cover" :size="132" />
+        <StarMarks class="res__stars" :n="stars" :size="34" :aria-label="`${stars} 顆星`" />
         <h2 class="res__title">{{ ep.title }}</h2>
         <p class="res__line zh">第 {{ ep.ep }} 集看完了 · 題目答對 {{ right }}/{{ total }}</p>
-        <p v-if="next" class="res__next zh">下一集：<b>{{ next.title }}</b>　{{ next.title_zh }}</p>
+        <!-- v8.0: one new episode a calendar day — a next one not yet watched opens tomorrow once a new one is done today -->
+        <p v-if="next && !session.seriesNewOpen && !(session.seriesLog[next.id]?.stars >= 1)" class="res__next zh">下一集明天開放：<b>{{ next.title }}</b><span class="res__zh">{{ next.title_zh }}</span></p>
+        <p v-else-if="next" class="res__next zh">下一集：<b>{{ next.title }}</b><span class="res__zh">{{ next.title_zh }}</span></p>
         <p v-else class="res__next zh">這一批看完了，下一批在路上</p>
-        <button class="btn btn--primary btn--block zh" @click="leave">{{ inPhase ? '下一關' : '返回' }}</button>
+        <button class="btn btn--primary btn--block zh" @click="leave">{{ inPhase ? '下一節' : '返回' }}</button>
       </section>
     </main>
 
@@ -545,18 +576,32 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
 
 /* ---- cover ---- */
 .cov { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--sp-6) var(--sp-5) var(--sp-5); text-align: center; }
-.cov__art { font-size: 4.2rem; line-height: 1.1; margin-bottom: var(--sp-2); filter: saturate(0.78) sepia(0.08); }
+.cov__art { margin-bottom: var(--sp-3); }
 .cov__n { font-size: var(--step--1); font-weight: 600; color: var(--ink-3); }
 .cov__title { font-family: var(--font-word); font-size: var(--step-3); font-weight: 700; line-height: 1.2; }
 .cov__zh { font-size: var(--step-0); font-weight: 600; color: var(--ink-2); }
 .cov__scene { font-size: var(--step--1); color: var(--ink-2); line-height: 1.7; margin-top: var(--sp-2); max-width: 30ch; }
 .cast { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin-top: var(--sp-3); }
 .cast__p { display: inline-flex; align-items: center; gap: 6px; }
+/* the cover's cast: one person a row, the rows left-aligned in a centred block, so the faces line up (v8.0 QA) */
+.cov .cast { display: grid; justify-content: center; justify-items: start; gap: 8px; }
+/* a short screen: everyone in one row, the role under the name */
+@media (max-height: 700px) {
+  .cov { padding-top: var(--sp-4); }
+  .cov .cast { display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-start; gap: 10px; }
+  .cov .cast__p { flex-direction: column; gap: 2px; min-width: 0; }
+  .cov .cast__face { width: 37.2px; height: 42px; }
+  .cov .cast__role { text-align: center; }
+}
+/* the four people's pixel portraits (31×35 art px at 1.5 pt) */
+.cast__face { width: 46.5px; height: 52.5px; image-rendering: crisp-edges; image-rendering: pixelated; }
+.cast__p--live { flex-direction: column; gap: 4px; }
+.cast__p--live .cast__face { opacity: 0.5; transition: opacity 0.2s, transform 0.2s; }
+.cast__p--on .cast__face { opacity: 1; transform: translateY(-3px); }
 .cast__role { font-size: var(--step--2); color: var(--ink-2); }
 
 /* ---- listen ---- */
 .tune { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-5) var(--sp-4); }
-.tune__scene { font-size: clamp(2.4rem, 13vw, 3.4rem); letter-spacing: 0.12em; line-height: 1.2; filter: saturate(0.78) sepia(0.08); min-height: 1.2em; }
 .cast--live { margin-top: 0; gap: 10px; }
 .cast--live .who { font-size: var(--step-0); padding: 4px 16px; opacity: 0.45; }
 .cast--live .who--on { opacity: 1; transform: scale(1.12); box-shadow: 0 0 0 2px currentColor; }
@@ -573,7 +618,7 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
 .chip--toggle.chip--on { background: var(--pen-wash); color: var(--pen); box-shadow: inset 0 0 0 1px var(--pen); }
 .divider { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); }
 .divider::before, .divider::after { content: ''; flex: 1; height: 0.5px; background: var(--rule-strong); }
-.divider span { font-size: 1.5rem; letter-spacing: 0.1em; filter: saturate(0.78) sepia(0.08); }
+.divider__leaf { width: 19.5px; height: 19.5px; background: url('@/assets/art/objects/gold-maple-13.png') center / contain no-repeat; image-rendering: crisp-edges; image-rendering: pixelated; }
 .sl { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); transition: background 0.2s; scroll-margin-top: 90px; }
 .sl--on { background: var(--amber-wash); }
 .sl__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
@@ -594,10 +639,9 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
 .qfb__verdict--right { color: var(--jade); }
 
 .rq { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) var(--sp-3); }
-.rq__play { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: var(--violet-wash); color: var(--violet); border: 1px solid var(--pen-wash); transition: transform 0.12s, box-shadow 0.2s; }
-.rq__play:active { transform: scale(0.94); }
-.rq__play svg { width: 38px; height: 38px; }
-.rq__play--on { box-shadow: 0 0 0 6px var(--pen-wash); }
+.rq__play { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: #200703 url('@/assets/art/objects/lacquer-round.webp') center / cover; color: var(--gold-ink); box-shadow: inset 0 0 0 1px #C0963F, 0 12px 22px -12px rgba(20, 4, 2, 0.65), 0 2px 4px -2px rgba(20, 4, 2, 0.3); transition: transform 0.12s, box-shadow 0.2s; }
+.rq__play:active { transform: translateY(1.5px) scale(0.97); filter: brightness(0.8); }
+.rq__play--on { box-shadow: inset 0 0 0 1px #C0963F, 0 0 0 6px var(--gold-wash); }
 .rq__label { font-size: var(--step--1); color: var(--ink-2); }
 .rq__text { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-inset); background: var(--amber-wash); text-align: center; }
 .rq__note { font-size: var(--step--2); color: var(--amber); }
@@ -612,19 +656,22 @@ onUnmounted(() => { clearTimeout(noteTimer); stopAll(); cancelPrefetch(); sessio
 .ro__btn { display: flex; align-items: center; gap: var(--sp-3); text-align: left; }
 .ro__l { width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; font-size: var(--step--1); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule-strong); }
 .ro__en { min-width: 0; }
-.ro__o--right .qopt { background: var(--jade-wash); box-shadow: inset 0 0 0 1.5px var(--jade-edge); color: var(--jade-ink); }
 .ro__o--right .ro__l { background: var(--green); color: #fff; box-shadow: none; }
-.ro__o--picked .qopt { background: var(--redpen-wash); box-shadow: inset 0 0 0 1.5px var(--rose-edge); color: var(--redpen); }
-.ro__o--mute .qopt { opacity: 0.7; }
+/* a reply option's text is read after the answer: muted, but not as far as a plain choice */
+.ro__btn.qopt--mute { opacity: 0.7; }
+/* the struck-through line is the response, not its letter */
+.ro__btn.qopt--wrong { text-decoration: none; }
+.ro__btn.qopt--wrong .ro__en { text-decoration: line-through; text-decoration-thickness: 1px; }
 .ro__body { grid-column: 1 / -1; padding: 0 var(--sp-2) var(--sp-2) calc(var(--sp-4) + 26px + var(--sp-3)); }
 
 /* ---- done ---- */
 .res { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; padding-top: var(--sp-6); }
-.res__cover { font-size: 4rem; }
-.res__stars { font-size: var(--step-4); color: var(--sun-edge); letter-spacing: 4px; }
+.res__stars { margin: 4px 0; }
 .res__title { font-family: var(--font-word); font-size: var(--step-2); }
 .res__line { font-size: var(--step--1); color: var(--ink-2); }
-.res__next { font-size: var(--step--1); color: var(--ink-2); line-height: 1.7; max-width: 34ch; }
+.res__next { font-size: var(--step--1); color: var(--ink-2); line-height: 1.7; max-width: 34ch; text-wrap: balance; }
+/* v8.0: the Chinese title on its own line — run on after the English, its last character was left alone on line 2 */
+.res__zh { display: block; }
 .res__next b { font-family: var(--font-word); color: var(--ink); }
 .res__note { font-size: var(--step--1); color: var(--ink-3); line-height: 1.7; max-width: 34ch; }
 </style>

@@ -6,13 +6,14 @@ import AudioButton from '@/components/AudioButton.vue'
 import Confetti from './Confetti.vue'
 import Stamp from '@/components/ui/Stamp.vue'
 import { glossOf } from '@/lib/game'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * The frame every arcade game sits in: a HUD (lives, score, streak, time)
  * and the result page. Keeping these identical across games is what makes
  * six games one arcade, and each game only has to be its play field.
  *
- * Opened from the day's quest (?phase=1) the result offers 下一關 and marks
+ * Opened from the day's quest (?phase=1) the result offers 下一節 and marks
  * the quest's game step done; from the game centre it offers 再玩一次.
  */
 const props = defineProps({
@@ -53,11 +54,11 @@ function next () { router.push(session.nextRoute('play')) }
   <div class="gs">
     <header class="gs__hud">
       <button class="gs__back" :aria-label="inPhase ? '回今天' : '回遊戲中心'" @click="leave">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        <UiIcon name="chevL" />
       </button>
       <span class="gs__title">{{ title }}</span>
       <span v-if="lives != null" class="gs__lives" :aria-label="`剩 ${lives} 條命`">
-        <svg v-for="n in maxLives" :key="n" viewBox="0 0 24 24" :class="{ 'gs__heart--off': n > lives }" class="gs__heart"><path d="M12 20.5s-7.2-4.4-9.2-8.9C1.4 8.3 3.4 4.8 6.8 4.8c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.4 0 5.4 3.5 4 6.8-2 4.5-9.2 8.9-9.2 8.9z" /></svg>
+        <UiIcon v-for="n in maxLives" :key="n" :name="n > lives ? 'heartEmpty' : 'heart'" tight :class="{ 'gs__heart--off': n > lives }" class="gs__heart" />
       </span>
       <span class="gs__score"><b class="num">{{ score }}</b><small class="zh">{{ scoreLabel }}</small></span>
     </header>
@@ -77,7 +78,7 @@ function next () { router.push(session.nextRoute('play')) }
         <p class="gs__comment kai">{{ comment }}</p>
         <p class="gs__final"><b class="num">{{ score }}</b> <span class="zh">{{ scoreLabel }}</span></p>
         <p v-if="newBest" class="gs__record zh">新紀錄</p>
-        <p v-else-if="best != null" class="gs__bestline zh">最佳紀錄 <b class="num">{{ best }}</b></p>
+        <p v-else-if="best > 0" class="gs__bestline zh">最佳紀錄 <b class="num">{{ best }}</b></p>
         <slot name="result" />
 
         <div v-if="missed.length" class="gs__missed">
@@ -92,7 +93,7 @@ function next () { router.push(session.nextRoute('play')) }
         </div>
 
         <template v-if="inPhase">
-          <button class="btn btn--primary btn--block zh" @click="next">下一關</button>
+          <button class="btn btn--primary btn--block zh" @click="next">下一節</button>
           <button class="btn btn--quiet zh" @click="emit('again')">再玩一次</button>
         </template>
         <template v-else>
@@ -119,11 +120,10 @@ function next () { router.push(session.nextRoute('play')) }
   .gs__hud { background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(150%); backdrop-filter: blur(26px) saturate(150%); }
 }
 .gs__back { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--ink); background: var(--surface-2); }
-.gs__back svg { width: 20px; height: 20px; }
 .gs__title { font-size: var(--step-0); font-weight: 650; }
 .gs__lives { display: flex; gap: 3px; }
-.gs__heart { width: 20px; height: 20px; fill: var(--red-fill); transition: transform 0.2s, opacity 0.2s; }
-.gs__heart--off { fill: none; stroke: var(--rule-strong); stroke-width: 1.6; transform: scale(0.85); }
+.gs__heart { color: var(--red-fill); transition: transform 0.2s, opacity 0.2s; }
+.gs__heart--off { color: var(--ink-3); }
 .gs__score { display: flex; align-items: baseline; gap: 3px; font-size: var(--step-1); min-width: 56px; justify-content: flex-end; }
 .gs__score small { font-size: var(--step--2); color: var(--ink-3); }
 .gs__timer { height: 5px; margin: 8px 24px 0; border-radius: 3px; background: var(--surface-3); overflow: hidden; max-width: 560px; align-self: center; width: calc(100% - 48px); }

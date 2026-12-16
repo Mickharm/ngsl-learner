@@ -21,6 +21,29 @@ export class GeminiError extends Error {
   }
 }
 
+/** What a learner is told when the AI cannot be reached (v8.0 QA) */
+export const AI_UNREACHABLE = 'AI 現在連不上，等一下再送一次'
+
+/**
+ * An AI error as the LEARNER is told it (v8.0 QA): no vendor name, no status code — 「Gemini 服務暫時異常
+ * （503）」 meant nothing on a lesson screen. The technical message stays on the error (Settings' 測試連線
+ * shows it) and goes to the console for diagnosis.
+ */
+export function learnerMessage (err, fallback = AI_UNREACHABLE) {
+  if (!err) return fallback
+  if (err.name === 'AbortError') return fallback
+  if (!(err instanceof GeminiError)) return err instanceof TypeError ? AI_UNREACHABLE : (err.message || fallback)
+  console.warn('[AI]', err.status || '', err.message)
+  const s = err.status || 0
+  if (s >= 500) return AI_UNREACHABLE
+  if (s === 429) return /花費上限/.test(err.message) ? 'AI 這個月的額度用完了，詳情在「設定」' : AI_UNREACHABLE
+  if (s >= 400) return 'AI 的設定有問題，到「設定」按「測試連線」看看'
+  if (/API Key/.test(err.message)) return err.message
+  if (/JSON|格式不正確/.test(err.message)) return 'AI 這次的回答讀不懂，再送一次'
+  if (err.retryable) return AI_UNREACHABLE
+  return String(err.message || fallback).replace(/Gemini ?/g, 'AI ')
+}
+
 function describeStatus (status, body) {
   const text = String(body || '')
 

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import AudioButton from './AudioButton.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * The little card that appears when a word in an article is tapped.
@@ -51,7 +52,7 @@ const style = computed(() => {
             <span class="pop__word">{{ word.headword }}</span>
             <AudioButton :text="word.headword" size="sm" />
             <button class="pop__x" aria-label="關閉" @click="$emit('close')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              <UiIcon name="close" />
             </button>
           </header>
 
@@ -119,7 +120,6 @@ const style = computed(() => {
 .pop__top { display: flex; align-items: center; gap: var(--sp-2); }
 .pop__word { flex: 1; font-family: var(--font-word); font-size: var(--step-1); font-weight: 600; }
 .pop__x { width: 26px; height: 26px; display: grid; place-items: center; color: var(--ink-3); border-radius: 50%; }
-.pop__x svg { width: 14px; height: 14px; }
 
 .pop__ipa { font-size: var(--step--2); color: var(--ink-2); margin-top: -4px; }
 .pop__wait { font-size: var(--step--2); color: var(--ink-3); }

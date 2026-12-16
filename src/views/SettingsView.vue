@@ -14,7 +14,8 @@ import { useParts } from '@/stores/parts'
 import { testConnection, listModels, resolveModel, aiPerf } from '@/lib/gemini'
 import { whenVoicesReady, englishVoices, speak, ttsSupported, ttsEngineSetting, setTtsEngine, activeEngine } from '@/lib/tts'
 import { requestsToday, deviceStorage, clearSpeechFiles } from '@/lib/audioTts'
-import { TOTAL_WORDS } from '@/config'
+import { TOTAL_WORDS, STAGE_SIZE } from '@/config'
+import { nextClassDayWord } from '@/lib/exam'
 import { soundEnabled, setSoundEnabled, sfx } from '@/lib/sfx'
 
 const settings = useSettings()
@@ -27,6 +28,11 @@ const router = useRouter()
 const sound = ref(soundEnabled())
 
 const s = computed(() => settings.state)
+
+/** 明天, or 下星期一 on a Thursday (the next day is the paper) — lib/exam.js nextClassDayWord */
+const nextDay = computed(() => nextClassDayWord(progress.now, { enabled: session.exam.enabled }))
+/** The range new words are drawn from (progress.newCandidates): two stages past the last one met. */
+const newRangeTo = computed(() => Math.min(TOTAL_WORDS, (progress.unlockedStage + 2) * STAGE_SIZE))
 
 /* ---- Gemini ---- */
 const keyInput = ref('')
@@ -251,13 +257,16 @@ async function checkUpdate () {
           :value="s.dailyMinutes" @input="settings.set({ dailyMinutes: +$event.target.value })"
         >
         <p class="note zh">
-          這個數字決定聽力關卡出幾題：其他關卡排完，剩下的時間給聽力（最少 6 分鐘、最多 20 分鐘）。
-          它不是每天一定要練滿的時間——實際大約多久，看下面那一行（照你答題的速度算的）。
+          這個數字決定聽力題的題數：其他幾節排完，剩下的時間給聽力（最少 6 分鐘、最多 20 分鐘）。<!--
+          -->它不是每天一定要練滿的時間——實際大約多久，看下面那一行（照你答題的速度算的）。
         </p>
         <!-- v7.3.1: the same number as the home screen (session.plan.shownMinutes, counted from what was
              measured). The plan's own minutes — fixed periods plus listening, 82 on a day the home screen
              calls 28 — stood here; they size the listening period and are not how long the day takes. -->
-        <p class="effect effect--budget effect--now zh">
+        <p v-if="session.examDay" class="effect effect--budget effect--later zh">
+          今天是考試日，沒有課表。這個設定從星期一的課開始算。
+        </p>
+        <p v-else class="effect effect--budget effect--now zh">
           今日課表約 <strong class="num">{{ session.plan.shownMinutes }}</strong> 分鐘，其中聽力
           <strong class="num">{{ session.listenCount }}</strong> 題。
         </p>
@@ -272,23 +281,25 @@ async function checkUpdate () {
           id="new" class="slider" type="range" min="5" max="30" step="1"
           :value="s.newPerDay" @input="settings.set({ newPerDay: +$event.target.value })"
         >
+        <!-- v8.0: no forecast of how many months the target takes — whether and when a learner gets there is theirs -->
         <p class="note zh">
-          以你的目標推算：每天 {{ s.newPerDay }} 個字，走完 2801 字需要
-          <strong class="num">{{ Math.ceil(Math.max(0, settings.target - progress.stats.seen) / s.newPerDay / 30) }}</strong> 個月。
-          新字越多，之後每天的複習量也越大。
+          每個上課日 {{ s.newPerDay }} 個新字<template v-if="session.exam.enabled">，一週四天約 <strong class="num">{{ s.newPerDay * 4 }}</strong> 個</template>。新字越多，之後每天的複習量也越大。
         </p>
 
         <!-- say plainly whether this takes effect today, and what today will be -->
         <p class="effect effect--newcount zh" :class="session.newCountLocked ? 'effect--later' : 'effect--now'">
-          <template v-if="session.newCountLocked">
-            今天的新字已經開始了，清單不會中途變動——這個設定<strong>明天生效</strong>。
+          <template v-if="session.examDay">
+            今天是考試日，沒有新字——這個設定<strong>星期一生效</strong>。
+          </template>
+          <template v-else-if="session.newCountLocked">
+            今天的新字已經開始了，清單不會中途變動——這個設定<strong>{{ nextDay }}生效</strong>。
           </template>
           <template v-else-if="session.pace.count < s.newPerDay">
             今天自動放慢為 <strong class="num">{{ session.plan.newCount }}</strong> 個新字。{{ session.pace.note }}
           </template>
           <template v-else-if="session.plan.newCount < s.newPerDay">
-            今天只排得出 <strong class="num">{{ session.plan.newCount }}</strong> 個新字：
-            目前解鎖的關卡裡沒有更多沒學過的字了。把已解鎖範圍的字複習到 80% 就會開下一關。
+            今天只排得出 <strong class="num">{{ session.plan.newCount }}</strong> 個新字：<!--
+            -->新字範圍（目前到第 {{ newRangeTo }} 名）裡沒有更多沒學過的字了。新字每 {{ STAGE_SIZE }} 名一段，前面那一段有八成的字複習過一次，範圍就再往後開 {{ STAGE_SIZE }} 名。
           </template>
           <template v-else>
             今天就會套用：<strong class="num">{{ session.plan.newCount }}</strong> 個新字。
@@ -557,7 +568,7 @@ async function checkUpdate () {
         <span class="kv__v">{{ auth.user?.email }}</span>
       </div>
       <div class="kv">
-        <span class="label zh">已學單字</span>
+        <span class="label zh">學過的字</span>
         <span class="kv__v num">{{ progress.stats.seen }}</span>
       </div>
       <div class="kv">

@@ -14,6 +14,8 @@ import SONGS from '@/data/songs'
 import { useSession } from '@/stores/session'
 import { todayKey } from '@/stores/progress'
 import { songOfWeek } from '@/lib/series'
+import Cover from '@/components/ui/Cover.vue'
+import StarMarks from '@/components/ui/StarMarks.vue'
 
 /**
  * 課程 — every strand in one place, each with how far along it is. The day's
@@ -48,6 +50,8 @@ const points = computed(() => grammar.all.map((g, i) => {
  * v7.4 — 影集: the episodes in order. One watched is replayed from here (?ep=, no period ticked); the next
  * one opens too — as the day's period when it is today's and the period is still to do, so that watching
  * it here does not leave the period asking for another one; any further one waits its turn.
+ * v8.0: one NEW episode a calendar day — once one has been finished for the first time today, the next one
+ * says 明天開放 (session.seriesNewOpen); the ones already watched stay open.
  */
 const showSeries = ref(false)
 const seriesStars = id => session.seriesLog[id]?.stars || 0
@@ -60,16 +64,20 @@ function episodeRoute (e) {
 const episodes = computed(() => SERIES_INDEX.map(e => {
   const stars = seriesStars(e.id)
   const isNext = session.seriesEpisode?.id === e.id
+  const nextOpen = isNext && (session.seriesNewOpen || session.seriesToday?.id === e.id)
   return {
     ...e, stars,
-    open: stars >= 1 || isNext,
-    status: stars >= 1 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : isNext ? (session.seriesToday?.id === e.id && periodOpen.value ? '今天' : '下一集') : '還沒開放'
+    open: stars >= 1 || nextOpen,
+    status: stars >= 1 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : nextOpen ? (session.seriesToday?.id === e.id && periodOpen.value ? '今天' : '下一集') : isNext ? '明天開放' : '還沒開放'
   }
 }))
-/** The 影集 line itself: today's episode while its period is to do, else the next one, else the last watched. */
+/**
+ * The 影集 line itself: today's episode while its period is to do, else the next one, else the last watched.
+ * v8.0: the next one only while a new one may still be begun today — otherwise the line opens the list.
+ */
 const seriesTo = computed(() => {
-  const e = (periodOpen.value && session.seriesToday) || session.seriesEpisode || SERIES_INDEX.at(-1)
-  return e ? episodeRoute(e) : '/'
+  const e = (periodOpen.value && session.seriesToday) || (session.seriesNewOpen && session.seriesEpisode) || (!session.seriesEpisode && SERIES_INDEX.at(-1))
+  return e ? episodeRoute(e) : ''
 })
 const song = computed(() => songOfWeek(SONGS, todayKey()))
 
@@ -90,10 +98,13 @@ const practice = computed(() => [
   { title: '旅遊會話', sub: '20 個出國情境', to: '/travel' },
   { title: '每日文章', sub: 'AI 用你今天的字寫一篇短文', to: '/article' },
   // v7.4: the song of the week
-  ...(song.value ? [{ title: '每週一歌', sub: `本週：${song.value.title} — ${song.value.artist}`, to: '/song' }] : [])
+  ...(song.value ? [{ title: '本週一歌', sub: `${song.value.title} — ${song.value.artist}`, to: '/song' }] : [])
 ])
 
-function openCourse (c) { router.push(c.to) }
+function openCourse (c) {
+  if (!c.to && c.key === 'series') { showSeries.value = true; return }
+  router.push(c.to)
+}
 </script>
 
 <template>
@@ -127,10 +138,12 @@ function openCourse (c) { router.push(c.to) }
 
         <ol v-if="c.key === 'series' && showSeries" class="points">
           <li v-for="e in episodes" :key="e.id">
-            <button class="point" :class="{ 'point--today': e.status === '今天' }" :disabled="!e.open" @click="router.push(episodeRoute(e))">
+            <button class="point point--ep" :class="{ 'point--today': e.status === '今天' }" :disabled="!e.open" @click="router.push(episodeRoute(e))">
               <span class="point__n num">{{ e.ep }}</span>
+              <Cover :id="e.id" :size="44" />
               <span class="point__t zh"><span class="ep__en">{{ e.title }}</span> <span class="ep__zh">{{ e.title_zh }}</span></span>
-              <span class="point__s zh" :class="{ 'ep__stars': e.stars }">{{ e.status }}</span>
+              <StarMarks v-if="e.stars" class="point__s ep__stars" :n="e.stars" :size="13" />
+              <span v-else class="point__s zh">{{ e.status }}</span>
             </button>
           </li>
         </ol>
@@ -171,14 +184,16 @@ function openCourse (c) { router.push(c.to) }
 .points { display: flex; flex-direction: column; margin-top: 8px; }
 .point { width: 100%; display: grid; grid-template-columns: 26px 1fr auto; gap: var(--sp-2); align-items: center; padding: 9px 2px; text-align: left; border-bottom: 0.5px solid var(--rule); }
 .point:disabled { opacity: 0.4; }
+/* v8: each episode with its cover */
+.point--ep { grid-template-columns: 26px 44px 1fr auto; gap: var(--sp-3); }
 .point--today .point__t { background: linear-gradient(transparent 55%, var(--hl-yellow) 55%); }
 .point__n { color: var(--ink-3); font-size: var(--step--1); }
 .point__t { font-size: var(--step--1); font-weight: 600; line-height: 1.4; justify-self: start; }
 .point__s { font-size: var(--step--2); color: var(--ink-3); white-space: nowrap; }
 /* each title stays whole: a long pair wraps between the English and the Chinese, never inside either */
 .ep__en { display: inline-block; font-family: var(--font-word); margin-right: 0.6em; }
-.ep__zh { display: inline-block; font-weight: 500; color: var(--ink-2); }
-.ep__stars { color: var(--sun-edge); letter-spacing: 1px; font-size: var(--step--1); }
+.ep__zh { display: inline-block; font-weight: 500; color: var(--ink-2); text-wrap: balance; }
+.ep__stars { flex-shrink: 0; }
 /* an odd item at the end of the two-column practice list takes the whole row */
 .plist li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sec { margin-bottom: var(--sp-2); }

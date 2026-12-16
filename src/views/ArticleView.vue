@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
-import { generateArticle } from '@/lib/gemini'
+import { generateArticle, learnerMessage } from '@/lib/gemini'
 import { idbGet, idbPut, STORE } from '@/lib/idb'
 import { useWords } from '@/stores/words'
 import { useProgress, todayKey } from '@/stores/progress'
@@ -16,6 +16,7 @@ import TappableText from '@/components/TappableText.vue'
 import WordPopover from '@/components/WordPopover.vue'
 import { normalizeOptionRefs } from '@/lib/format'
 import { stopSpeaking } from '@/lib/tts'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * Reading phase. One article per day, built from exactly the words the day
@@ -135,7 +136,7 @@ async function generate (force = false) {
     const source = dayWords.value.length ? dayWords.value : words.getMany([...progress.cards.keys()].slice(0, 15))
     if (!source.length) {
       state.value = 'error'
-      errMsg.value = '今天還沒有學過任何單字，先完成前面的關卡再回來。'
+      errMsg.value = '今天還沒有學過任何單字，先上完前面幾節再回來。'
       return
     }
 
@@ -168,7 +169,7 @@ async function generate (force = false) {
     state.value = 'reading'
   } catch (e) {
     state.value = 'error'
-    errMsg.value = e?.message || '產生文章時發生錯誤'
+    errMsg.value = learnerMessage(e, '產生文章時發生錯誤')
   }
 }
 
@@ -207,7 +208,7 @@ async function openWord ({ id, surface, context, rect }) {
     const entry = await words.gloss(surface, context)
     if (entry) popWord.value = entry
   } catch (e) {
-    popError.value = e?.message || '查不到這個字'
+    popError.value = learnerMessage(e, '查不到這個字')
   } finally {
     popLoading.value = false
   }
@@ -380,7 +381,7 @@ onUnmounted(() => { session.stopClock(); stopSpeaking() })
       <section class="reader" :class="{ 'reader--closed': !articleOpen }">
         <button class="reader__bar zh" @click="articleOpen = !articleOpen">
           <span class="reader__title">{{ article.title }}</span>
-          <svg class="reader__chev" :class="{ 'reader__chev--up': articleOpen }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+          <UiIcon name="chevD" tight class="reader__chev" :class="{ 'reader__chev--up': articleOpen }" />
         </button>
         <div v-if="articleOpen" class="reader__body">
           <div v-for="(p, i) in paragraphs" :key="i" class="para">
@@ -401,7 +402,7 @@ onUnmounted(() => { session.stopClock(); stopSpeaking() })
         <button v-if="hasOptionZh" class="btn btn--quiet btn--sm zh" @click="showOptionZh = !showOptionZh">
           {{ showOptionZh ? '隱藏選項中譯' : '顯示選項中譯' }}
         </button>
-        <span class="tally num">{{ correctCount }} / {{ picks.filter(p => p !== undefined).length }}</span>
+        <span v-if="answeredCount" class="tally num">{{ correctCount }} / {{ answeredCount }}</span>
       </div>
 
       <div class="qbox">
@@ -473,7 +474,7 @@ onUnmounted(() => { session.stopClock(); stopSpeaking() })
         </div>
       </div>
 
-      <button class="btn btn--primary btn--block zh" @click="done">{{ inPhase ? '完成，下一關' : '完成' }}</button>
+      <button class="btn btn--primary btn--block zh" @click="done">{{ inPhase ? '完成，下一節' : '完成' }}</button>
       <button class="btn btn--ghost btn--block zh" @click="state = 'reading'">再讀一次文章</button>
     </main>
     <WordPopover

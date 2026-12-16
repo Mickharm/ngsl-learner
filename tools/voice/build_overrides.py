@@ -101,5 +101,11 @@ pin("O'er the fields we go", "O'er", "ˈɔɹ")                        # the old 
 pin("You did what?", "what", "wˈʌt")                               # stressed: surprise, not a plain question
 for t in sorted(texts):                                            # "get used to": used is /juːst/, not /juːzd/
     if "get used to" in t: say(t, out.get(t, t).replace("get used to", "get [used](/jˈust/) to"))
+# --- v7.4.1, the series' third batch (d17–d24): found by reading the plan ---
+pin("Perfect small talk. Lin would be proud.", "Perfect", "pˈɜɹfəkt")   # at the start of a sentence it was taken for the verb (per-FECT)
+# ... and by listening back (Whisper, the phoneme recogniser confirmed):
+say("Kai! You opened with the third sentence!", "Kai! . You opened with the third sentence!")   # no pause after the name: heard as "Caillou opened"
+pin("I got this shirt in Taipei.", "this", "ðˈɪs")              # unstressed, its s ran into "shirt": heard as "the shirt"
+pin("She talks fast, and you didn't pause it once.", "it", "ˈɪt")   # unstressed it was /ət/: heard as "pause at once"
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print(len(out), "overrides")

@@ -7,7 +7,7 @@ import { useSession } from '@/stores/session'
 import { useSettings } from '@/stores/settings'
 import { useAuth } from '@/stores/auth'
 import { useToast } from '@/stores/toast'
-import { talkTurn, talkReport, buildTalkTopic } from '@/lib/gemini'
+import { talkTurn, talkReport, buildTalkTopic, learnerMessage } from '@/lib/gemini'
 import { speak, stopSpeaking } from '@/lib/tts'
 import { sfx } from '@/lib/sfx'
 import { wordTokens } from '@/lib/lexicon'
@@ -16,6 +16,7 @@ import { TALK_TOPICS, TALK_TURNS, TALK_MAX_CHARS, TALK_MIN_TURNS, planTalk, upgr
 import SessionHeader from '@/components/SessionHeader.vue'
 import AudioButton from '@/components/AudioButton.vue'
 import Stamp from '@/components/ui/Stamp.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * 主題對話 — production practice as a short, bounded conversation.
@@ -128,7 +129,7 @@ async function makeCustom () {
     customOpen.value = false
     sfx('good')
   } catch (e) {
-    toast.error(e?.message || '情境沒有產生成功')
+    toast.error(learnerMessage(e, '情境沒有產生成功'))
   } finally {
     building.value = false
   }
@@ -226,6 +227,7 @@ async function send () {
   sfx('tap')
   const history = messages.value.map(m => ({ who: m.who, en: m.en }))
   const me = { id: ++seq, who: 'me', en: text }
+  failNote.value = ''
   messages.value = [...messages.value, me]
   draft.value = ''
   scrollDown()
@@ -262,13 +264,16 @@ async function send () {
     if (r.end || turnsLeft.value <= 0) ended.value = true
     else setHint(r.hint_en)
   } catch (e) {
+    // the screen was left while the retries ran: nothing is said on the next one (v8.0 QA)
+    if (gone) return
     // take the message back so it can be sent again unchanged
     messages.value = messages.value.filter(m => m.id !== me.id)
     draft.value = text
     // v7: and offer a way on — with the AI unreachable this period could
     // not be finished, and everything after it in the day stayed locked
     aiFails.value++
-    toast.error(e?.message || '沒有連上 AI，再送一次')
+    // v8.0 QA: said in the conversation, not in a toast over the composer and its way out
+    failNote.value = learnerMessage(e, '沒有連上 AI，再送一次')
   } finally {
     sending.value = false
     scrollDown()
@@ -276,6 +281,8 @@ async function send () {
 }
 
 const aiFails = ref(0)
+/** the last send's failure, as a line in the conversation (cleared by the next send) */
+const failNote = ref('')
 function endNow () {
   if (!canEnd.value) return
   ended.value = true
@@ -323,7 +330,8 @@ async function makeReport () {
     progress.bumpDay({ grammar_correct: ok, grammar_total: mine.value.length })
     noteTalk(total.value)
   } catch (e) {
-    reportError.value = e?.message || '評分沒有完成'
+    if (gone) return
+    reportError.value = learnerMessage(e, '評分沒有完成')
   } finally {
     reporting.value = false
   }
@@ -458,10 +466,13 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
                   <p v-if="m.note" class="fix__note zh">{{ m.note }}</p>
                 </div>
                 <p v-else-if="m.understood" class="okline zh">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.4l3.4 3.4L15.4 6.8" /></svg>說得對
+                  <UiIcon name="tick" tight />說得對
                 </p>
               </div>
             </template>
+          </li>
+          <li v-if="failNote && !sending" class="msg msg--fail" role="status">
+            <p class="failnote zh"><UiIcon name="bang" tight />{{ failNote }}</p>
           </li>
           <li v-if="sending" class="msg msg--ai" aria-live="polite">
             <span class="ava ava--sm" aria-hidden="true">{{ topic.partner.name[0] }}</span>
@@ -478,6 +489,8 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
         <!-- composer: sticky glass bar at the bottom of the flow, so the
              on-screen keyboard pushes it up like any focused field -->
         <div v-if="!ended" class="comp">
+          <!-- v8.0 QA: the way out has a row of its own (it was last in a sideways-scrolling row, cut off) -->
+          <button v-if="aiFails && !canEnd" class="pill pill--end comp__out zh" @click="skip">AI 連不上，今天先跳過這一節</button>
           <div class="comp__tools scroll-x">
             <button v-if="hint && !hintShown" class="pill zh" @click="revealHint">給我開頭</button>
             <button v-else-if="hint" class="pill pill--hint" @click="insert(hint)">{{ hint }}</button>
@@ -487,7 +500,6 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
               @click="insert(w.headword)"
             >{{ w.headword }}</button>
             <button v-if="canEnd" class="pill pill--end zh" @click="endNow">結束對話</button>
-            <button v-else-if="aiFails" class="pill pill--end zh" @click="skip">AI 連不上，今天先跳過這一節</button>
           </div>
           <div class="comp__row">
             <textarea
@@ -507,7 +519,7 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
               @keydown="onKey"
             />
             <button class="comp__send" :disabled="!draft.trim() || sending" aria-label="送出" @click="send">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>
+              <UiIcon name="send" />
             </button>
           </div>
           <p class="comp__meta zh">
@@ -637,7 +649,7 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
             </ol>
           </section>
 
-          <button class="btn btn--primary btn--block zh" @click="done">完成，下一關</button>
+          <button class="btn btn--primary btn--block zh" @click="done">完成，下一節</button>
           <button class="btn btn--quiet btn--block zh" @click="again">同一個情境再聊一次</button>
         </template>
       </template>
@@ -733,7 +745,6 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
 .fix__en--inline { color: var(--jade); padding-right: 6px; }
 .fix__note { font-size: var(--step--2); color: var(--ink-2); line-height: 1.5; }
 .okline { display: inline-flex; align-items: center; gap: 3px; font-size: var(--step--2); font-weight: 600; color: var(--jade); padding-right: 6px; }
-.okline svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 .over { padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); text-align: center; animation: msg-in 0.4s cubic-bezier(0.2, 1.1, 0.3, 1); }
 .over__t { font-size: var(--step-1); font-weight: 700; }
@@ -753,6 +764,9 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
 }
 @media (prefers-reduced-transparency: reduce) { .comp { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .comp__tools { display: flex; gap: 6px; padding: 0 2px; }
+.comp__out { align-self: flex-start; }
+.msg--fail { justify-content: center; }
+.failnote { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--amber-wash); color: var(--ink); font-size: var(--step--1); line-height: 1.5; }
 .comp__tools:empty { display: none; }
 .pill {
   flex-shrink: 0; min-height: 32px; padding: 0 13px; border-radius: 999px;
@@ -779,7 +793,6 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
   display: grid; place-items: center; background: var(--pen); color: #fff;
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.2s;
 }
-.comp__send svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .comp__send:active:not(:disabled) { transform: scale(0.88); }
 .comp__send:disabled { opacity: 0.3; }
 .comp__meta { display: flex; justify-content: space-between; padding: 0 8px; font-size: var(--step--2); color: var(--ink-3); }
@@ -800,7 +813,7 @@ onUnmounted(() => { gone = true; session.stopClock(); stopSpeaking() })
 .rep__cmp .down { color: var(--ink-3); margin-left: 6px; }
 
 /* inset grouped list */
-.grp { border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--rim), var(--shadow-1); overflow: hidden; }
+.grp { overflow: hidden; }
 .grp > * + * { box-shadow: inset 0 0.5px 0 var(--rule); }
 .crit { padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; }
 .crit__top { display: flex; align-items: baseline; justify-content: space-between; }

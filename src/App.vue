@@ -14,6 +14,7 @@ import PixelScene from '@/components/PixelScene.vue'
 import { useSession } from '@/stores/session'
 import { PROFILES } from '@/config'
 import ToastHost from '@/components/ToastHost.vue'
+import { drillFocus } from '@/lib/chrome'
 
 const route = useRoute()
 const auth = useAuth()
@@ -25,13 +26,17 @@ const essentials = useEssentials()
 const parts = useParts()
 const toast = useToast()
 
-const showChrome = computed(() => route.meta.chrome !== false && auth.signedIn)
+const showChrome = computed(() => route.meta.chrome !== false && auth.signedIn && !drillFocus.value)
 // v7: the stage (the two learners and the cat) is for arriving and finishing;
 // inside a lesson there is only the still landscape
 const showStage = computed(() => route.meta.scene === 'open')
+// v8.0: on a short screen the sign-in page has no room for the characters' strip under its name cards
+const tall = ref(typeof innerHeight === 'number' ? innerHeight >= 740 : true)
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { tall.value = innerHeight >= 740 })
+const showChars = computed(() => showStage.value && (tall.value || route.name !== 'login'))
 const me = computed(() => PROFILES.find(p => p.email === auth.user?.email)?.avatar || 'him')
 const session = useSession()
-watch(showStage, on => { document.documentElement.dataset.stage = on ? 'on' : 'off' }, { immediate: true })
+watch(showChars, on => { document.documentElement.dataset.stage = on ? 'on' : 'off' }, { immediate: true })
 // the learner's character cheers when they come back to a home screen with
 // one more period done than when they left it — not on every visit
 const cheer = ref(0)
@@ -107,7 +112,7 @@ watch(() => auth.user?.email, email => {
 </script>
 
 <template>
-  <PixelScene :stage="showStage" :who="me" :cheer="cheer" />
+  <PixelScene :stage="showStage" :characters="showChars" :who="me" :cheer="cheer" />
   <!-- Enter-only page transition: the old page leaves at once, the new one
        settles in over 140 ms. v3 faded out, waited, then faded in — 360 ms of
        blank screen on every tap. -->

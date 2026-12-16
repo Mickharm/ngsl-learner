@@ -14,8 +14,10 @@ import SessionHeader from '@/components/SessionHeader.vue'
 import { speak, stopSpeaking, ttsSupported, prefetch, cancelPrefetch } from '@/lib/tts'
 import { buildListenRound, LISTEN_LABEL } from '@/lib/listening'
 import { matchesAnswer } from '@/lib/answer'
+import { nextClassDayWord } from '@/lib/exam'
 import PART2, { KIND_LABEL } from '@/data/part2'
 import { selectPart2, layoutPart2, lineOf } from '@/lib/part2'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * Listening phase, in two parts.
@@ -48,6 +50,8 @@ const words = useWords()
 const progress = useProgress()
 const session = useSession()
 const settings = useSettings()
+/** 明天, or 下星期一 on a Thursday (the next day is the paper) — lib/exam.js nextClassDayWord */
+const nextDay = computed(() => nextClassDayWord(progress.now, { enabled: session.exam.enabled }))
 const router = useRouter()
 const route = useRoute()
 
@@ -104,6 +108,10 @@ const correctCount = computed(() => results.value.filter(r => r.correct).length)
 const daySeed = () => Number(todayKey().replace(/-/g, '')) % 100000
 const wordCount = computed(() => (free.value || dayWords.value.length < 2 ? 0 : session.listenCount))
 const p2Count = computed(() => (free.value ? 8 : session.part2Count))
+/** The intro's plan in one sentence (v8.0 QA: the template's line breaks left a space after 「。」) */
+const planLine = computed(() => `一共出 ${wordCount.value + p2Count.value} 題。` + (wordCount.value
+  ? `先用 ${dayWords.value.length} 個單字出 ${wordCount.value} 題，再做 ${p2Count.value} 題應答：聽問題，選回應。`
+  : `今天做 ${p2Count.value} 題應答：聽問題，選回應。`))
 
 function pickRound () {
   return wordCount.value
@@ -456,27 +464,20 @@ watch(
       <template v-else-if="stage === 'intro'">
         <div class="lis__intro">
           <div class="lis__mark">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 0 1 18 0" /><path d="M3 12v4a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2Z" /><path d="M21 12v4a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2Z" />
-            </svg>
+            <UiIcon name="headphones" />
           </div>
           <h1 class="lis__title zh">{{ free ? '應答聽力' : '聽力練習' }}</h1>
           <p v-if="free" class="lis__desc zh">
-            一共出 {{ p2Count }} 題。先播放問題，再自己點 A、B、C 分別聽三個回應（哪個不確定就再點一次），選出接得上的那一個。
-            <strong>畫面上只有三個字母</strong>，英文答完才會顯示。
+            一共出 {{ p2Count }} 題。先播放問題，再自己點 A、B、C 分別聽三個回應（哪個不確定就再點一次），選出接得上的那一個。<strong>畫面上只有三個字母</strong>，英文答完才會顯示。
           </p>
           <p v-else class="lis__desc zh">
-            一共出 {{ wordCount + p2Count }} 題。
-            <template v-if="wordCount">先用 {{ dayWords.length }} 個單字出 {{ wordCount }} 題，再做</template>
-            <template v-else>今天做</template>
-            {{ p2Count }} 題應答：聽問題，選回應。
-            <strong>英文不會顯示在畫面上</strong>，答完才看得到——看得到字就不是在練聽力。
+            {{ planLine }}<strong>英文不會顯示在畫面上</strong>，答完才看得到——看得到字就不是在練聽力。
           </p>
           <ul v-if="!free && wordCount" class="lis__plan zh">
             <li><b class="fig">1</b><span>聽單字與句子<small>聽錯過的字會先出現</small></span></li>
             <li><b class="fig">2</b><span>應答聽力<small>多益 Part 2 的題型</small></span></li>
           </ul>
-          <p v-if="!ttsSupported" class="lis__warn zh">這個瀏覽器不支援語音合成，聽力關卡無法運作。</p>
+          <p v-if="!ttsSupported" class="lis__warn zh">這個瀏覽器不支援語音合成，聽力這一節無法運作。</p>
         </div>
         <button class="btn btn--primary btn--block zh" :disabled="!ttsSupported" @click="start">開始</button>
         <button class="btn btn--quiet btn--sm zh lis__skip" @click="skipPhase">{{ practice ? '回課程' : '跳過這個階段' }}</button>
@@ -486,14 +487,12 @@ watch(
       <template v-else-if="stage === 'run' && item">
         <div class="phase-tag">
           <span class="chip chip--violet">{{ LISTEN_LABEL[item.type] }}</span>
-          <span class="tally num">{{ correctCount }} / {{ results.length }}</span>
+          <span v-if="results.length" class="tally zh">答對 <span class="num">{{ correctCount }} / {{ results.length }}</span></span>
         </div>
 
         <div class="player">
           <button class="player__big" :aria-label="'播放'" @click="play(false)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-            </svg>
+            <UiIcon name="speakerWaves" />
           </button>
           <div class="player__row">
             <button class="btn btn--ghost btn--sm zh" @click="play(false)">再聽一次</button>
@@ -516,7 +515,7 @@ watch(
         <!-- multiple choice -->
         <div v-if="item.type !== 'spell'" class="opts">
           <button
-            v-for="(o, i) in item.options" :key="i"
+            v-for="(o, i) in item.options" :key="index + ':' + i"
             class="opt"
             :class="{
               'opt--right': settled && i === item.answer,
@@ -573,14 +572,12 @@ watch(
         <div class="phase-tag">
           <span class="chip chip--violet zh">應答聽力</span>
           <span v-if="p2Settled" class="chip zh">{{ KIND_LABEL[p2.kind] }}</span>
-          <span class="tally num">{{ p2Correct }} / {{ p2Results.length }}</span>
+          <span v-if="p2Results.length" class="tally zh">答對 <span class="num">{{ p2Correct }} / {{ p2Results.length }}</span></span>
         </div>
 
         <div v-if="!p2Settled" class="player">
           <button class="player__big" :class="{ 'player__big--on': p2Speaking === 0 }" aria-label="播放問題" @click="playP2('q')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-            </svg>
+            <UiIcon name="speakerWaves" />
           </button>
           <p class="player__label zh">{{ p2Speaking === 0 ? '正在唸問題…' : p2Heard.includes('q') ? '再聽一次問題' : '播放問題' }}</p>
           <button class="chip chip--toggle zh" :class="{ 'chip--on': p2Slow }" :aria-pressed="p2Slow" @click="p2Slow = !p2Slow">放慢</button>
@@ -602,7 +599,7 @@ watch(
             >
               <span class="abc__letter fig">{{ o.letter }}</span>
               <span class="abc__hint zh">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>
+                <UiIcon name="speakerWaves" tight />
                 {{ p2Speaking === i + 1 ? '播放中' : p2Heard.includes(i) ? '再聽' : '聽' }}
               </span>
             </button>
@@ -648,8 +645,8 @@ watch(
           <Stamp :ratio="totalItems ? totalCorrect / totalItems : 0" :size="120" />
           <h2 class="res__title kai">聽力練習完成，答對 {{ totalCorrect }} / {{ totalItems }}</h2>
           <div v-if="items.length && p2Items.length" class="res__split zh">
-            <span>單字與句子 <b class="fig">{{ correctCount }}/{{ wordTotal }}</b></span>
-            <span>應答 <b class="fig">{{ p2Correct }}/{{ p2Total }}</b></span>
+            <span>單字與句子 <b class="fig">{{ correctCount }} / {{ wordTotal }}</b></span>
+            <span>應答 <b class="fig">{{ p2Correct }} / {{ p2Total }}</b></span>
           </div>
           <p v-if="passed1 + passed2" class="res__passed zh">有 {{ passed1 + passed2 }} 題的聲音沒有播出來，沒有計分。</p>
           <p v-if="!totalItems" class="res__note zh">這一輪的聲音都沒有播出來，所以沒有計分。換個網路好的地方再做一次就可以。</p>
@@ -658,7 +655,7 @@ watch(
               聽得出來了。答對的應答題不會再出，會換新的題型上來。
             </template>
             <template v-else>
-              聽錯的字明天的聽力會先出現，錯的應答題也會再來一次；錯題本的「聽力」分頁可以先看。聽不出來通常不是耳朵的問題，是那個字的聲音還沒進腦子。
+              聽錯的字{{ nextDay }}的聽力會先出現，錯的應答題也會再來一次；錯題本的「聽力」分頁可以先看。聽不出來通常不是耳朵的問題，是那個字的聲音還沒進腦子。
             </template>
           </p>
         </div>
@@ -678,7 +675,6 @@ watch(
 
 .lis__intro { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; padding: var(--sp-6) 0 var(--sp-2); }
 .lis__mark { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: var(--violet-wash); color: var(--violet); }
-.lis__mark svg { width: 32px; height: 32px; }
 .lis__title { font-size: var(--step-2); font-weight: 800; }
 .lis__desc { font-size: var(--step--1); color: var(--ink-2); line-height: 1.8; max-width: 34ch; }
 .lis__desc strong { color: var(--ink); }
@@ -699,12 +695,10 @@ watch(
 .player__big {
   width: 96px; height: 96px; border-radius: 50%;
   display: grid; place-items: center;
-  background: var(--violet-wash); color: var(--violet);
-  border: 1px solid var(--violet-edge);
+  background: #200703 url('@/assets/art/objects/lacquer-round.webp') center / cover; color: var(--gold-ink); box-shadow: inset 0 0 0 1px #C0963F, 0 12px 22px -12px rgba(20, 4, 2, 0.65), 0 2px 4px -2px rgba(20, 4, 2, 0.3);
   transition: transform 0.12s;
 }
-.player__big:active { transform: scale(0.94); }
-.player__big svg { width: 42px; height: 42px; }
+.player__big:active { transform: translateY(1.5px) scale(0.97); filter: brightness(0.8); }
 .player__row { display: flex; gap: var(--sp-2); }
 .player__count { font-size: var(--step--2); color: var(--ink-3); }
 
@@ -778,7 +772,6 @@ watch(
 .abc__play:active { transform: scale(0.95); }
 .abc__letter { font-family: var(--font-fig); font-size: 2.4rem; font-weight: 500; line-height: 1; }
 .abc__hint { display: inline-flex; align-items: center; gap: 4px; font-size: var(--step--2); color: var(--ink-3); }
-.abc__hint svg { width: 14px; height: 14px; }
 .abc__play--heard .abc__hint { color: var(--ink-2); }
 .abc__play--on { box-shadow: var(--rim), inset 0 0 0 2px var(--pen), var(--shadow-1); }
 .abc__play--on .abc__hint { color: var(--pen); }

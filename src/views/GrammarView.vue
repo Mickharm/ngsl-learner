@@ -280,9 +280,9 @@ onUnmounted(() => session.stopClock())
             <span class="zh">{{ m.title }}</span>
             <span class="num">{{ m.right }}/{{ m.total }}</span>
           </div>
-          <p class="res__note zh">紅色的文法點被你和別的規則搞混了，明天會先回來。</p>
+          <p class="res__note zh">紅色的文法點被你和別的規則搞混了，下一次文法課會先回來。</p>
         </div>
-        <button class="btn btn--primary btn--block zh" @click="done">{{ browsing ? '返回' : !inPhase ? '回課本目錄' : '下一關' }}</button>
+        <button class="btn btn--primary btn--block zh" @click="done">{{ browsing ? '返回' : !inPhase ? '回課本目錄' : '下一節' }}</button>
       </section>
     </main>
   </div>

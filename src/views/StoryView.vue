@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { learnerMessage } from '@/lib/gemini'
 import { useRouter, useRoute } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
@@ -15,6 +16,8 @@ import SessionHeader from '@/components/SessionHeader.vue'
 import AudioButton from '@/components/AudioButton.vue'
 import TappableText from '@/components/TappableText.vue'
 import WordPopover from '@/components/WordPopover.vue'
+import Cover from '@/components/ui/Cover.vue'
+import StarMarks from '@/components/ui/StarMarks.vue'
 
 /**
  * Story Time — read a short illustrated story at your level, then play with it.
@@ -177,7 +180,7 @@ async function openWord ({ id, surface, context, rect }) {
     const e = await words.gloss(surface, context)
     if (req === popReq && e) popWord.value = e
   } catch (e) {
-    if (req === popReq) popError.value = e?.message || '查不到這個字'
+    if (req === popReq) popError.value = learnerMessage(e, '查不到這個字')
   } finally { if (req === popReq) popLoading.value = false }
 }
 function closePop () { popReq++; popWord.value = null; popLoading.value = false }
@@ -305,7 +308,7 @@ onUnmounted(() => { session.stopClock(); stopReading() })
       <template v-if="stage === 'hub'">
         <p class="hub__lead zh">短短的圖文故事，<b>幾乎每個字你都學過</b>——讀完玩三個小遊戲。</p>
         <button v-if="recommended" class="rec card" @click="open(recommended)">
-          <span class="rec__cover" aria-hidden="true">{{ recommended.cover }}</span>
+          <Cover :id="recommended.id" :emoji="recommended.cover" :size="72" />
           <span class="rec__body">
             <span class="eyebrow">{{ REASON_LABEL[plan.reason] }}</span>
             <span class="rec__title">{{ recommended.title }}</span>
@@ -316,9 +319,9 @@ onUnmounted(() => { session.stopClock(); stopReading() })
           <div class="shelf__head"><span class="chip">{{ LEVEL_LABEL[lvl] }}</span></div>
           <div class="shelf__row">
             <button v-for="s in STORIES.filter(x => x.level === lvl)" :key="s.id" class="book" @click="open(s)">
-              <span class="book__cover" aria-hidden="true">{{ s.cover }}</span>
+              <Cover :id="s.id" :emoji="s.cover" :size="76" class="book__cover" />
               <span class="book__title">{{ s.title }}</span>
-              <span class="book__stars">{{ '★'.repeat(done[s.id] || 0) }}<span class="dim">{{ '☆'.repeat(3 - (done[s.id] || 0)) }}</span></span>
+              <StarMarks class="book__stars" :n="done[s.id] || 0" :size="13" />
             </button>
           </div>
         </div>
@@ -327,7 +330,7 @@ onUnmounted(() => { session.stopClock(); stopReading() })
 
       <!-- ================= READ ================= -->
       <template v-else-if="stage === 'read' && pageObj">
-        <div class="scene card" aria-hidden="true">{{ pageObj.scene }}</div>
+        <Cover :id="story.id" :emoji="story.cover" :size="120" class="story__cover" />
         <div class="lines">
           <div v-for="(l, i) in pageObj.lines" :key="i" class="line" :class="{ 'line--on': readingLine === i }">
             <div class="line__row">
@@ -348,15 +351,15 @@ onUnmounted(() => { session.stopClock(); stopReading() })
 
       <!-- ================= SEQUENCE ================= -->
       <template v-else-if="stage === 'seq'">
-        <div class="phase"><span class="chip chip--violet zh">排順序</span><span class="dim zh">照故事發生的順序點圖</span></div>
+        <div class="phase"><span class="chip chip--violet zh">排順序</span><span class="dim zh">照故事發生的順序，點下面的句子</span></div>
         <div class="seqbuilt">
           <div v-for="(p, k) in seqBuilt" :key="p.i" class="seqcard seqcard--on">
-            <span class="seqcard__n num">{{ k + 1 }}</span><span class="seqcard__scene">{{ p.scene }}</span><span class="seqcard__line">{{ p.first }}</span>
+            <span class="seqcard__n num">{{ k + 1 }}</span><span class="seqcard__line">{{ p.first }}</span>
           </div>
         </div>
         <div class="seqbank">
           <button v-for="p in seqBank" :key="p.i" class="seqcard" :class="{ 'seqcard--bad': seqBad === p.i }" @click="seqPick(p)">
-            <span class="seqcard__scene">{{ p.scene }}</span><span class="seqcard__line">{{ p.first }}</span>
+            <span class="seqcard__line">{{ p.first }}</span>
           </button>
         </div>
         <button v-if="seqDone" class="btn btn--primary btn--block zh" @click="startQuiz">排好了！下一個遊戲</button>
@@ -399,12 +402,12 @@ onUnmounted(() => { session.stopClock(); stopReading() })
 
       <!-- ================= RESULT ================= -->
       <section v-else-if="stage === 'result'" class="res">
-        <div class="res__cover" aria-hidden="true">{{ story.cover }}</div>
-        <div class="res__stars">{{ '★'.repeat(stars) }}<span class="dim">{{ '☆'.repeat(3 - stars) }}</span></div>
+        <Cover :id="story.id" :emoji="story.cover" :size="132" />
+        <StarMarks class="res__stars" :n="stars" :size="34" />
         <h2 class="res__title">{{ story.title }}</h2>
         <p class="res__line zh">排順序錯 {{ seqMistakes }} 次 · 理解題 {{ qRight }}/{{ story.quiz.length }} · 找字錯 {{ huntWrong }} 次</p>
         <p class="res__note zh">同一篇故事隔幾天再讀一次，會比讀新的更有效——第二次讀得懂的地方，就是你真的學會的地方。</p>
-        <button class="btn btn--primary btn--block zh" @click="leave">{{ inPhase ? '下一關' : '回故事屋' }}</button>
+        <button class="btn btn--primary btn--block zh" @click="leave">{{ inPhase ? '下一節' : '回故事屋' }}</button>
       </section>
     </main>
 
@@ -421,18 +424,17 @@ onUnmounted(() => { session.stopClock(); stopReading() })
 
 .hub__lead { font-size: var(--step--1); color: var(--ink-2); line-height: 1.6; }
 .rec { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4); text-align: left; }
-.rec__cover { font-size: 3rem; }
 .rec__body { display: flex; flex-direction: column; gap: 2px; }
 .rec__title { font-family: var(--font-word); font-size: var(--step-2); font-weight: 600; }
 .rec__zh { font-size: var(--step--1); color: var(--ink-3); }
 .shelf { display: flex; flex-direction: column; gap: var(--sp-2); }
 .shelf__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--sp-2); }
 .book { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--sp-3) var(--sp-2); }
-.book__cover { font-size: 2.2rem; }
+.book__cover { margin-bottom: 4px; }
 .book__title { font-family: var(--font-word); font-size: var(--step--1); text-align: center; line-height: 1.25; }
-.book__stars { font-size: var(--step--1); color: var(--sun-edge); letter-spacing: 1px; }
+.book__stars { margin-top: 2px; }
 
-.scene { font-size: clamp(2.6rem, 14vw, 4rem); text-align: center; padding: var(--sp-5) var(--sp-3); letter-spacing: 0.12em; }
+.story__cover { align-self: center; margin-top: var(--sp-2); }
 .lines { display: flex; flex-direction: column; gap: var(--sp-3); }
 .line { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); transition: background 0.2s; }
 .line--on { background: var(--amber-wash); }
@@ -445,8 +447,7 @@ onUnmounted(() => { session.stopClock(); stopReading() })
 .seqcard { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); text-align: left; }
 .seqcard--bad { animation: shake 0.35s; }
 .seqcard__n { width: 24px; height: 24px; border-radius: 50%; background: var(--jade); color: var(--paper); display: grid; place-items: center; font-size: var(--step--2); flex-shrink: 0; }
-.seqcard__scene { font-size: 1.6rem; flex-shrink: 0; letter-spacing: 0.05em; }
-.seqcard__line { font-family: var(--font-word); font-size: var(--step--1); line-height: 1.35; color: var(--ink-2); }
+.seqcard__line { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.4; color: var(--ink); }
 
 .qcard { padding: var(--sp-5) var(--sp-4); text-align: center; }
 .qcard__q { font-family: var(--font-word); font-size: var(--step-2); }
@@ -461,8 +462,7 @@ onUnmounted(() => { session.stopClock(); stopReading() })
 .huntbox { padding: var(--sp-4); }
 
 .res { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; padding-top: var(--sp-6); }
-.res__cover { font-size: 4rem; }
-.res__stars { font-size: var(--step-4); color: var(--sun-edge); letter-spacing: 4px; }
+.res__stars { margin: 4px 0; }
 .res__title { font-family: var(--font-word); font-size: var(--step-2); }
 .res__line { font-size: var(--step--1); color: var(--ink-2); }
 .res__note { font-size: var(--step--1); color: var(--ink-3); line-height: 1.7; max-width: 34ch; }

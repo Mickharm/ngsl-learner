@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -20,9 +21,7 @@ const pct = computed(() => props.total ? Math.min(100, (props.current / props.to
   <header class="shead">
     <div class="shead__bar">
       <button class="shead__exit" :aria-label="exitLabel" @click="exitAction ? exitAction() : router.push(exitTo)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M15 18l-6-6 6-6" />
-        </svg>
+        <UiIcon name="chevL" />
       </button>
       <div class="shead__title zh">{{ title }}</div>
       <div v-if="total" class="shead__count num">{{ current }}<span class="shead__slash">/</span>{{ total }}</div>
@@ -54,7 +53,7 @@ const pct = computed(() => props.total ? Math.min(100, (props.current / props.to
   position: relative; overflow: hidden;
 }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .shead__bar { background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(150%); backdrop-filter: blur(26px) saturate(150%); }
+  .shead__bar { background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(110%); backdrop-filter: blur(26px) saturate(110%); }
 }
 @media (prefers-reduced-transparency: reduce) { .shead__bar { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
@@ -66,7 +65,6 @@ const pct = computed(() => props.total ? Math.min(100, (props.current / props.to
   background: var(--surface-2);
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
-.shead__exit svg { width: 20px; height: 20px; }
 .shead__exit:active { transform: scale(0.9); }
 
 .shead__title {

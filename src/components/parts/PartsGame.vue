@@ -133,7 +133,7 @@ const label = computed(() => ({
       </div>
 
       <!-- split: letters with gaps -->
-      <div v-if="item.kind === 'split'" class="split" :class="{ shake: done && !correct }">
+      <div v-if="item.kind === 'split'" class="split" :class="{ shake: done && !correct }" :style="{ '--n': letters.length }">
         <template v-for="(ch, i) in letters" :key="i">
           <span class="split__ch">{{ ch }}</span>
           <button
@@ -202,9 +202,14 @@ const label = computed(() => ({
 .bank .lt { font-size: var(--step-2); min-height: 50px; padding: 0 14px; }
 .pg__legend { justify-content: center; }
 
-.split { display: flex; align-items: stretch; justify-content: center; flex-wrap: wrap; font-family: var(--font-word); font-size: clamp(1.6rem, 8vw, 2.2rem); font-weight: 600; }
+/* v8.0 QA: one line whatever the word's length — the size follows the letter count (a letter and a gap ≈ 1.05em) */
+.split {
+  display: flex; align-items: stretch; justify-content: center; flex-wrap: nowrap;
+  font-family: var(--font-word); font-weight: 600;
+  font-size: min(2.2rem, calc((min(100vw, 600px) - 96px) / (var(--n, 8) * 1.05)));
+}
 .split__ch { padding: 6px 1px; }
-.split__gap { width: 18px; display: grid; place-items: center; border-radius: 6px; }
+.split__gap { width: 0.45em; min-height: 44px; display: grid; place-items: center; border-radius: 6px; }
 .split__gap span { width: 2px; height: 70%; background: var(--rule); border-radius: 2px; transition: all 0.12s; }
 .split__gap--on span { width: 4px; height: 100%; background: var(--rose); }
 .pg__hint { text-align: center; font-size: var(--step--1); color: var(--ink-3); margin-top: -8px; }

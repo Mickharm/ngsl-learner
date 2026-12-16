@@ -13,7 +13,7 @@ export const GAMES = [
   { id: 'bubbles', title: '泡泡聽力', sub: '聽到哪個字，就戳哪顆泡泡',       skill: '聽得懂', minWords: 8 },
   { id: 'wordle',  title: '每日猜字', sub: '六次機會猜出今天的五個字母',     skill: '拼得出', minWords: 0 },
   { id: 'builder', title: '零件積木', sub: '60 秒內用字首字尾拼出越多字越好', skill: '字首字尾', minWords: 0 },
-  { id: 'memory',  title: '翻牌記憶', sub: '翻開兩張，英文和中文配成一對',   skill: '想得起', minWords: 6 },
+  { id: 'memory',  title: '翻牌記憶', sub: '翻開兩張，英文和中文配成一對',   skill: '選得出', minWords: 6 },
   { id: 'match',   title: '極速連連看', sub: '三輪配對，看你多快',            skill: '認得', minWords: 6 }
 ]
 export const GAME_BY_ID = Object.fromEntries(GAMES.map(g => [g.id, g]))

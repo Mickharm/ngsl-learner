@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { useProgress, todayKey } from '@/stores/progress'
 import { useWords } from '@/stores/words'
 import { GRAMMAR_BY_ID } from '@/data/grammar'
@@ -14,6 +14,8 @@ import { useSettings } from '@/stores/settings'
 import { sfx, buzz } from '@/lib/sfx'
 import WordGame from '@/components/games/WordGame.vue'
 import AudioButton from '@/components/AudioButton.vue'
+import { drillFocus } from '@/lib/chrome'
+import { nextClassDayWord } from '@/lib/exam'
 
 /**
  * The mistake notebook: every kind of mistake the app records has a place
@@ -32,12 +34,14 @@ import AudioButton from '@/components/AudioButton.vue'
 const progress = useProgress()
 const words = useWords()
 const settings = useSettings()
+/** 明天, or 下星期一 on a Thursday (the next day is the paper) — lib/exam.js nextClassDayWord */
+const nextDay = computed(() => nextClassDayWord(progress.now, { enabled: settings.state.weekendExam !== false }))
 
 const tab = ref('words')
 const drilling = ref(false)
 const queue = ref([])
 const step = ref(0)
-const fixed = ref(0)
+const fixed = ref(new Set())     // the words answered right in this drill (a word asked three times counts once)
 
 const trouble = computed(() =>
   progress.troubleWords
@@ -65,7 +69,7 @@ function run (list, title) {
   queue.value = list.filter(q => q.word?.meanings?.length)
   drillTitle.value = title
   step.value = 0
-  fixed.value = 0
+  fixed.value = new Set()
   drilling.value = queue.value.length > 0
 }
 const drillTitle = ref('錯題強化')
@@ -100,13 +104,15 @@ function drillCause (c) {
 }
 /** Leeches: three different tasks in a row for each — recognise it, pick it, build it. */
 const leeches = computed(() => progress.leeches.map(c => ({ card: c, word: words.get(c.wordId) })).filter(x => x.word?.meanings?.length))
+/** How many leeches one 特訓 takes (three tasks each): the button says so — the list may be longer */
+const LEECH_DRILL = 6
 function drillLeeches () {
-  run(leeches.value.slice(0, 6).flatMap(x => [
+  run(leeches.value.slice(0, LEECH_DRILL).flatMap(x => [
     { word: x.word, mode: 'meaning' }, { word: x.word, mode: 'recall' }, { word: x.word, mode: spellable(x.word) ? 'spell' : 'recall' }
   ]), '頑固字特訓')
 }
 function onAnswer (a) {
-  if (a.correct) { progress.clearWordErrors(current.value.word.id); fixed.value++ }
+  if (a.correct) { progress.clearWordErrors(current.value.word.id); fixed.value = new Set(fixed.value).add(current.value.word.id) }
 }
 function next () {
   if (step.value + 1 < queue.value.length) step.value++
@@ -122,6 +128,9 @@ const pairs = computed(() => progress.drillablePairs.map(r => ({ ...r, wa: words
 
 const vs = ref(null)   // { rounds, pair, item, picked, settled, missed:Set, cleared }
 const vsRound = computed(() => vs.value?.rounds[vs.value.pair] || null)
+// a drill (either kind) has the screen to itself: no tab bar over its last buttons (lib/chrome.js)
+watch(() => (drilling.value && !!queue.value.length) || !!vs.value, on => { drillFocus.value = on }, { immediate: true })
+onUnmounted(() => { drillFocus.value = false })
 const vsItem = computed(() => vsRound.value?.items[vs.value.item] || null)
 const vsTotal = computed(() => vs.value?.rounds.reduce((n, r) => n + r.items.length, 0) || 0)
 const vsDone = computed(() => {
@@ -202,7 +211,7 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
         @answer="onAnswer"
         @next="next"
       />
-      <p class="dim zh err__note">錯題強化是額外練習，不會改變複習排程；答對會把這個字從錯題本移除。已修正 <span class="num">{{ fixed }}</span></p>
+      <p class="dim zh err__note">這是額外練習，不會改變複習排程；答對會把這個字從錯題本移除。已修正 <span class="num">{{ fixed.size }}</span> 個字</p>
     </template>
 
     <!-- head-to-head drill -->
@@ -279,7 +288,7 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
           <span class="dx__n num">{{ c.n }}</span>
           <button class="dx__go zh" :disabled="!c.wordIds.length" @click="drillCause(c)">練這一類</button>
         </div>
-        <p class="dx__tip zh"><b>{{ dx.causes[0].label }}</b>最多：{{ dx.causes[0].tip }}</p>
+        <p class="dx__tip zh"><b>{{ dx.causes[0].label }}</b>最多。{{ dx.causes[0].tip }}</p>
       </section>
 
       <section v-if="leeches.length" class="lee card">
@@ -289,7 +298,7 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
         </div>
         <p class="lee__words"><span v-for="x in leeches" :key="x.word.id" class="lee__w">{{ x.word.headword }}<i class="num">×{{ x.card.lapses }}</i></span></p>
         <p class="zh dim lee__note">一直用同一種方式複習它，已經失敗三次了。特訓會讓每個字連續用三種方式出現：認、選、拼。</p>
-        <button class="btn btn--ghost btn--block zh" @click="drillLeeches">頑固字特訓</button>
+        <button class="btn btn--ghost btn--block zh" @click="drillLeeches">頑固字特訓（{{ Math.min(LEECH_DRILL, leeches.length) }} 個字）</button>
       </section>
 
       <div class="seg seg--4">
@@ -361,7 +370,7 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
 
       <!-- listening -->
       <template v-else-if="tab === 'listen'">
-        <p v-if="listenCount" class="err__sub zh">這些明天的聽力會先出。先按播放聽聽看，再打開答案。</p>
+        <p v-if="listenCount" class="err__sub zh">這些{{ nextDay }}的聽力會先出。先按播放聽聽看，再打開答案。</p>
         <div v-if="heard.length" class="tlist">
           <div v-for="e in heard" :key="e.id" class="litem">
             <AudioButton :text="e.payload?.audio || e.word.headword" size="md" />
@@ -391,7 +400,7 @@ const qCount = computed(() => questionErrors.value.length + units.value.length)
         <div v-if="!listenCount" class="empty">
           <div class="empty__mark">○</div>
           <p class="zh">沒有聽錯的題目</p>
-          <p class="dim zh" style="font-size: var(--step--2)">聽力關卡裡聽錯的字和應答題會出現在這裡</p>
+          <p class="dim zh" style="font-size: var(--step--2)">聽力題裡聽錯的字和應答題會出現在這裡</p>
         </div>
       </template>
 

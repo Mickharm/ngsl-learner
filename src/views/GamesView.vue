@@ -57,7 +57,7 @@ const list = computed(() => GAMES.filter(g => g.id !== 'wordle').map(g => ({
           </span>
           <span class="game__t">{{ g.title }}</span>
           <span class="game__s zh">{{ g.ready ? g.sub : `先學 ${g.minWords} 個字才能玩` }}</span>
-          <span class="game__meta zh">練{{ g.skill }}<template v-if="g.best != null">　最佳 <b class="num">{{ g.best }}</b></template></span>
+          <span class="game__meta zh">練{{ g.skill }}<template v-if="g.best > 0">　最佳 <b class="num">{{ g.best }}</b></template></span>
         </button>
       </li>
     </ul>

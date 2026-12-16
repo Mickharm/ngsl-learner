@@ -17,6 +17,9 @@ import PenMark from './PenMark.vue'
  *
  * Fixed to the bottom, where the thumb already is; a spacer of the same
  * height keeps the question above it scrollable. Enter / Space continue.
+ * A long explanation scrolls inside the sheet's body: the verdict and 繼續
+ * stay in view at any screen height (v8.0 QA — 繼續 used to sit below the
+ * sheet's fold at 375×667).
  */
 const props = defineProps({
   right: { type: Boolean, required: true },
@@ -124,25 +127,32 @@ onUnmounted(() => {
   max-width: 600px; margin: 0 auto;
   border-radius: 32px;
   padding: var(--sp-4) var(--sp-4) var(--sp-4);
-  max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain;
+  max-height: 72dvh; overflow: hidden;
+  display: flex; flex-direction: column;
   background: var(--glass-solid);
   box-shadow: var(--glass-rim), var(--shadow-3);
   animation: sheet-up 0.42s cubic-bezier(0.2, 1.05, 0.3, 1);
 }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .as { background: var(--glass-thick); -webkit-backdrop-filter: blur(30px) saturate(145%); backdrop-filter: blur(30px) saturate(145%); }
+  .as { background: var(--glass-thick); -webkit-backdrop-filter: blur(30px) saturate(110%); backdrop-filter: blur(30px) saturate(110%); }
 }
 @media (prefers-reduced-transparency: reduce) { .as { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* lite glass: the sheet is opaque paper — the question must not show faintly through it */
+:root[data-glass="lite"] .as { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* a tint along the top edge says right / wrong before any word is read */
 .as::before { content: ''; position: absolute; inset: 0 0 auto; height: 72px; border-radius: 32px 32px 0 0; pointer-events: none; opacity: 0.9; }
 .as--right::before { background: linear-gradient(var(--jade-wash), transparent); }
 .as--wrong::before { background: linear-gradient(var(--redpen-wash), transparent); }
-.as__in { position: relative; display: flex; flex-direction: column; gap: var(--sp-3); padding: 0 4px; }
+.as__in { position: relative; display: flex; flex-direction: column; gap: var(--sp-3); padding: 0 4px; flex: 1 1 auto; min-height: 0; }
 .as__head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .as__verdict { font-size: var(--step-1); font-weight: 700; letter-spacing: -0.01em; color: var(--redpen); }
 .as--right .as__verdict { color: var(--jade); }
 .as__paused { font-size: var(--step--2); color: var(--ink-3); margin-left: auto; }
-.as__body { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--step-0); line-height: 1.6; }
+.as__body {
+  display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--step-0); line-height: 1.6;
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.as__head, .as__next { flex-shrink: 0; }
 .as__body:empty { display: none; }
 .as__next {
   position: relative; overflow: hidden;

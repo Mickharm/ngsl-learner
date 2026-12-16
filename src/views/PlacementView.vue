@@ -7,9 +7,10 @@ import { useAuth } from '@/stores/auth'
 import { scoped } from '@/lib/userScope'
 import { useSettings } from '@/stores/settings'
 import { useToast } from '@/stores/toast'
-import { testConnection } from '@/lib/gemini'
+import { testConnection, learnerMessage } from '@/lib/gemini'
 import { WORDS_PER_PHASE, TOTAL_WORDS } from '@/config'
 import AudioButton from '@/components/AudioButton.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * Placement test.
@@ -147,7 +148,7 @@ async function beginRound () {
       await words.ensureEnriched(picks.map(w => w.id))
     }
   } catch (e) {
-    roundError.value = e?.message || '無法取得中文解釋，這一輪只能靠自我判斷。'
+    roundError.value = learnerMessage(e, '無法取得中文解釋，這一輪只能靠自我判斷。')
   } finally {
     // re-read so the enriched fields are attached
     queue.value = picks.map(w => words.get(w.id))
@@ -225,7 +226,7 @@ const options = computed(() => [
     key: 'balanced',
     title: `從第 ${frontier.value} 個字開始，前面排入快速驗證`,
     desc: `第 1-${frontier.value} 字直接標記為已學，會在未來 3-10 天內陸續出現一次做確認，忘記的自動掉回正常複習。`
-      + `接下來要學第 ${frontier.value + 1}-${target.value} 名，每天 ${pace.value} 個字、約 ${monthsToTarget.value} 個月，之後再開下一階段。`,
+      + `接下來要學第 ${frontier.value + 1}-${target.value} 名，每個上課日 ${pace.value} 個字，學完再開下一階段。`,
     prefill: frontier.value,
     recommended: true
   },
@@ -256,9 +257,6 @@ const target = computed(() => Math.min(TOTAL_WORDS, frontier.value + WORDS_PER_P
  */
 const pace = computed(() =>
   Math.max(5, Math.min(12, Math.round((target.value - frontier.value) / 180)))
-)
-const monthsToTarget = computed(() =>
-  ((target.value - frontier.value) / pace.value / 30).toFixed(1)
 )
 
 async function apply (opt) {
@@ -337,7 +335,7 @@ watch(() => current.value?.id, () => { revealed.value = false; picked.value = nu
       <!-- key setup, inline so the flow is not interrupted -->
       <div v-if="!settings.hasGeminiKey" class="keybox card card--pad">
         <div class="keybox__head zh">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8.5v5M12 16.8v.2" /><circle cx="12" cy="12" r="9" /></svg>
+          <UiIcon name="bang" tight />
           需要 Gemini API Key 才能顯示中文答案
         </div>
         <p class="keybox__desc zh">
@@ -497,7 +495,6 @@ watch(() => current.value?.id, () => { revealed.value = false; picked.value = nu
   display: flex; align-items: center; gap: 6px;
   font-size: var(--step--1); font-weight: 700; color: var(--jade);
 }
-.keybox__head svg { width: 16px; height: 16px; flex-shrink: 0; }
 .keybox__desc { font-size: var(--step--2); color: var(--ink-2); line-height: 1.7; }
 .keybox__err {
   font-size: var(--step--2); color: var(--rose);

@@ -18,7 +18,7 @@ import { isHant } from '../src/lib/hant.js'
 import { VOICE_KEYS } from '../src/lib/audioTts.js'
 import { layoutPart2 } from '../src/lib/part2.js'
 import {
-  nextEpisode, episodeAfter, logOpen, logFinish, starsFor, linesOf, speakersOf, voiceOf, sourceLine, replyItem, episodeAudio,
+  nextEpisode, episodeAfter, logOpen, logFinish, newFinishedOn, canStartNew, starsFor, linesOf, speakersOf, voiceOf, sourceLine, replyItem, episodeAudio,
   songOfWeek, earlierSongs, songOpen, answerSlot, withAnswerAt
 } from '../src/lib/series.js'
 
@@ -170,6 +170,26 @@ ok(JSON.stringify(INDEX) === JSON.stringify(SERIES.map(e => ({ id: e.id, ep: e.e
   const all = Object.fromEntries(INDEX.map(e => [e.id, { stars: 1 }]))
   ok(nextEpisode(INDEX, all) === null && episodeAfter(INDEX, INDEX.at(-1).id) === null && episodeAfter(INDEX, 'd01')?.id === 'd02', 'after the last one: none')
   ok(starsFor(5) === 3 && starsFor(4) === 2 && starsFor(3) === 2 && starsFor(2) === 1 && starsFor(0) === 1, 'stars: five right 3, three or four 2, else 1')
+}
+
+/* ---- v8.0: one NEW episode a calendar day (lib/series.js canStartNew) ---- */
+{
+  let log = {}
+  ok(canStartNew(log, '2026-12-17'), 'nothing watched: a new one may be begun')
+  log = logOpen(log, 'd01')
+  ok(canStartNew(log, '2026-12-17'), 'opened and left unfinished: still allowed (nothing new was finished)')
+  log = logFinish(log, 'd01', '2026-12-17', 2)
+  ok(log.d01.first === '2026-12-17' && newFinishedOn(log, '2026-12-17') && !canStartNew(log, '2026-12-17'), 'a new one finished today: no second new one today')
+  ok(canStartNew(log, '2026-12-18') && canStartNew(log, '2026-12-19'), 'the next calendar day — a Friday or a Saturday too — the next one opens')
+  log = logFinish(log, 'd02', '2026-12-19', 3)
+  log = logFinish(log, 'd01', '2026-12-21', 1)
+  ok(log.d01.first === '2026-12-17' && log.d01.at === '2026-12-21' && canStartNew(log, '2026-12-21'), 'a replay of an old one on Monday is not a new one: a new one may still be begun')
+  ok(!canStartNew(log, '2026-12-19') && log.d02.first === '2026-12-19', 'the day d02 was first finished is that day')
+  // a log written before v8.0 has no `first`
+  const old = { d01: { stars: 2, at: '2026-12-15', opens: 1 }, d02: { stars: 1, at: '2026-12-16', opens: 2 } }
+  ok(!canStartNew(old, '2026-12-16') && canStartNew(old, '2026-12-17'), 'an old entry counts by the day it was last finished')
+  const replayed = logFinish(old, 'd01', '2026-12-17', 3)
+  ok(replayed.d01.first === '2026-12-15' && canStartNew(replayed, '2026-12-17'), 'replaying an old entry takes its last-finished day as its first — the replay does not block a new one')
 }
 
 /* ---- the songs ---- */

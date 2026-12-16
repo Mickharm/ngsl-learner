@@ -27,6 +27,8 @@ const routes = [
   // v7.4: an episode of the graded series (a class day's period, or a replay from 課本目錄), and the song of the week
   { path: '/series', name: 'series', component: () => import('@/views/SeriesView.vue'), meta: { chrome: false } },
   { path: '/song', name: 'song', component: () => import('@/views/SongView.vue'), meta: { chrome: false } },
+  // v7.5: 本期觀察 — the coach's note, all of it (opened from its card on the home screen)
+  { path: '/coach', name: 'coach', component: () => import('@/views/CoachView.vue'), meta: { chrome: false } },
   { path: '/parts', name: 'parts', component: () => import('@/views/PartsView.vue'), meta: { chrome: false } },
   { path: '/courses', name: 'courses', component: () => import('@/views/CoursesView.vue') },
   { path: '/games', name: 'games', component: () => import('@/views/GamesView.vue') },

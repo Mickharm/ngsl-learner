@@ -33,6 +33,10 @@
  *     row, a notebook row or a review counted for it (the day is marked practised with one answer, once); a
  *     second answer for the same word that writes anything; a pile card in the day's review; a tap taken while
  *     a new word comes up; a day's plan (is there a period, how many) that changes during the day
+ *   · v7.4.1, 盤點 five words a screen: a screen that is not five pile words (fewer on the last) and two more
+ *     meanings than words, each word's own once and two of none; two words of a screen sharing a meaning; a
+ *     meaning below the screen (VIEW=375x667 is an iPhone SE); a mark or a dimmed meaning other than the answer
+ *     calls for; a reload, or leaving and coming back, that shows another screen; missed words not taught
  *   · v7.4, the series (影集): a class day without its episode just before 遊戲時間, or an exam day with one; an
  *     episode that is not the next one in order; a line not heard in the listening stage; one voice for all
  *     the speakers; a second episode offered the same day; a replay that ticks or moves anything; the song of
@@ -100,7 +104,7 @@ const glossesOf = id => (seed[id]?.meanings || []).map(m => String(m.zh).replace
 const fullOf = id => [...new Set(glossesOf(id).filter(Boolean))].slice(0, 2).join('；')
 
 /* ---------------- the server: the built app ---------------- */
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.m4a': 'audio/mp4', '.webmanifest': 'application/manifest+json' }
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.m4a': 'audio/mp4', '.webmanifest': 'application/manifest+json' }
 const server = http.createServer(async (req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   if (!p.startsWith(BASE)) { res.writeHead(302, { Location: BASE }); return res.end() }
@@ -185,6 +189,16 @@ for (const [k, id] of PILE.entries()) {
     last_reviewed_at: iso(START.getTime() - 60 * DAY), introduced_at: iso(START.getTime() - 60 * DAY), updated_at: iso(START)
   })
 }
+// The pile is not only those 100. It is what lib/inventory.js says it is: a review card overdue by more than a
+// fortnight and not being learned — not missed last time, and not a lesson word met in the last 60 days (a
+// placement test's cards never are). The 60 placement cards of the starting deck (due 12/6–12/14) share a fifth
+// of the day's reviews with everything else outside the lane, and the ones it never reaches join the pile a
+// fortnight after they fell due: one on 12/20, more from 12/21 (DAYS ≥ 18). Worked out here from the server's
+// rows, by that rule, and not taken from the app.
+const PLACED = new Set([START.getTime() - 30 * DAY, START.getTime() - 60 * DAY])
+const isPileRow = (r, now) => !!r && r.state === 'review' && Date.parse(r.due_at) <= now - 14 * DAY && r.last_grade !== 0 &&
+  (PLACED.has(Date.parse(r.introduced_at)) || now - Date.parse(r.introduced_at) >= 60 * DAY)
+const pileNow = now => db.card_progress.filter(r => isPileRow(r, now)).map(r => r.word_id)
 const idOfHead = new Map(base.map(w => [w.h.toLowerCase(), w.id]))
 const db = {
   card_progress: cards,
@@ -194,16 +208,31 @@ const db = {
   error_log: [], review_log: [], articles: [], dialogues: [], profiles: []
 }
 const KEYS = { card_progress: ['word_id'], daily_log: ['day'], user_settings: ['user_id'], grammar_progress: ['grammar_id'] }
+/**
+ * v7.5: 本期觀察 (coach_notes). Not there at first (the SQL not pasted yet: PostgREST answers 404 "relation does not
+ * exist"); then there, read the way RLS lets a learner read it — their own visible notes — with the query's own
+ * filters, order, limit and columns applied as PostgREST does. Every request is logged by day; the app never writes.
+ */
+const coach = { table: false, rows: [], reads: [], writes: 0 }
+const OTHER_ID = '99999999-8888-7777-6666-555555555555'
+const COACH_NOTE = {
+  title: '這兩週：複習穩了，拼字要再慢一點',
+  body: '這兩週你幾乎每天都有來，複習答對的比例也慢慢往上走。看句子選意思這一類，已經很少需要用猜的。\n\n' +
+    '要留意的是拼字：常常差一兩個字母，尤其是字尾。答錯的字，先把正確的拼法看完，再按下一題。\n\n' +
+    '接下來兩週的重點：\n・拼字題先在心裡唸一次再拼\n・聽力題聽完整句再選\n・新字的例句，跟著唸一遍'
+}
 let errId = 1
 let slowCards = 0
 
 /* ---------------- browser ---------------- */
+// VIEW=375x667: an iPhone SE's screen instead of the 390×844 of the phones in use (v7.4.1: 盤點 must fit it)
+const [VW, VH] = (process.env.VIEW || '390x844').split('x').map(Number)
 const CHROME = [process.env.CHROME_PATH].find(p => p && existsSync(p))
 // BROWSER=webkit: Safari's engine, the one every iPhone browser uses
 const WEBKIT = [process.env.WEBKIT_PATH, join(process.env.HOME || '', 'Library/Caches/ms-playwright/webkit-2388/pw_run.sh')].find(p => p && existsSync(p))
 const browser = process.env.BROWSER === 'webkit' ? await webkit.launch({ executablePath: WEBKIT }) : await chromium.launch({ executablePath: CHROME })
 const ctx = await browser.newContext({
-  viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.SCALE || 2), isMobile: true, hasTouch: true, colorScheme: 'light',
+  viewport: { width: VW, height: VH }, deviceScaleFactor: Number(process.env.SCALE || 2), isMobile: true, hasTouch: true, colorScheme: 'light',
   // AUDIO=1 plays as iOS 27, where Web Speech is silent and every sentence is a Gemini TTS request
   userAgent: process.env.AUDIO
     ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1'
@@ -242,6 +271,19 @@ await ctx.route('**/*.supabase.co/**', async route => {
   if (path.includes('/auth/v1/user')) return json(SESSION().user)
   if (path.includes('/auth/v1/')) return json({})
   const table = path.replace('/rest/v1/', '').split('/')[0]
+  if (table === 'coach_notes') {
+    coach.reads.push({ day: dayLabel, method: req.method(), query: url.search })
+    if (req.method() !== 'GET') { coach.writes++; return json({ code: '42501', details: null, hint: null, message: 'permission denied for table coach_notes' }, 403) }
+    if (!coach.table) return json({ code: '42P01', details: null, hint: null, message: 'relation "public.coach_notes" does not exist' }, 404)
+    const p = url.searchParams
+    let rows = coach.rows.filter(r => r.user_id === USER_ID && r.visible)   // RLS
+    for (const [k, v] of p) if (!['select', 'order', 'limit'].includes(k) && v.startsWith('eq.')) rows = rows.filter(r => String(r[k]) === v.slice(3))
+    const order = (p.get('order') || '').split(',').filter(Boolean).map(o => o.split('.'))
+    rows = [...rows].sort((a, b) => { for (const [c, dir] of order) { const x = a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0; if (x) return dir === 'desc' ? -x : x } return 0 })
+    if (p.get('limit')) rows = rows.slice(0, Number(p.get('limit')))
+    const cols = (p.get('select') || '*').split(',').map(c => c.trim())
+    return json(cols.includes('*') ? rows : rows.map(r => Object.fromEntries(cols.map(c => [c, r[c]]))))
+  }
   if (!(table in db)) return json([])
   const q = url.searchParams
   const eq = (row, k) => { const v = q.get(k); return !v?.startsWith('eq.') || String(row[k]) === v.slice(3) }
@@ -319,11 +361,41 @@ const page = await ctx.newPage()
 const errors = []
 const NOISE = /bad HTTP response code \(404\)|Failed to load resource: the server responded with a status of (404|429|503)|stub: unavailable/
 const vueWarns = new Map()   // a development build only: what the templates use and the scripts never define
+const consoleAll = []        // v7.5: every message, noise included (what the missing coach_notes table may have caused)
 page.on('console', m => {
+  consoleAll.push({ type: m.type(), text: m.text().slice(0, 300), url: m.location()?.url || '' })
+  // the same cut-off requests may also be reported on the console (counted with the page errors below)
+  if (m.type() === 'error' && /due to access control checks/.test(m.text()) && Date.now() - navAt < 20000) { cutOff.push({ day: dayLabel, url: m.text().split(' due to')[0], audio: /\/audio\//.test(m.text()) }); return }
   if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text().slice(0, 300))
   if (m.type() === 'warning' && m.text().startsWith('[Vue warn]')) { const k = m.text().split('\n')[0].slice(0, 200); vueWarns.set(k, (vueWarns.get(k) || 0) + 1) }
 })
-page.on('pageerror', e => errors.push('PAGEERROR: ' + String(e.message).slice(0, 300)))
+// WebKit reports a request that a page load cut off as a page error, "… due to access control checks" — the
+// day's audio being fetched ahead, a read held back on purpose (slowCards), an answer's write. Such a message
+// is counted, not failed, only within 20 s of a reload (or a load of another page) THIS SCRIPT made — a page
+// load the app made itself does not count. Audio fetched ahead is counted and printed (the day's first reloads
+// cut a burst of it: 20–170 a run in WebKit); requests for data, at most CUT_MAX a run.
+let navAt = -1e9
+const cutOff = []
+const CUT_MAX = 10
+{
+  const reload = page.reload.bind(page); const go = page.goto.bind(page)
+  page.reload = (...a) => { navAt = Date.now(); return reload(...a) }
+  // a change of the hash only is not a page load — but in WebKit this script's goto cancels what is on its way
+  // all the same (v8: the morning's refresh of the cards, asked for when the clock moves on, cut by the goto to
+  // #/ made while the home screen waits for its coach's note), so every goto of this script opens the window
+  page.goto = (url, ...a) => { navAt = Date.now(); return go(url, ...a) }
+}
+page.on('pageerror', e => {
+  const m = String(e.message)
+  if (/due to access control checks/.test(m) && Date.now() - navAt < 20000) { cutOff.push({ day: dayLabel, url: m.split(' due to')[0], audio: /\/audio\//.test(m) }); return }
+  // (where: the day, and how long after this script's last page load — a cut-off outside the window says which)
+  errors.push(`PAGEERROR (${dayLabel}, ${Math.round((Date.now() - navAt) / 1000)} s after this script's last page load, at ${page.url().split('#')[1] || '/'}): ` + m.slice(0, 300))
+})
+const pending = new Set()
+// requests on their way (a reload made by this script waits for them where nothing depends on its timing)
+page.on('request', r => { pending.add(r) })
+for (const ev of ['requestfinished', 'requestfailed']) page.on(ev, r => { pending.delete(r) })
+const quiet = async (ms = 8000) => { for (let t = 0; t < ms && pending.size > 0; t += 100) await page.waitForTimeout(100) }
 
 /* ---------------- checks ---------------- */
 const checks = []
@@ -576,6 +648,7 @@ const PRESS = [
 ]
 const FORWARD = ['button:has-text("不等評分")', '.btn--primary:not([disabled])', '.btn--ink:not([disabled])', 'button:has-text("看答案")', '.guess__skip', '.review__skip', '.lab__skip', '.lis__skip', 'button:has-text("跳過這個階段")', 'button:has-text("跳過")', 'button:has-text("下一")', 'button:has-text("繼續")', 'button:has-text("完成")', 'button:has-text("我不想猜")']
 let lastClickError = ''
+let talkFailSeen = false
 async function thumb () {
   // A word on the screen belongs to the vocabulary player. The thumb only
   // closes its answer sheet: a sheet that closes by itself between two looks
@@ -588,7 +661,16 @@ async function thumb () {
   if (TAP && await listenTo('.meet__ex .audio')) return 'listen: example'
   if (TAP && await listenTo('.lines .line .audio')) return 'listen: story line'
   // the conversation: say something, and end it as soon as the screen lets us
+  // v8.0 QA: a reply on its way is waited for (the thumb used to leave by 跳過 while the AI was retrying)
+  if (await vis('.bub--typing')) { await page.waitForTimeout(200); return 'talk: waiting for the reply' }
   if (await vis('.comp__box')) {
+    // v8.0 QA: the AI could not be reached — said in the conversation, in words a learner reads, not in a toast
+    // over the composer; the way out on a row of its own
+    if (await vis('.failnote') && !talkFailSeen) {
+      talkFailSeen = true
+      await shot('talk-failed')
+      check('talk: an unreachable AI is a line in the conversation, with the way out on its own row and no toast', (await textOf('.failnote')) === 'AI 現在連不上，等一下再送一次' && (await vis('.comp > .comp__out')) && !(await vis('.toast')), `"${await textOf('.failnote')}" · own row ${await vis('.comp > .comp__out')} · toast ${await vis('.toast')}`)
+    }
     if (await tap('.pill--end')) return 'talk: end'
     await page.locator('.comp__box').fill('I would like to join, please.').catch(() => {})
     if (await tap('.comp__send:not([disabled])')) { await page.waitForTimeout(250); return 'talk: send' }
@@ -617,6 +699,8 @@ async function thumb () {
       }
       if (!pair || chance(0.2)) pair = [shut[Math.floor(rand() * shut.length)], shut[Math.floor(rand() * shut.length)]]
       for (const c of pair) { await page.locator('.card3').nth(c.i).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(140) }
+      // v8.0 QA: two cards turned (after the 0.35 s turn): only their faces show, the rest only their backs
+      if (SHOTS && !seenShots.has('memory-open')) { await page.waitForTimeout(250); await shot('memory-open') }
       await page.waitForTimeout(700)
       return `memory: ${pair.map(c => c.text).join(' + ')}`
     }
@@ -631,6 +715,11 @@ async function thumb () {
       if (k >= 0) { await page.locator('.huntbox .tt__w').nth(k).click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(80); return `hunt: ${w}` }
     }
     if (await tap('.story__skip')) return 'hunt: give up'
+  }
+  // v8.0 QA: a long word to cut (nine letters or more) is on one line, nothing wider than the card
+  if (!seenShots.has('split-long') && await vis('.split')) {
+    const sp = await page.evaluate(() => { const e = document.querySelector('.split'); const ch = [...e.querySelectorAll('.split__ch')]; return { n: ch.length, rows: new Set(ch.map(c => Math.round(c.getBoundingClientRect().top))).size, over: e.scrollWidth - e.clientWidth } })
+    if (sp.n >= 9) { await shot('split-long'); check('切切看: a long word stays on one line inside its card', sp.rows === 1 && sp.over <= 1, JSON.stringify(sp)) }
   }
   // a control that toggles is pressed once, then the screen's own button
   if (await vis('.split__gap--on') && await tap('.btn--primary:not([disabled])')) return 'split: done'
@@ -667,6 +756,8 @@ async function playPhase (label) {
       await page.locator('.cov__title').first().waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
       if (await vis('.cov__title')) { await playSeries(dayLabel); continue }
     }
+    // v8.0 QA: a screen is captured once it has finished appearing (the page-enter fade over, and a moment more)
+    if (step % 12 === 0 && SHOTS) { await page.waitForFunction(() => !document.querySelector('.page-enter-active'), null, { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(300) }
     if (step % 12 === 0) await shot(`${r.slice(1) || 'home'}-${(await page.evaluate(() => document.querySelector('main')?.className.split(' ').pop() + '-' + (document.querySelector('.chip, .step, .phase__t, h1, h2')?.textContent || '').trim().slice(0, 8))).replace(/[^\w\u4e00-\u9fff-]/g, '')}`)
     if (await vis('.wg') && !(await vis('.as'))) { if (await playWord()) continue }
     const pressed = await thumb()
@@ -683,124 +774,284 @@ async function playPhase (label) {
 }
 
 /* ---------------- v7.3.1: the stock-taking (盤點) ---------------- */
-const stock = { sittings: 0, right: new Set(), slow: new Set(), wrong: new Set(), idk: new Set(), tops: new Set(), doubleTap: 0, earlyNext: 0 }
+// (the sets: every word ever answered that way; `verdict`: how a word was answered the last time. A word can be
+// taken stock of again — missed, then passed in the review, then left a fortnight overdue once more.)
+const stock = { sittings: 0, right: new Set(), slow: new Set(), wrong: new Set(), idk: new Set(), verdict: new Map(), dimWrong: 0, aside: 0, tops: new Set(), doubleTap: 0, earlyNext: 0, earlyScreen: 0, screens: 0, taught: 0, reload: null, fit: 0 }
 const cardRow = id => db.card_progress.find(r => r.word_id === id)
 const dayRowOf = date => db.daily_log.find(r => r.day === date.toLocaleDateString('sv')) || {}
 const counts = r => `${r.review_count || 0}/${r.new_count || 0}/${r.total_count || 0}/${r.correct_count || 0}`
-/** Wait until the word on the screen is no longer `head` (the next word, or the result). */
-const wordGone = head => page.waitForFunction(h => { const w = document.querySelector('.stk__word'); return !w || w.textContent.trim() !== h }, head, { timeout: 4000 }).then(() => true).catch(() => false)
+/** The senses of a meaning as the screen shows it ("得到；獲得" → two). */
+const piecesOf = zh => String(zh).split('；').filter(Boolean)
 
-/**
- * One word: read it, answer it one way, and see that the screen does what that answer calls for.
- * `how`: right | slow (right, after six seconds) | wrong | idk. Problems are collected in `bad`.
- * @returns {Promise<number|null>} the word's id; null when no word is on the screen
- */
-async function stockWord (how, bad, probe = false) {
-  const t = await page.evaluate(() => {
-    const w = document.querySelector('.stk__word'); if (!w) return null
-    const top = sel => Math.round(document.querySelector(sel)?.getBoundingClientRect().top ?? -1)
+/** v7.4.1: the screen of five words and seven meanings, as it stands. */
+const readStock = () => page.evaluate(() => {
+  const rows = [...document.querySelectorAll('.stk__row')].map(r => {
+    const w = r.querySelector('.stk__word')
     return {
-      head: w.textContent.trim(), opts: [...document.querySelectorAll('.stk__grid .opt')].map(e => e.textContent.trim()),
-      oneLine: w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().height < 60,
-      wide: document.scrollingElement.scrollWidth - innerWidth, tops: `${top('.stk__grid')}/${top('.stk__idk')}/${Math.round(scrollY)}`
+      head: w?.textContent.trim() || '', now: r.classList.contains('stk__row--now'),
+      mark: r.classList.contains('stk__row--pass') ? 'pass' : r.classList.contains('stk__row--miss') ? 'miss' : r.classList.contains('stk__row--gone') ? 'gone' : '',
+      idk: !!r.querySelector('.stk__idk'), oneLine: !!w && w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().height < 40
     }
   })
-  if (!t) return null
-  const id = idOfHead.get(t.head.toLowerCase())
-  const right = id ? t.opts.indexOf(fullOf(id)) : -1
-  if (!id || !PILE.includes(id)) bad.push(`${t.head}: not a word of the pile`)
-  if (right < 0 || t.opts.length !== 4 || new Set(t.opts).size !== 4) bad.push(`${t.head}: options ${t.opts.join(' | ')}`)
-  if (!t.oneLine || t.wide > 1) bad.push(`${t.head}: the word does not fit on one line (page ${t.wide}px wider)`)
-  stock.tops.add(t.tops)
-  if (right < 0) how = 'idk'
-  const marks = () => page.evaluate(() => ({
-    right: [...document.querySelectorAll('.stk__grid .opt')].findIndex(e => e.classList.contains('opt--right')),
-    wrong: [...document.querySelectorAll('.stk__grid .opt')].findIndex(e => e.classList.contains('opt--wrong')),
-    reveal: document.querySelector('.stk__reveal')?.innerText || '', next: !!document.querySelector('.stk__next'), idk: !!document.querySelector('.stk__idk')
-  }))
+  const chips = [...document.querySelectorAll('.stk__chips .opt')].map(c => ({ text: c.textContent.trim(), used: c.classList.contains('opt--mute'), disabled: c.disabled, bottom: c.getBoundingClientRect().bottom, height: c.getBoundingClientRect().height }))
+  return {
+    rows, chips, header: (document.querySelector('.shead__count')?.textContent || '').replace(/\s/g, ''),
+    wide: document.scrollingElement.scrollWidth - innerWidth, vh: innerHeight, sy: Math.round(scrollY),
+    top: Math.round(document.querySelector('.stk__chips')?.getBoundingClientRect().top ?? -1), now: Date.now()
+  }
+})
+const sameScreen = (a, b) => a.rows.map(r => r.head).join() === b.rows.map(r => r.head).join() && a.chips.map(c => c.text).join() === b.chips.map(c => c.text).join()
+/** Wait until the screen on show is not `t` any more (another screen, the list of misses, or the result). */
+const screenGone = t => page.waitForFunction(heads => {
+  if (document.querySelector('.stk__teach, .stk__res')) return true
+  const now = [...document.querySelectorAll('.stk__row .stk__word')].map(e => e.textContent.trim()).join()
+  return now && now !== heads
+}, t.rows.map(r => r.head).join(), { timeout: 4000 }).then(() => true).catch(() => false)
 
+/** What a fresh screen must be: words of the pile, each with its one meaning, two meanings of none, all fitting. */
+function checkScreen (t, bad, G) {
+  const heads = t.rows.map(r => r.head)
+  const ids = heads.map(h => idOfHead.get(h.toLowerCase()))
+  const tag = heads.join(',')
+  if (!t.rows.length || t.rows.length > 5 || t.chips.length !== t.rows.length + 2) bad.push(`${tag}: ${t.rows.length} words and ${t.chips.length} meanings`)
+  if (new Set(t.chips.map(c => c.text)).size !== t.chips.length) bad.push(`${tag}: two meanings are the same — ${t.chips.map(c => c.text).join(' | ')}`)
+  ids.forEach((id, k) => {
+    // a word still to answer is in the pile by the rule now; one already marked has left it — it must be one answered here
+    if (!id || (t.rows[k].mark ? !stock.verdict.has(id) : !isPileRow(cardRow(id), t.now))) bad.push(`${heads[k]}: not a word of the pile (${id ? JSON.stringify((({ due_at, introduced_at, last_grade, state }) => ({ due_at, introduced_at, last_grade, state }))(cardRow(id) || {})) : 'no such word'})`)
+    else if (t.chips.filter(c => c.text === fullOf(id)).length !== 1) bad.push(`${heads[k]}: its meaning ${fullOf(id)} is not on the screen once — ${t.chips.map(c => c.text).join(' | ')}`)
+  })
+  // the two that are no word's: no sense of theirs is a sense of a word on the screen
+  const own = new Set(ids.map(fullOf))
+  const senses = new Set(ids.flatMap(id => glossesOf(id)))
+  const spare = t.chips.filter(c => !own.has(c.text))
+  if (spare.length !== 2 || spare.some(c => piecesOf(c.text).some(p => senses.has(p)))) bad.push(`${tag}: the meanings that fit none — ${spare.map(c => c.text).join(' | ')}`)
+  // no two words of one screen share a meaning
+  ids.forEach((a, i) => ids.forEach((b, j) => { if (i < j && a && b && piecesOf(fullOf(a)).some(p => glossesOf(b).includes(p))) bad.push(`${heads[i]} and ${heads[j]} share a meaning on one screen`) }))
+  if (t.rows.some(r => !r.oneLine) || t.wide > 1) bad.push(`${tag}: a word does not fit on one line (page ${t.wide}px wider)`)
+  // the five words and seven meanings on the screen at once, without scrolling (iPhone SE: VIEW=375x667)
+  if (t.sy > 0 || Math.max(...t.chips.map(c => c.bottom)) > t.vh + 0.5) bad.push(`${tag}: the meanings go below the screen (${Math.round(Math.max(...t.chips.map(c => c.bottom)))} of ${t.vh}, scrolled ${t.sy})`)
+  else stock.fit++
+  if (t.chips.some(c => c.height < 44)) bad.push(`${tag}: a meaning is less than 44 pt tall`)
+  if (G && !new RegExp(`^\\d+/${G}$`).test(t.header)) bad.push(`${tag}: the header says ${t.header}, not "n/${G}"`)
+  if (t.rows.length === 5) stock.tops.add(`${t.top}/${t.sy}`)
+  stock.screens++
+}
+
+/**
+ * Answer the current word (or, `aside`, another word's own 不認得) one way, and see that the screen does what
+ * that answer calls for. `how`: right | slow (right, after six seconds) | wrong | dim (a meaning already
+ * matched, tapped for another word) | idk | aside. Returns the word's id.
+ */
+async function stockAnswer1 (t, how, bad, probe = false) {
+  const k = how === 'aside' ? t.rows.map((r, i) => (!r.mark && !r.now ? i : -1)).filter(i => i >= 0).pop() : t.rows.findIndex(r => r.now)
+  if (k == null || k < 0) return null
+  const head = t.rows[k].head
+  const id = idOfHead.get(head.toLowerCase())
+  const right = t.chips.findIndex(c => c.text === fullOf(id))
+  if (right < 0 && how !== 'aside') how = 'idk'
+  if (how === 'dim' && !t.chips.some(c => c.used)) how = 'wrong'
+  const nowBefore = t.rows.findIndex(r => r.now)
+  let chip = -1
   if (how === 'right' || how === 'slow') {
     if (how === 'slow') await page.waitForTimeout(6100)
-    await page.locator('.stk__grid .opt').nth(right).click()
-    const m = await marks()
-    // (the next word may already be up: then there is nothing left to look at)
-    if ((await page.locator('.stk__word').first().textContent().catch(() => '') || '').trim() === t.head && (m.right !== right || m.reveal || m.next)) bad.push(`${t.head}: a right answer should only turn green — ${JSON.stringify(m)}`)
+    chip = right
     if (probe) {
-      // the second tap of a double tap, in the very frame the next word comes up: it must not be taken
-      const p = await page.evaluate(head => new Promise(resolve => {
+      // the second tap of a double tap — on the same meaning, and on the 不認得 that moved under the finger —
+      // in the very frame the next word becomes the current one: not taken
+      const p = await page.evaluate(i => new Promise(resolve => {
+        document.querySelectorAll('.stk__chips .opt')[i].click()
+        requestAnimationFrame(() => {
+          const now = document.querySelector('.stk__row--now')
+          if (!now) return resolve({ none: true })
+          const h = now.querySelector('.stk__word').textContent.trim()
+          document.querySelectorAll('.stk__chips .opt')[i]?.click(); now.querySelector('.stk__idk')?.click()
+          setTimeout(() => {
+            const r = [...document.querySelectorAll('.stk__row')].find(x => x.querySelector('.stk__word').textContent.trim() === h)
+            resolve({ head: h, taken: !r || r.classList.contains('stk__row--pass') || r.classList.contains('stk__row--miss') })
+          }, 60)
+        })
+      }), chip)
+      if (!p.none) { stock.doubleTap++; if (p.taken) bad.push(`after ${head}: a tap in the moment ${p.head} became the current word was taken`) }
+    } else await page.locator('.stk__chips .opt').nth(chip).click()
+  } else if (how === 'wrong' || how === 'dim') {
+    const cands = t.chips.map((c, i) => i).filter(i => i !== right && (how === 'dim' ? t.chips[i].used : !t.chips[i].used))
+    chip = cands[Math.floor(rand() * cands.length)]
+    await page.locator('.stk__chips .opt').nth(chip).click()
+  } else {
+    await page.locator('.stk__row').nth(k).locator('.stk__idk').click()
+  }
+  await page.waitForTimeout(60)
+  const after = await readStock()
+  if (sameScreen(after, t)) {
+    const r = after.rows[k]
+    const want = how === 'right' || how === 'slow' ? 'pass' : 'miss'
+    if (r.mark !== want) bad.push(`${head}: answered ${how}, and the row shows "${r.mark}"`)
+    if (want === 'pass' && !after.chips[chip].used) bad.push(`${head}: right, and its meaning is not dimmed`)
+    if ((how === 'wrong' || how === 'dim') && after.chips[chip].used !== t.chips[chip].used) bad.push(`${head}: wrong, and the meaning tapped changed (${t.chips[chip].used} → ${after.chips[chip].used})`)
+    if (after.chips.some(c => c.disabled)) bad.push(`${head}: a meaning was disabled — a dimmed one can still be tapped`)
+    if (how === 'aside' && after.rows.findIndex(x => x.now) !== nowBefore) bad.push(`${head}: 不認得 on another word moved the current word`)
+    if (how !== 'aside') {
+      const next = after.rows.findIndex(x => x.now)
+      const expect = after.rows.findIndex(x => !x.mark)
+      if (next !== expect) bad.push(`${head}: after it, the current word is row ${next}, not the first unanswered (${expect})`)
+    }
+  }
+  if (how === 'dim') stock.dimWrong++
+  if (how === 'aside') stock.aside++
+  stock[how === 'dim' ? 'wrong' : how === 'aside' ? 'idk' : how].add(id); stock.verdict.set(id, how === 'dim' ? 'wrong' : how === 'aside' ? 'idk' : how)
+  // the screen as the answer left it (the last answer of a screen: it gives way in under half a second)
+  stock.last = sameScreen(after, t) ? after : null
+  // the next word takes no taps for a moment (lib/tapGuard.js): a learner reads it first anyway
+  if (!stock.last?.rows.every(r => r.mark)) await page.waitForTimeout(480)
+  return id
+}
+
+/**
+ * Play screens until `n` words are answered (or the result is up). The first sitting's first screen is one of
+ * each kind of answer, its second is all right (the next screen comes by itself); the rest as the dice fall.
+ * `at.reload` / `at.home`: after that many answers, reload the page / go home, and come back.
+ */
+async function stockRun (n, bad, { first = false, G = 0, K = 0, at = {} } = {}) {
+  const mine = { right: 0, slow: 0, miss: 0, ids: [] }
+  let screenNo = 0
+  while (mine.ids.length < n) {
+    if (await vis('.stk__res')) break
+    let t = await readStock()
+    if (!t.rows.length) break
+    checkScreen(t, bad, G)
+    const plan = first && screenNo === 0 ? { 0: 'right', 1: 'wrong', 2: 'slow', 3: 'dim', 4: 'aside' } : null
+    if (plan) await shot('stock-screen')
+    // the first screen: 不認得 on the last word before anything else
+    if (plan && t.rows.length === 5) { const id = await stockAnswer1(t, 'aside', bad); if (id) { mine.ids.push(id); mine.miss++ }; t = await readStock() }
+    // the fourth: a learner who has read all five answers them in a run, a tap every 0.12 s — each one counts
+    if (first && screenNo === 3 && !stock.fast && t.rows.length === 5 && t.rows.every(r => !r.mark) && mine.ids.length + 5 <= n) await fastScreen(t, bad, mine)
+    while (mine.ids.length < n) {
+      t = await readStock()
+      const k = t.rows.findIndex(r => r.now)
+      if (k < 0) break
+      // a reload / leaving and coming back, in the middle of a screen: the same screen, as it was left
+      for (const what of ['reload', 'home']) {
+        if (at[what] !== mine.ids.length || stock[`did_${what}`]) continue
+        stock[`did_${what}`] = true
+        // (the answers' writes are let go first — sent 0.9 s after the last answer: WebKit reports a request cut
+        // off by a reload as a page error, and what is checked here is the screen, not the outbox)
+        if (what === 'reload') { await page.waitForTimeout(1400); await quiet(); await page.reload(); await page.waitForTimeout(300) } else { await page.goto(URL0 + '#/'); await page.waitForTimeout(400); await tap('.now__go') }
+        await page.locator('.stk__intro .stk__title').first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {})
+        const intro = (await page.locator('.stk__intro').first().innerText().catch(() => '')).replace(/\s+/g, '')
+        await tap('.stk__intro ~ .btn--primary'); await page.waitForTimeout(500)
+        const back = await readStock()
+        const same = sameScreen(back, t) && back.rows.map(r => r.mark).join() === t.rows.map(r => r.mark).join() && back.chips.map(c => c.used).join() === t.chips.map(c => c.used).join() && back.header === t.header
+        stock[what] = { same, intro: intro.includes(`今天${K - mine.ids.length}個`) }
+        if (!same) bad.push(`after a ${what}: another screen — ${t.rows.map(r => r.head + r.mark).join(',')} [${t.chips.map(c => c.text + (c.used ? '*' : '')).join('|')}] ${t.header} → ${back.rows.map(r => r.head + r.mark).join(',')} [${back.chips.map(c => c.text + (c.used ? '*' : '')).join('|')}] ${back.header}`)
+        t = back
+      }
+      const how = plan ? plan[k] : first && screenNo === 1 ? 'right' : chance(WRONG) ? (chance(0.5) ? 'idk' : chance(0.3) ? 'dim' : 'wrong') : 'right'
+      const id = await stockAnswer1(t, how, bad, (plan && k === 0) || (!first && screenNo === 0 && k === 0 && how === 'right'))
+      if (id == null) break
+      mine.ids.push(id)
+      if (how === 'right') mine.right++; else if (how === 'slow') mine.slow++; else mine.miss++
+      if (plan && k === 1) await shot('stock-run')
+    }
+    const done = stock.last
+    if (mine.ids.length >= n && !done?.rows.every(r => r.mark)) break
+    if (!done?.rows.every(r => r.mark)) { bad.push(`a screen was left before every word on it was answered: ${JSON.stringify(done?.rows)}`); break }
+    // the screen is done: its misses are taught, or the next screen comes by itself
+    const misses = done.rows.filter(r => r.mark === 'miss').map(r => r.head)
+    if (misses.length) {
+      const early = stock.earlyNext === 0
+      if (early) {
+        // 下一組 comes up where the meanings were: tapped in the frame it appears, it must not move on
+        const pressed = await page.evaluate(() => new Promise(resolve => {
+          const t0 = performance.now()
+          const step = () => {
+            const b = document.querySelector('.stk__next')
+            if (b) { b.click(); return setTimeout(() => resolve({ held: !!document.querySelector('.stk__teach') }), 60) }
+            if (performance.now() - t0 > 4000) return resolve({ none: true })
+            requestAnimationFrame(step)
+          }
+          step()
+        }))
+        stock.earlyNext++
+        if (!pressed.held) bad.push(`下一組 was taken in the moment it appeared (${JSON.stringify(pressed)})`)
+      } else await page.locator('.stk__teach').first().waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
+      const list = await page.evaluate(() => [...document.querySelectorAll('.stk__reveal')].map(e => ({ head: e.querySelector('.stk__hw')?.textContent.trim() || '', text: e.innerText })))
+      if (list.map(x => x.head).join() !== misses.join()) bad.push(`the list after the screen is ${list.map(x => x.head).join(',')}, the misses were ${misses.join(',')}`)
+      for (const x of list) {
+        const id = idOfHead.get(x.head.toLowerCase())
+        if (!x.text.includes(String(seed[id]?.meanings?.[0]?.zh || '')) || !x.text.includes(seed[id]?.examples?.[0]?.en || '')) bad.push(`${x.head}: the list does not teach its meaning and a sentence — ${x.text.slice(0, 80)}`)
+      }
+      stock.taught += list.length
+      if (first) await shot('stock-teach')
+      await page.waitForTimeout(470)
+      await tap('.stk__next')
+      await page.waitForTimeout(80)
+    } else if (stock.earlyScreen === 0) {
+      // the next screen comes by itself: a tap in the frame it appears is not taken
+      const p = await page.evaluate(heads => new Promise(resolve => {
         const t0 = performance.now()
         const step = () => {
-          const w = document.querySelector('.stk__word')
-          if (!w) return resolve({ gone: true })
-          if (w.textContent.trim() !== head) {
-            document.querySelector('.stk__grid .opt')?.click()
-            document.querySelector('.stk__idk')?.click()
-            return setTimeout(() => resolve({ taken: !!document.querySelector('.stk__grid .opt[disabled], .stk__reveal') }), 60)
+          if (document.querySelector('.stk__res')) return resolve({ result: true })
+          const now = [...document.querySelectorAll('.stk__row .stk__word')].map(e => e.textContent.trim()).join()
+          if (now && now !== heads) {
+            document.querySelectorAll('.stk__chips .opt')[0]?.click(); document.querySelector('.stk__idk')?.click()
+            return setTimeout(() => resolve({ taken: !!document.querySelector('.stk__row--pass, .stk__row--miss') }), 60)
           }
           if (performance.now() - t0 > 4000) return resolve({ stuck: true })
           requestAnimationFrame(step)
         }
         step()
-      }), t.head)
-      if (!p.gone) { stock.doubleTap++; if (p.taken || p.stuck) bad.push(`after ${t.head}: a tap in the moment the next word came up was taken — ${JSON.stringify(p)}`) }
-    }
-    if (!(await wordGone(t.head))) bad.push(`${t.head}: answered right, and the next word did not come by itself`)
-    stock[how].add(id)
-  } else {
-    const i = how === 'wrong' ? (right + 1 + Math.floor(rand() * 3)) % 4 : -1
-    if (probe) {
-      // 下一個 comes up where 不認得 was: the second tap of a double tap, in the frame it appears, must not skip
-      // what is being taught (both taps are made inside the page, so no slowness of this script comes between them)
-      const pressed = await page.evaluate(k => new Promise(resolve => {
-        (k < 0 ? document.querySelector('.stk__idk') : document.querySelectorAll('.stk__grid .opt')[k]).click()
-        requestAnimationFrame(() => { const b = document.querySelector('.stk__next'); b?.click(); setTimeout(() => resolve(!!b), 60) })
-      }), i)
-      stock.earlyNext++
-      if (!pressed || (await page.locator('.stk__word').first().textContent().catch(() => '') || '').trim() !== t.head || !(await vis('.stk__reveal'))) bad.push(`${t.head}: 下一個 was taken in the moment it appeared (pressed: ${pressed})`)
-    } else if (how === 'wrong') await page.locator('.stk__grid .opt').nth(i).click()
-    else await page.locator('.stk__idk').click()
-    await page.waitForTimeout(60)
-    const m = await marks()
-    const zh = String(seed[id]?.meanings?.[0]?.zh || '')
-    if (!m.next || m.idk || m.right !== right || m.wrong !== i || !m.reveal.includes(zh) || !m.reveal.includes(seed[id]?.examples?.[0]?.en || '')) bad.push(`${t.head}: a miss should show the right meaning and teach the word — ${JSON.stringify(m)}`)
-    if (stock.wrong.size + stock.idk.size === 0) await shot('stock-miss')
-    await page.waitForTimeout(470)
-    await page.locator('.stk__next').click()
-    if (!(await wordGone(t.head))) bad.push(`${t.head}: 下一個 did not move on`)
-    stock[how].add(id)
-  }
-  // a new word takes no taps for a moment (lib/tapGuard.js, 0.45 s): a learner reads it first anyway
-  await page.waitForTimeout(480)
-  return id
-}
-
-/** Answer up to `n` words of the batch on screen. The first four are one of each kind; the rest as the dice fall. */
-async function stockRun (n, bad, { first = false } = {}) {
-  const mine = { right: 0, slow: 0, miss: 0, ids: [] }
-  for (let k = 0; k < n; k++) {
-    if (!(await vis('.stk__word'))) break
-    const how = first && k < 4 ? ['wrong', 'idk', 'slow', 'right'][k] : chance(WRONG) ? (chance(0.5) ? 'idk' : 'wrong') : 'right'
-    if (first && k === 3) await shot('stock-run')
-    const id = await stockWord(how, bad, first ? k < 4 : k === 0)
-    if (id == null) break
-    mine.ids.push(id)
-    if (stock.right.has(id)) mine.right++; else if (stock.slow.has(id)) mine.slow++; else mine.miss++
+      }), done.rows.map(r => r.head).join())
+      if (!p.result) { stock.earlyScreen++; if (p.taken || p.stuck) bad.push(`a tap in the moment the next screen came up was taken (${JSON.stringify(p)})`) }
+    } else if (!(await screenGone(done))) bad.push(`${done.rows.map(r => r.head).join(',')}: all right, and the next screen did not come by itself`)
+    await page.waitForTimeout(480)
+    screenNo++
   }
   return mine
 }
 
-/** What the result screen says, as numbers: [盤點了, 認得, 有點慢, 不認得]. */
+/**
+ * Five meanings tapped 0.12 s apart, inside the page (nothing of this script between them): the five words'
+ * own, but a spare one for the third. Each word must get the answer meant for it — none lost, none landing on
+ * the next word.
+ */
+async function fastScreen (t, bad, mine) {
+  const ids = t.rows.map(r => idOfHead.get(r.head.toLowerCase()))
+  const rights = ids.map(id => t.chips.findIndex(c => c.text === fullOf(id)))
+  const spare = t.chips.findIndex((c, i) => !rights.includes(i))
+  if (rights.some(r => r < 0) || spare < 0) return
+  const seq = rights.map((r, k) => (k === 2 ? spare : r))
+  const marks = await page.evaluate(order => new Promise(resolve => {
+    let k = 0
+    const step = () => {
+      document.querySelectorAll('.stk__chips .opt')[order[k]].click()
+      if (++k < order.length) return setTimeout(step, 120)
+      setTimeout(() => resolve([...document.querySelectorAll('.stk__row')].map(r => (r.classList.contains('stk__row--pass') ? 'pass' : r.classList.contains('stk__row--miss') ? 'miss' : ''))), 100)
+    }
+    step()
+  }), seq)
+  const want = seq.map((c, k) => (c === rights[k] ? 'pass' : 'miss'))
+  stock.fast = { marks: marks.join(), want: want.join() }
+  if (marks.join() !== want.join()) bad.push(`five answers 0.12 s apart: the rows show ${marks.join(',')}, meant ${want.join(',')}`)
+  ids.forEach((id, k) => {
+    mine.ids.push(id)
+    if (want[k] === 'pass') { stock.right.add(id); stock.verdict.set(id, 'right'); mine.right++ } else { stock.wrong.add(id); stock.verdict.set(id, 'wrong'); mine.miss++ }
+  })
+  stock.last = { rows: t.rows.map((r, k) => ({ ...r, now: false, mark: marks[k] || 'miss' })), chips: t.chips }
+}
+
+/** What the result screen says, as numbers: [盤點了, 認得, 不認得]. */
 const stockResult = () => page.evaluate(() => [document.querySelector('.stk__res .stk__title .num'), ...document.querySelectorAll('.stk__cells .sum__cell b')].map(e => Number(e?.textContent)))
 
 /** The pile's cards as the app holds them (an old-format row is held converted), and the server's rows, before a batch. */
 async function stockBefore (date) {
+  const ids = [...new Set([...PILE, ...pileNow(await page.evaluate(() => Date.now()))])]
   const mem = await page.evaluate(ids => {
     const g = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('progress')
     return Object.fromEntries(ids.map(id => [id, g.cardOf(id) ? { ...g.cardOf(id) } : null]))
-  }, PILE)
+  }, ids)
   return {
-    date, mem, reviews: db.review_log.length, day: { ...dayRowOf(date) }, wordRows: db.error_log.filter(e => e.kind === 'word').length,
-    cards: new Map(db.card_progress.filter(r => PILE.includes(r.word_id)).map(r => [r.word_id, { ...r }]))
+    date, mem, reviews: db.review_log.length, day: { ...dayRowOf(date) }, wordRows: db.error_log.filter(e => e.kind === 'word').length, rows: db.error_log.length,
+    cards: new Map(db.card_progress.filter(r => ids.includes(r.word_id)).map(r => [r.word_id, { ...r }]))
   }
 }
 
@@ -820,12 +1071,15 @@ async function stockRows (tag, ids, was, pileAtStart, cap) {
     if (!a || !m || !b) { bad.push(`${head}: no row to compare`); continue }
     if (a.step_index < 100) old++
     const ahead = (Date.parse(b.due_at) - now) / DAY
-    const inBook = db.error_log.filter(e => e.kind === 'word' && String(e.ref_id) === String(id))
-    const note = db.error_log.filter(e => e.kind === 'stock' && String(e.ref_id) === String(id))
+    const inBook = db.error_log.slice(was.rows).filter(e => e.kind === 'word' && String(e.ref_id) === String(id))
+    // this sitting's detail row (an earlier sitting may have one for the same word)
+    const note = db.error_log.slice(was.rows).filter(e => e.kind === 'stock' && String(e.ref_id) === String(id))
+    const v = stock.verdict.get(id)
     const p = note[0]?.payload || {}
     const asHeld = b.state === m.state && near(b.ease, m.ease) && near(b.interval_days, m.intervalDays)
-    if (stock.right.has(id) || stock.slow.has(id)) {
-      const slow = stock.slow.has(id)
+    if (v === 'right' || v === 'slow') {
+      // v7.4.1: no "slow" on the screen of five — a right answer after six seconds is a pass like any other
+      const slow = v === 'slow'
       const diff = KEPT.filter(k => String(a[k]) !== String(b[k]))
       if (diff.length) bad.push(`${head}: passed, and ${diff.map(k => `${k} ${a[k]} → ${b[k]}`).join(', ')}`)
       if (!asHeld || b.step_index !== m.stepIndex) bad.push(`${head}: passed, and its memory is not the card's as the app held it — rung ${m.stepIndex} → ${b.step_index}, strength ${m.intervalDays} → ${b.interval_days}, difficulty ${m.ease} → ${b.ease}`)
@@ -833,10 +1087,10 @@ async function stockRows (tag, ids, was, pileAtStart, cap) {
       // inventory.js stockDue); a card with no last review falls back to the first rule (30 + a window)
       const lasted = a.last_reviewed_at ? (now - Date.parse(a.last_reviewed_at)) / DAY : null
       const span = lasted === null ? [29.99, 30 + far] : [Math.min(365, Math.max(30, lasted)) * 0.85 - 0.05, Math.min(365, Math.max(30, lasted)) * 1.15 + 0.05]
-      if (slow ? !(ahead > 13.99 && ahead <= 21) : !(ahead > span[0] && ahead <= span[1])) bad.push(`${head}: ${slow ? 'slow' : 'passed'}, due in ${ahead.toFixed(1)} days (lasted ${lasted === null ? '—' : lasted.toFixed(1)})`)
-      if (note.length !== 1 || p.v !== (slow ? 'slow' : 'pass') || !note[0].resolved_at || 'given' in p || 'unknown' in p) bad.push(`${head}: its detail row is ${JSON.stringify(note.map(e => e.payload))}`)
+      if (!(ahead > span[0] && ahead <= span[1])) bad.push(`${head}: ${slow ? 'right after six seconds' : 'passed'}, due in ${ahead.toFixed(1)} days (lasted ${lasted === null ? '—' : lasted.toFixed(1)})`)
+      if (note.length !== 1 || p.v !== 'pass' || !note[0].resolved_at || 'given' in p || 'unknown' in p) bad.push(`${head}: its detail row is ${JSON.stringify(note.map(e => e.payload))}`)
     } else {
-      const idk = stock.idk.has(id)
+      const idk = v === 'idk'
       // 不認得 keeps the rung; a wrong pick costs one (never under the lowest)
       const rung = idk ? m.stepIndex : Math.max(100, m.stepIndex - 1)
       if (b.last_grade !== 0 || b.reps !== a.reps + 1 || b.step_index !== rung || !(ahead > 0.8 && ahead <= 2.01)) bad.push(`${head}: missed (${idk ? '不認得' : 'wrong'}), and the card is grade ${b.last_grade}, reps ${a.reps} → ${b.reps}, rung ${m.stepIndex} → ${b.step_index}, due in ${ahead.toFixed(1)} days`)
@@ -845,8 +1099,11 @@ async function stockRows (tag, ids, was, pileAtStart, cap) {
     }
     if (inBook.length) bad.push(`${head}: has a row in the notebook (${JSON.stringify(inBook.map(e => e.payload))})`)
   }
-  check(`${tag}: 盤點 moves only the due date of a word that passed (30 days or more; slow: two to three weeks) — old-format cards too; a miss is scheduled as a miss and its answer kept in a detail row`, bad.length === 0, bad.slice(0, 6).join(' ‖ '))
-  if (ids.length > 20) check(`${tag}: … and cards of the old format were among them`, old > 3, `${old} of ${ids.length}`)
+  check(`${tag}: 盤點 moves only the due date of a word that passed (30 days or more; a slow right answer too: no "slow" on a screen of five) — old-format cards too; a miss is scheduled as a miss and its answer kept in a detail row`, bad.length === 0, bad.slice(0, 6).join(' ‖ '))
+  // (while there are any left: the pile's order puts the old-format cards first, so a first day of sixty can take
+  // all fifty, and with no paper days between — FROM=4 — the second day's batch has none)
+  const oldLeft = [...was.cards.values()].filter(r => r.step_index < 100).length
+  if (ids.filter(id => PILE.includes(id)).length > 20 && oldLeft > 3) check(`${tag}: … and cards of the old format were among them`, old > 3, `${old} of ${ids.length} (${oldLeft} old-format rows were waiting)`)
   check(`${tag}: 盤點 writes no review_log row and no open mistake`, db.review_log.length === was.reviews && db.error_log.filter(e => e.kind === 'word').length === was.wordRows, `review_log ${was.reviews} → ${db.review_log.length}, word rows ${was.wordRows} → ${db.error_log.filter(e => e.kind === 'word').length}`)
   // the day is marked as practised by one answer, entered once (a day with nothing but 盤點 keeps the streak)
   const d0 = was.day; const d1 = dayRowOf(was.date); const n = (r, k) => r[k] || 0
@@ -874,7 +1131,7 @@ async function stockTwice (tag, doneIds, openId) {
 /**
  * The period, as the learner meets it. On the first day with a pile: opened by a reload while the cards are
  * still on their way; left half-way and come back to; one more batch begun and left. On later days: straight
- * through, and 下一關.
+ * through, and 下一節.
  */
 async function playStock (tag, date) {
   const first = stock.sittings === 0
@@ -887,6 +1144,7 @@ async function playStock (tag, date) {
 
   if (first) {
     // v7.0.5's door: the lesson is opened by a reload, and the cards arrive late. An empty store is not an empty pile.
+    await quiet(5000)
     slowCards = 1500
     await page.goto(URL0 + '#/stock?phase=1'); await page.waitForTimeout(150)
     const reloaded = page.reload().catch(() => {})
@@ -900,6 +1158,7 @@ async function playStock (tag, date) {
     // The second lock. A device with no copy of the cards, and a network slower than App.vue is willing to wait
     // (12 s): the lesson is let through with an empty deck — no pile, as far as it can see. The screen waits.
     await clearCardMirror()
+    await quiet(5000)
     slowCards = 13500
     const again = page.reload().catch(() => {})
     const waited = await page.locator('.stk__dots').first().waitFor({ state: 'visible', timeout: 16000 }).then(() => true).catch(() => false)
@@ -921,48 +1180,55 @@ async function playStock (tag, date) {
   const intro = await introText()
   check(`${tag}: 盤點 says how many are waiting, how many today and about how long — and promises neither "tomorrow" nor an end`, intro.includes(`現在有${s0.pile.length}個`) && intro.includes(`今天${K}個`) && intro.includes(`大約${Math.max(1, Math.round(K * 0.07))}分鐘`) && intro.includes('排回複習') && !/明天|四個月/.test(intro), intro)
   await shot('stock-intro')
+  const G = Math.ceil(K / 5)
   if (first) {
-    // 開始 sits right over the lower two meanings: a second tap 0.38 s later (a slow double tap) lands on one of
-    // them. Both taps are made inside the page, so this script's own slowness is not between them.
+    // 開始 sits right over the meanings: a second tap 0.38 s later (a slow double tap) lands on one of them.
+    // Both taps are made inside the page, so this script's own slowness is not between them.
     const slowTap = await page.evaluate(() => new Promise(resolve => {
       document.querySelector('.stk__intro ~ .btn--primary').click()
       setTimeout(() => {
-        const o = document.querySelectorAll('.stk__grid .opt')
+        const o = document.querySelectorAll('.stk__chips .opt')
         o[2]?.click(); document.querySelector('.stk__idk')?.click()
-        setTimeout(() => resolve({ shown: o.length, taken: !!document.querySelector('.stk__grid .opt[disabled], .stk__reveal') }), 60)
+        setTimeout(() => resolve({ shown: o.length, taken: !!document.querySelector('.stk__row--pass, .stk__row--miss') }), 60)
       }, 380)
     }))
-    check(`${tag}: a slow second tap on 開始 does not answer the first word`, slowTap.shown === 4 && !slowTap.taken, JSON.stringify(slowTap))
+    check(`${tag}: a slow second tap on 開始 does not answer the first word`, slowTap.shown === 7 && !slowTap.taken, JSON.stringify(slowTap))
     await page.waitForTimeout(100)
   } else { await tap('.stk__intro ~ .btn--primary'); await page.waitForTimeout(500) }
 
   let mine
   if (first && K > 30) {
-    // twenty words, then home and back: the batch goes on with the rest
-    const a = await stockRun(20, bad, { first: true })
+    // two screens and two words, then a reload: the same screen, the answers where they were (stockRun);
+    // twenty-two words, then home and back: the batch goes on with the rest, on the screen that was left
+    const a = await stockRun(22, bad, { first: true, G, K, at: { reload: 12 } })
+    const left = await readStock()
     await page.goto(URL0 + '#/'); await page.waitForTimeout(400)
     const mid = await state()
     check(`${tag}: 盤點 left half-way is not finished, and today's count is what is left of it`, !mid.phases.find(p => p.key === 'stock')?.done && mid.phases.find(p => p.current)?.key === 'stock' && mid.stockToday === K - a.ids.length && mid.pile.length === s0.pile.length - a.ids.length, `done ${mid.stockDone}, today ${mid.stockToday}, pile ${mid.pile.length}`)
     await tap('.now__go'); await page.waitForTimeout(450)
     check(`${tag}: … and coming back, it offers the rest`, (await introText()).includes(`今天${K - a.ids.length}個`), await introText())
     await tap('.stk__intro ~ .btn--primary'); await page.waitForTimeout(500)
-    mine = await stockRun(K, bad)
+    const back = await readStock()
+    check(`${tag}: … on the screen that was left, with its answers marked and its matched meanings dimmed`, sameScreen(back, left) && back.rows.map(r => r.mark).join() === left.rows.map(r => r.mark).join() && back.chips.map(c => c.used).join() === left.chips.map(c => c.used).join() && left.rows.some(r => r.mark) && left.rows.some(r => !r.mark), `${left.rows.map(r => r.head + ':' + r.mark).join(',')} → ${back.rows.map(r => r.head + ':' + r.mark).join(',')}`)
+    check(`${tag}: a reload in the middle of a screen shows the same screen, as it was left, and the intro offers the rest`, stock.reload?.same && stock.reload?.intro, JSON.stringify(stock.reload))
+    mine = await stockRun(K, bad, { G, K })
+    // (the result counts the whole batch: what was answered before the reload and before going home too)
     mine.ids.unshift(...a.ids)
+    for (const k of ['right', 'slow', 'miss']) mine[k] += a[k]
   } else {
-    mine = await stockRun(K, bad, { first })
+    mine = await stockRun(K, bad, { first, G, K })
   }
   await page.locator('.stk__res').first().waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
   await page.waitForTimeout(500)
   await shot('stock-result')
   const s2 = await state()
   const said = await stockResult()
-  // (the counts are the sitting's: the words answered before going home and coming back were another one)
-  check(`${tag}: 盤點 ends on its result, with the counts of the sitting`, (await vis('.stk__res')) && said.join() === [mine.right + mine.slow + mine.miss, mine.right, mine.slow, mine.miss].join(), `screen ${said.join('/')}, played ${mine.right}/${mine.slow}/${mine.miss}`)
-  check(`${tag}: every word of 盤點 was a pile word with four fair options, on one line; a right answer moved on by itself and a miss was taught`, bad.length === 0, bad.slice(0, 5).join(' ‖ '))
+  check(`${tag}: 盤點 ends on its result, with the counts of the whole batch (answers before a reload or leaving too)`, (await vis('.stk__res')) && said.join() === [mine.right + mine.slow + mine.miss, mine.right + mine.slow, mine.miss].join(), `screen ${said.join('/')}, played ${mine.right}+${mine.slow} slow/${mine.miss}`)
+  check(`${tag}: every screen of 盤點 was five pile words (fewer on the last) and two more meanings than words, each word's own once and two of none, all on the screen; a right answer ticked its word and dimmed its meaning, a wrong one marked the word red and left the meaning; the missed words were taught after the screen`, bad.length === 0, bad.slice(0, 5).join(' ‖ '))
   check(`${tag}: 盤點 is ticked at its result and its words are out of the pile`, !!s2.phases.find(p => p.key === 'stock')?.done && mine.ids.length === K && s2.pile.length === s0.pile.length - K && s2.stockToday === 0, `answered ${mine.ids.length}/${K}, pile ${s0.pile.length} → ${s2.pile.length}, today ${s2.stockToday}`)
   check(`${tag}: no pile card is in the day's review`, !s2.reviewIds.some(id => s2.pile.includes(id) || (first && PILE.includes(id))), s2.reviewIds.filter(id => PILE.includes(id)).join(','))
   // one that passed and one that was missed, asked of the store again; and a word still in the pile, asked badly
-  await stockTwice(tag, [mine.ids.find(id => stock.right.has(id)), mine.ids.find(id => stock.wrong.has(id) || stock.idk.has(id))].filter(Boolean), s2.pile[0])
+  await stockTwice(tag, [mine.ids.find(id => stock.verdict.get(id) === 'right'), mine.ids.find(id => ['wrong', 'idk'].includes(stock.verdict.get(id)))].filter(Boolean), s2.pile[0])
   await stockRows(tag, mine.ids, was, s0.pile.length, s0.cap)
 
   const more = await vis('button:has-text("再盤一批")')
@@ -974,8 +1240,8 @@ async function playStock (tag, date) {
     await tap('button:has-text("再盤一批")'); await page.waitForTimeout(500)
     const was2 = await stockBefore(date)
     const size = await page.locator('.shead__count').first().innerText().catch(() => '')
-    check(`${tag}: one more batch is the day's count again, off the pile as it is`, size.replace(/\s/g, '') === `1/${Math.min(s2.pile.length, s0.stockPlan.count)}`, `header says "${size}", pile ${s2.pile.length}, the day's count ${s0.stockPlan.count}`)
-    const extra = await stockRun(8, bad)
+    check(`${tag}: one more batch is the day's count again, off the pile as it is`, size.replace(/\s/g, '') === `1/${Math.ceil(Math.min(s2.pile.length, s0.stockPlan.count) / 5)}`, `header says "${size}", pile ${s2.pile.length}, the day's count ${s0.stockPlan.count}`)
+    const extra = await stockRun(8, bad, { G: Math.ceil(Math.min(s2.pile.length, s0.stockPlan.count) / 5) })
     await tap('.shead__exit'); await page.waitForTimeout(400)
     const s3 = await state()
     check(`${tag}: one more batch takes more words out of the pile, and leaving it keeps the period done`, extra.ids.length === 8 && s3.pile.length === s2.pile.length - 8 && !!s3.phases.find(p => p.key === 'stock')?.done && (await routeNow()) === '/', `answered ${extra.ids.length}, pile ${s2.pile.length} → ${s3.pile.length}`)
@@ -984,7 +1250,7 @@ async function playStock (tag, date) {
     await tap('.stk__res ~ .btn--primary'); await page.waitForTimeout(450)
     const next = s2.phases.find(p => !p.done && !p.empty && p.key !== 'stock')
     const at = await routeNow()
-    check(`${tag}: 下一關 goes on to the next period that is not done`, at !== '/stock' && (next ? at !== '/' : true), `on ${at}, next is ${next?.key}`)
+    check(`${tag}: 下一節 goes on to the next period that is not done`, at !== '/stock' && (next ? at !== '/' : true), `on ${at}, next is ${next?.key}`)
   }
 }
 
@@ -1009,12 +1275,12 @@ const textOf = async sel => ((await page.locator(sel).first().textContent().catc
 /**
  * One class day's episode, as a learner meets it: the cover, the listening (to the end on the first day —
  * paused and resumed on the way; later days skip to the script after a few lines), the script (a line's
- * Chinese, all of it, a word tapped, 全部播放), the sayings, the five questions (some wrong), the stars, 下一關.
+ * Chinese, all of it, a word tapped, 全部播放), the sayings, the five questions (some wrong), the stars, 下一節.
  */
 async function playSeries (tag) {
   const first = series.days.length === 0
   const s0 = await state()
-  // from the home screen, or handed on to by the period before it (下一關)
+  // from the home screen, or handed on to by the period before it (下一節)
   if ((await routeNow()) !== '/series') { await tap('.now__go'); await page.waitForTimeout(450) }
   await page.locator('.cov__title').first().waitFor({ state: 'visible', timeout: 6000 }).catch(() => {})
   const title = await textOf('.cov__title')
@@ -1129,7 +1395,7 @@ async function playSeries (tag) {
       await page.locator('.qopts .qopt').nth(Math.max(0, opts.indexOf(pickText))).click().catch(() => {})
       if (!wrongOnPurpose) right++
       await page.waitForTimeout(120)
-      check(`${tag}: question ${k + 1} says right or wrong and why`, (await vis('.qfb')) && (await textOf('.qfb__verdict')) === (wrongOnPurpose ? '不對' : '答對了') && (await vis('.qopts .qopt--right')))
+      check(`${tag}: question ${k + 1} says right or wrong and why`, (await vis('.qfb')) && (await textOf('.qfb__verdict')) === (wrongOnPurpose ? '再看一次' : '答對了') && (await vis('.qopts .qopt--right')))
       if (k === 1) await shot('series-quiz-answered')
     } else {
       const r = ep.replies[k - 3]
@@ -1153,14 +1419,14 @@ async function playSeries (tag) {
   const stars = ((await textOf('.res__stars')).match(/★/g) || []).length
   const next = SERIES[SERIES.indexOf(ep) + 1]
   const teaser = await textOf('.res__next')
-  check(`${tag}: the stars are the stories' (${right} of 5 right → ${starsFor(right)}), and the next episode is named`, stars === starsFor(right) && (next ? teaser.includes(next.title) : teaser.includes('下一批')), `${stars} stars · "${teaser}"`)
+  check(`${tag}: the stars are the stories' (${right} of 5 right → ${starsFor(right)}), and the next episode is named — opening tomorrow (one new episode a day)`, stars === starsFor(right) && (next ? teaser.includes(next.title) && teaser.includes('明天開放') : teaser.includes('下一批')), `${stars} stars · "${teaser}"`)
   await shot('series-done')
   const s1 = await state()
   check(`${tag}: finished: the period is done, the stars kept on this device, today's episode stays today's`, !!s1.phases.find(p => p.key === 'series')?.done && s1.seriesLog[ep.id]?.stars === stars && s1.seriesToday === ep.id && s1.seriesNext === (next?.id || null), JSON.stringify({ today: s1.seriesToday, next: s1.seriesNext, log: s1.seriesLog[ep.id] }))
   await tap('.res .btn--primary')
   await page.waitForTimeout(400)
   const after = await routeNow()
-  check(`${tag}: 下一關 goes on to the next period that is not done`, after !== '/series', after)
+  check(`${tag}: 下一節 goes on to the next period that is not done`, after !== '/series', after)
   series.days.push({ tag, id: ep.id })
 }
 
@@ -1174,11 +1440,18 @@ async function seriesAgain (tag) {
   await page.goto(URL0 + '#/courses'); await page.waitForTimeout(500)
   await tap('.toc__more:has-text("集")')
   await page.waitForTimeout(200)
-  const rows = await page.evaluate(() => [...document.querySelectorAll('.points .point')].filter(b => /集|★|☆|下一集|今天|還沒開放/.test(b.innerText)).map(b => ({ t: b.innerText.replace(/\s+/g, ' '), off: b.disabled })))
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.points .point')].filter(b => /集|★|☆|下一集|今天|明天開放|還沒開放/.test(b.innerText)).map(b => ({ t: b.innerText.replace(/\s+/g, ' '), off: b.disabled })))
   const seen = series.days.length
-  const okRows = rows.length === SERIES.length && rows.every((r, k) => (k < seen ? !r.off && /★/.test(r.t) : k === seen ? !r.off && /下一集|今天/.test(r.t) : r.off))
-  check(`${tag}: 課本目錄 lists the episodes — watched ones with their stars, the next one open, the rest waiting`, okRows, rows.slice(0, seen + 2).map(r => `${r.t}${r.off ? ' (locked)' : ''}`).join(' | '))
+  // v8.0: one NEW episode a calendar day — today's new one is done, so the next one waits for tomorrow
+  const okRows = rows.length === SERIES.length && rows.every((r, k) => (k < seen ? !r.off && /★/.test(r.t) : k === seen ? r.off && /明天開放/.test(r.t) : r.off))
+  check(`${tag}: 課本目錄 lists the episodes — watched ones with their stars, the next one 明天開放 (a new one was finished today), the rest waiting`, okRows, rows.slice(0, seen + 2).map(r => `${r.t}${r.off ? ' (locked)' : ''}`).join(' | '))
   await shot('courses-series')
+  // … and opened by its address it is not played either: back to the course list
+  await page.goto(URL0 + `#/series?ep=${s0.seriesNext}`); await page.waitForTimeout(500)
+  check(`${tag}: the next episode opened by its address (${s0.seriesNext}) the same day goes back to 課本目錄`, !!s0.seriesNext && (await routeNow()) === '/courses', await routeNow())
+  await page.goto(URL0 + '#/courses'); await page.waitForTimeout(500)
+  await tap('.toc__more:has-text("集")')
+  await page.waitForTimeout(200)
   // a replay: straight to the questions, through to 返回 — nothing about the day moves
   await page.locator('.points .point:not([disabled])').first().click().catch(() => {})
   await page.waitForTimeout(500)
@@ -1263,7 +1536,11 @@ const state = () => pinia(() => {
   }
 })
 
-await page.clock.install({ time: START })
+// v7.5: the run begins two days early, for 本期觀察 (see "the coach's note" below); the days played start at START
+const PRE = 2
+const tagOf = date => `${date.getMonth() + 1}/${date.getDate()}(${['日', '一', '二', '三', '四', '五', '六'][date.getDay()]})`
+dayLabel = tagOf(new Date(START.getTime() - PRE * DAY))   // the first read of coach_notes is made by the first look at home, after signing in
+await page.clock.install({ time: new Date(START.getTime() - PRE * DAY) })
 await page.clock.resume()
 await page.goto(URL0 + '#/login', { waitUntil: 'networkidle' })
 await page.waitForTimeout(500)
@@ -1271,9 +1548,9 @@ await shot('login')
 {
   const names = await page.locator('.book .book__name').allTextContents()
   check('the login screen offers the three learners (v7.0.1: 玟廷 is back)', names.join() === LEARNERS.map(l => l.name).join(), names.join(' | '))
-  // every name has a portrait drawn (a canvas with something on it)
-  const drawn = await page.evaluate(() => [...document.querySelectorAll('.book canvas')].map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n }))
-  check('each learner has a portrait', drawn.length === 3 && drawn.every(n => n > 60), drawn.join(','))
+  // every name has a portrait (v8: the avatar picture, loaded, at 1.5 pt per art pixel)
+  const drawn = await page.evaluate(() => [...document.querySelectorAll('.book .face img')].map(i => (i.complete && i.naturalWidth === 29 ? Math.round(i.getBoundingClientRect().width * 10) / 10 : 0)))
+  check('each learner has a portrait', drawn.length === 3 && drawn.every(w => w === 43.5), drawn.join(','))
 }
 await page.locator('.book').nth(LEARNERS.indexOf(ME)).click()
 await page.waitForTimeout(200)
@@ -1287,6 +1564,91 @@ if ((await routeNow()) !== '/') await page.goto(URL0 + '#/', { waitUntil: 'netwo
 await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('progress')?.loaded, null, { timeout: 8000 }).catch(() => {})
 await page.waitForTimeout(900)
 
+/* ---------------- v7.5: the coach's note (本期觀察), on the two days before the run and its first ---------------- */
+const coachReadsOn = tag => coach.reads.filter(r => r.day === tag).length
+/** Wait for today's read to be made and kept (an answer: a note, none, or no table), then look at the home screen. */
+async function coachHome () {
+  await page.waitForFunction(() => !!document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('session')?.phase?.coach, null, { timeout: 8000 }).catch(() => {})
+  await page.waitForTimeout(300)
+  return page.evaluate(() => ({ card: !!document.querySelector('.coach__card'), kept: !!document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('session').phase.coach, route: location.hash }))
+}
+/**
+ * The clock has just moved to a new day with the home screen open: the app begins that day's read at once. Let it
+ * be kept before the robot reloads the page — a reload in the middle of a read only reads again (a learner who
+ * reloads at that instant costs one more request; it is the robot's reload that is not a learner's).
+ */
+const settleCoach = () => page.waitForFunction(() => {
+  const s = document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('session')
+  if (!s || !document.querySelector('.home')) return true   // not on the home screen: no read under way
+  s.rollIfNewDay(); return !!s.phase.coach
+}, null, { timeout: 3000 }).catch(() => {})
+async function coachDay (date) {
+  dayLabel = tagOf(date)
+  await setClock(date)
+  await settleCoach()
+  await page.goto(URL0 + '#/', { waitUntil: 'networkidle' })
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('progress')?.loaded, null, { timeout: 8000 }).catch(() => {})
+}
+{
+  // Day −2: the app is updated, the SQL is not pasted yet. The read is answered 404 "relation does not exist".
+  const tag = tagOf(new Date(START.getTime() - 2 * DAY))
+  dayLabel = tag
+  const h = await coachHome()
+  // no console error at all (beyond the browser's own line for a 404 response), and nothing said about coach_notes
+  const aboutIt = consoleAll.filter(m => /coach/i.test(m.text + ' ' + m.url) && !/Failed to load resource: the server responded with a status of 404/.test(m.text))
+  check(`${tag} 本期觀察: with the table missing (404, relation does not exist) the card is hidden and there are no console errors`, coach.reads.length === 1 && h.kept && !h.card && errors.length === 0 && aboutIt.length === 0, `reads ${coach.reads.length}, kept ${h.kept}, card ${h.card}, errors ${JSON.stringify([...errors, ...aboutIt.map(m => m.text)].slice(0, 3))}`)
+  await page.goto(URL0 + '#/me'); await page.waitForTimeout(250); await page.goto(URL0 + '#/'); await page.waitForTimeout(500)
+  check(`${tag} 本期觀察: … and the home screen looked at again the same day does not ask again`, coachReadsOn(tag) === 1 && !(await vis('.coach__card')), `reads today ${coachReadsOn(tag)}`)
+
+  // That evening the SQL is pasted. The table holds another learner's note and a draft of this learner's (hidden).
+  coach.table = true
+  coach.rows.push(
+    { id: 1, user_id: OTHER_ID, period: '2026-12-02', title: '別人的觀察（不該出現在這裡）', body: '這是另一位學習者的。', focus: {}, visible: true },
+    { id: 2, user_id: USER_ID, period: '2026-12-16', title: '還沒公開的草稿（不該出現）', body: '還在寫。', focus: {}, visible: false }
+  )
+
+  // Day −1: no note for this learner yet → no card. During the day the coach writes this period's note (and last
+  // period's): read once a day, it waits for tomorrow.
+  const d1 = new Date(START.getTime() - DAY)
+  await coachDay(d1)
+  const h1 = await coachHome()
+  check(`${tagOf(d1)} 本期觀察: with no note for this learner (another learner's, and a hidden one, in the table) the card is hidden`, coachReadsOn(tagOf(d1)) === 1 && h1.kept && !h1.card, `reads today ${coachReadsOn(tagOf(d1))}, kept ${h1.kept}, card ${h1.card}`)
+  coach.rows.push(
+    { id: 3, user_id: USER_ID, period: '2026-12-02', title: COACH_NOTE.title, body: COACH_NOTE.body, focus: { words: [ids[0]] }, visible: true },
+    { id: 4, user_id: USER_ID, period: '2026-11-18', title: '上一期的觀察（舊的）', body: '上一期。', focus: {}, visible: true }
+  )
+  await page.goto(URL0 + '#/me'); await page.waitForTimeout(250); await page.goto(URL0 + '#/'); await page.waitForTimeout(500)
+  check(`${tagOf(d1)} 本期觀察: a note written during the day is not read until the next day (once a day)`, coachReadsOn(tagOf(d1)) === 1 && !(await vis('.coach__card')), `reads today ${coachReadsOn(tagOf(d1))}`)
+
+  // The run's first day: the newest visible note of this learner shows, and opens.
+  await coachDay(START)
+  const h2 = await coachHome()
+  const card = await page.evaluate(() => {
+    const p = document.querySelector('.coach__p')
+    return {
+      title: document.querySelector('.coach__t')?.textContent.trim() || '', text: p?.textContent || '',
+      lines: p ? Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)) : 0, cut: p ? p.scrollHeight > p.clientHeight + 1 : false,
+      more: document.querySelector('.coach__more')?.textContent.trim() || ''
+    }
+  })
+  const first = COACH_NOTE.body.split('\n\n')[0]
+  check(`${tagOf(START)} 本期觀察: the newest visible note shows on the home screen — its title, the first three lines and 看全部`, coachReadsOn(tagOf(START)) === 1 && h2.card && card.title === COACH_NOTE.title && card.text.startsWith(first) && card.lines === 3 && card.cut && card.more === '看全部', JSON.stringify({ reads: coachReadsOn(tagOf(START)), ...card, text: card.text.slice(0, 40) }))
+  await page.locator('.coach__card').first().scrollIntoViewIfNeeded().catch(() => {})
+  await page.evaluate(() => scrollBy(0, 120)); await page.waitForTimeout(250)
+  await shot('coach-home')
+  await page.locator('.coach__more').first().click().catch(() => {})
+  await page.locator('.cn__title').first().waitFor({ state: 'visible', timeout: 6000 }).catch(() => {})
+  await page.waitForTimeout(300)
+  const full = await page.evaluate(() => ({ route: location.hash, title: document.querySelector('.cn__title')?.textContent.trim() || '', date: document.querySelector('.cn__k')?.textContent.trim() || '', paras: [...document.querySelectorAll('.cn__p')].map(e => e.textContent) }))
+  const want = COACH_NOTE.body.split('\n\n')
+  check(`${tagOf(START)} 本期觀察: 看全部 opens the whole note — its date, title and every paragraph`, full.route === '#/coach' && full.title === COACH_NOTE.title && full.date === '12 月 2 日' && full.paras.join('|') === want.join('|'), JSON.stringify(full).slice(0, 300))
+  await shot('coach-note')
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'coach-note-full.png'), fullPage: true }).catch(() => {})
+  await tap('.shead__exit'); await page.waitForTimeout(400)
+  check(`${tagOf(START)} 本期觀察: ‹ goes back to the home screen, the card still there, nothing asked again`, (await routeNow()) === '/' && (await vis('.coach__card')) && coachReadsOn(tagOf(START)) === 1, `${await routeNow()}, reads ${coachReadsOn(tagOf(START))}`)
+}
+
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六']
 let streakBefore = null
 for (let d = 0; d < DAYS; d++) {
@@ -1296,7 +1658,9 @@ for (let d = 0; d < DAYS; d++) {
   const examDay = [5, 6, 0].includes(date.getDay())   // v7.1: Friday to Sunday
   if (d > 0) {
     await setClock(date)
+    await settleCoach()
     await page.goto(URL0 + '#/', { waitUntil: 'networkidle' })
+    await quiet(5000)
     await page.reload({ waitUntil: 'networkidle' })
     await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('progress')?.loaded, null, { timeout: 8000 }).catch(() => {})
     await page.waitForTimeout(700)
@@ -1309,6 +1673,11 @@ for (let d = 0; d < DAYS; d++) {
   // v7.3.1: 盤點 leads a class day while there is a pile, and is never part of an exam day
   check(`${tag}: 盤點 is the first period of a class day with a pile, and of no other day`, s.phases.findIndex(p => p.key === 'stock') === (!examDay && s.pile.length ? 0 : -1), `${s.phases.map(p => p.key).join(',')} · pile ${s.pile.length}`)
   check(`${tag}: no pile card is in the review`, !s.reviewIds.some(id => s.pile.includes(id)), s.reviewIds.filter(id => s.pile.includes(id)).join(','))
+  {
+    const want = pileNow(await page.evaluate(() => Date.now()))
+    const extra = s.pile.filter(id => !want.includes(id)); const missing = want.filter(id => !s.pile.includes(id))
+    check(`${tag}: the pile is every card overdue by more than a fortnight and not being learned — no more, no fewer`, !extra.length && !missing.length, `pile ${s.pile.length} (${s.pile.filter(id => !PILE.includes(id)).length} not of the starting 100), by the rule ${want.length}; extra ${extra.join(',')}, missing ${missing.join(',')}`)
+  }
   // how many today: fixed on the day's first look at the loaded pile, by the rule of lib/inventory.js
   // (forty while the words being learned do not fit in a day's reviews, else sixty; never more than there are)
   const plan = s.stockPlan
@@ -1421,6 +1790,11 @@ for (let d = 0; d < DAYS; d++) {
     // v7.4: the first class day, once the day is done: the period again, the course list and a replay; the song
     if (series.days.length === 1 && !series.again) { series.again = true; await seriesAgain(tag); await playSong(tag) }
   }
+  // v7.5: 本期觀察 is read once a day (its first look at home), and the day's note is the one shown all day
+  {
+    const held = await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('session').coachNote?.title || '')
+    check(`${tag}: 本期觀察 is read once today, and the note is today's all day`, coachReadsOn(tag) === 1 && held === COACH_NOTE.title, `reads ${coachReadsOn(tag)}, note "${held}"`)
+  }
   if (process.env.AUDIO) await speechReport(tag)
   streakBefore = (await state()).streak
 }
@@ -1501,6 +1875,17 @@ for (const [route, name] of [['#/errors', 'errors'], ['#/stats', 'stats'], ['#/c
   // the cards do not come. App.vue lets the lesson through after 12 s; the screen waits (it never runs on a
   // deck that is not loaded), and after another 12 s says so and offers to put the period off.
   // (Opened from a blank page: reached from inside the app on a day without the period, it would only hand on.)
+  // The last day played may have done its 盤點 already (DAYS ≥ 19: 12/21 has one); it is undone here, in the
+  // day's stored state the reload reads, so that a tick seen while waiting is the waiting screen's own doing.
+  // (in the store too: it writes its own copy back when the page is left)
+  await page.evaluate(uid => {
+    const ss = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('session')
+    const { stock, ...done } = ss.phase.done || {}
+    if (stock) ss.phase = { ...ss.phase, done }
+    const key = `ngsl.session.${uid}`
+    const day = JSON.parse(localStorage.getItem(key) || 'null')
+    if (day?.done?.stock) { delete day.done.stock; localStorage.setItem(key, JSON.stringify(day)) }
+  }, USER_ID)
   await clearCardMirror()
   await page.goto('about:blank')
   slowCards = 90000
@@ -1523,9 +1908,12 @@ for (const [route, name] of [['#/errors', 'errors'], ['#/stats', 'stats'], ['#/c
 }
 
 if (stock.sittings) {
-  check('盤點: every way of answering was played', stock.right.size > 5 && stock.slow.size > 0 && stock.wrong.size > 0 && stock.idk.size > 0, `right ${stock.right.size}, slow ${stock.slow.size}, wrong ${stock.wrong.size}, 不認得 ${stock.idk.size}`)
-  check('盤點: the four meanings and 不認得 are in the same place for every word', stock.tops.size === 1, [...stock.tops].join(' | '))
-  check('盤點: a tap in the moment a new word (or 下一個) comes up is not taken', stock.doubleTap > 0 && stock.earlyNext > 0, `double taps ${stock.doubleTap}, early 下一個 ${stock.earlyNext}`)
+  check('盤點: every way of answering was played — right, right after six seconds (a pass), a wrong meaning, a matched (dimmed) meaning for another word, 不認得, and 不認得 on a word that was not the current one', stock.right.size > 5 && stock.slow.size > 0 && stock.wrong.size > 0 && stock.idk.size > 0 && stock.dimWrong > 0 && stock.aside > 0, `right ${stock.right.size}, slow ${stock.slow.size}, wrong ${stock.wrong.size} (dimmed ${stock.dimWrong}), 不認得 ${stock.idk.size} (another row ${stock.aside})`)
+  check('盤點: the seven meanings are in the same place on every screen of five', stock.tops.size === 1, [...stock.tops].join(' | '))
+  check(`盤點: the words and their meanings fit the screen (${VW}×${VH}) without scrolling, on every screen`, stock.screens > 0 && stock.fit === stock.screens, `${stock.fit} of ${stock.screens}`)
+  check('盤點: a tap in the moment the current word changes, a new screen comes up, or 下一組 appears is not taken', stock.doubleTap > 0 && stock.earlyNext > 0 && stock.earlyScreen > 0, `double taps ${stock.doubleTap}, early 下一組 ${stock.earlyNext}, early new screen ${stock.earlyScreen}`)
+  check('盤點: missed words were taught after their screen', stock.taught > 0, `${stock.taught} taught`)
+  check('盤點: five answers tapped 0.12 s apart each went to its own word (none lost, none on the next word)', !!stock.fast && stock.fast.marks === stock.fast.want, JSON.stringify(stock.fast))
   if (stock.sittings > 1 || DAYS > 4) check('盤點: a word missed there is in the review on a later class day', !!stock.laneSeen, `${stock.wrong.size + stock.idk.size} missed`)
 }
 check('the tutor was asked about misses, and only about misses', ai.tutor > 0 && ai.tutor <= stats.wrong + stats.idk + 5, `${ai.tutor} notes for ${stats.wrong} misses`)
@@ -1547,8 +1935,14 @@ check('errors carry their cause to the server', db.error_log.filter(e => e.kind 
   check('影集: the song of the week was opened from the home screen', !!series.again)
   console.log(`  series: ${series.days.map(d => d.id).join(' ')} · lines heard in the listening stage ${series.heard} · voices asked of the audio engine ${[...series.voices].join('/') || '—'} (${series.recorded}/${series.played} from recordings) · device-voice pitches ${[...series.pitches].join('/') || '—'}`)
 }
+check('本期觀察: the app never wrote to coach_notes, and read it once a day', coach.writes === 0 && coach.reads.length === PRE + DAYS && coach.reads.every(r => /user_id=eq\./.test(r.query) && /visible=eq\.true/.test(r.query) && /limit=1/.test(r.query)), `${coach.writes} writes, ${coach.reads.length} reads for ${PRE + DAYS} days: ${coach.reads.map(r => r.day).join(' ')}`)
 check('nothing was loaded from YouTube', youtube.length === 0, youtube.slice(0, 3).join(' | '))
 check('no console errors', errors.length === 0, errors.slice(0, 4).join(' ‖ '))
+{
+  const data = cutOff.filter(c => !c.audio)
+  console.log(`  requests on their way when this script reloaded, cut off (WebKit reports them as page errors): ${cutOff.length} — audio fetched ahead ${cutOff.length - data.length}, data ${data.length}${data.length ? ': ' + data.map(c => `${c.day} ${c.url.split('?')[0].split('/').pop()}`).join(', ') : ''}`)
+  check(`at most ${CUT_MAX} data requests (not audio fetched ahead) cut off by this script's own reloads`, data.length <= CUT_MAX, data.map(c => `${c.day} ${c.url.slice(0, 80)}`).join(' | '))
+}
 
 await browser.close()
 server.close()

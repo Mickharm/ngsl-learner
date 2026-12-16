@@ -8,6 +8,7 @@ import { useSession } from '@/stores/session'
 import { useProgress } from '@/stores/progress'
 import { isMastered } from '@/lib/srs'
 import { sfx } from '@/lib/sfx'
+import { nextClassDayWord } from '@/lib/exam'
 import SessionHeader from '@/components/SessionHeader.vue'
 import AudioButton from '@/components/AudioButton.vue'
 import PartsGame from '@/components/parts/PartsGame.vue'
@@ -30,6 +31,8 @@ const router = useRouter()
 const parts = useParts()
 const progressStore = useProgress()
 const session = useSession()
+/** 明天, or 下星期一 on a Thursday (the next day is the paper) — lib/exam.js nextClassDayWord */
+const nextDay = computed(() => nextClassDayWord(progressStore.now, { enabled: session.exam.enabled }))
 
 const inPhase = computed(() => route.query.phase === '1')
 const unitId = ref(null)
@@ -144,7 +147,7 @@ onUnmounted(() => session.stopClock())
 <template>
   <div class="view">
     <SessionHeader
-      :title="unit ? unit.title : '字首字尾'"
+      :title="unit ? unit.title.split('：')[0] : '字首字尾'"
       :current="stage === 'play' ? idx + 1 : 0"
       :total="stage === 'play' ? items.length : 0"
       :exit-to="inPhase ? '/' : '/courses'"
@@ -260,8 +263,8 @@ onUnmounted(() => session.stopClock())
         <div class="res__stars"><Stamp :ratio="items.length ? score / items.length : 0" :size="124" /></div>
         <h2 class="res__title kai">{{ unit.title }}</h2>
         <p class="res__score zh">答對 <b class="num">{{ score }}</b> / <span class="num">{{ items.length }}</span>，最長連對 <b class="num">{{ best }}</b></p>
-        <p class="res__desc zh">{{ stars >= 2 ? '這個單元會過幾天再回來考你，每次換一批字。' : '明天會再練一次這個單元。' }}</p>
-        <button class="btn btn--primary btn--block zh" @click="leave">{{ inPhase ? '下一關' : '回到課程地圖' }}</button>
+        <p class="res__desc zh">{{ stars >= 2 ? '這個單元會過幾天再回來考你，每次換一批字。' : `${nextDay}會再練一次這個單元。` }}</p>
+        <button class="btn btn--primary btn--block zh" @click="leave">{{ inPhase ? '下一節' : '回到課程地圖' }}</button>
         <button v-if="!inPhase" class="btn btn--quiet zh" @click="startPlay">再玩一次</button>
       </section>
     </main>

@@ -19,6 +19,7 @@ import { LADDER, PRODUCE_FROM } from '@/lib/wordsrs'
 import { useSettings } from '@/stores/settings'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * One retrieval task for one word (v7). What is asked on each rung is
@@ -433,7 +434,7 @@ const title = computed(() => {
     return produces.value ? '答對了' : '認得'
   }
   if (v.unknown) return '現在把它學起來'
-  if (fixed.value) return '第二次自己改對了'
+  if (fixed.value) return '第一次沒對，第二次自己改對了——這題仍記一次錯'
   if (isChoice.value && !guessing.value) return '有把握卻答錯——這種最值得記'
   return '再看一次'
 })
@@ -454,6 +455,15 @@ const bonus = computed(() => (verdict.value?.correct ? fb.value?.colloc?.[0] : n
 
 /** the sentence with the word marked (sense) */
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+/**
+ * v8.0 QA: the answer as it is SHOWN in its sentence — capitalised when the gap starts the sentence
+ * ("She works hard…"). Only the display: what the learner types or picks is graded case-insensitively.
+ */
+const shownAnswer = computed(() => {
+  const a = String(s.value?.answer || '')
+  const starts = !s.value?.before || /^[\s"'“‘(]*$|[.!?]["”’)]?\s+$/.test(s.value.before)
+  return starts ? a.charAt(0).toUpperCase() + a.slice(1) : a
+})
 
 watch(() => [props.word.id, props.mode, props.seed, props.turn, props.variant].join(':'), reset)
 onMounted(reset)
@@ -464,14 +474,15 @@ onUnmounted(() => { clearTimeout(waitTimer) })
   <section class="wg" :class="[`wg--${task.kind}`, settled && !exam && (verdict.correct ? 'wg--right' : 'wg--wrong')]">
     <div class="wg__tag">
       <span class="chip chip--violet zh">{{ task.label }}</span>
-      <span v-if="!exam" class="wg__worth zh">{{ produces ? '答對＝會' + (rung.level === 4 ? '用' : '拼') : '答對＝認得' }}</span>
+      <!-- an ungraded retry (「（不計分）」) says nothing about what a right answer is worth (v8.0 QA) -->
+      <span v-if="!exam" class="wg__worth zh">{{ !graded ? '' : produces ? '答對＝會' + (rung.level === 4 ? '用' : '拼') : '答對＝認得' }}</span>
     </div>
 
     <!-- ===== prompt ===== -->
     <div class="wg__prompt card">
       <template v-if="task.kind === 'sense'">
         <p class="wg__sentence">
-          <span>{{ s.before }}</span><mark class="wg__mark">{{ s.answer }}</mark><span>{{ s.after }}</span>
+          <span>{{ s.before }}</span><mark class="wg__mark">{{ shownAnswer }}</mark><span>{{ s.after }}</span>
         </p>
         <div class="wg__sounds">
           <AudioButton :text="task.headword" size="md" />
@@ -487,7 +498,7 @@ onUnmounted(() => { clearTimeout(waitTimer) })
 
       <template v-else-if="task.kind === 'listen'">
         <button class="wg__bigplay" aria-label="再聽一次" @click="say(task.headword)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+          <UiIcon name="speakerWaves" />
         </button>
         <div class="wg__sounds">
           <button class="wg__mini zh" @click="say(task.headword, { slow: true })">放慢</button>
@@ -504,7 +515,7 @@ onUnmounted(() => { clearTimeout(waitTimer) })
 
       <template v-else-if="task.kind === 'dictation'">
         <button class="wg__bigplay" aria-label="再聽一次" @click="say(s.en)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+          <UiIcon name="speakerWaves" />
         </button>
         <div class="wg__sounds"><button class="wg__mini zh" @click="say(s.en, { slow: true })">放慢再聽</button></div>
         <div v-if="earTask && !settled && !promptStarted && (promptMute || promptWaiting)" class="wg__mute zh" role="status">
@@ -514,7 +525,7 @@ onUnmounted(() => { clearTimeout(waitTimer) })
         </div>
         <p class="wg__sentence">
           <span>{{ s.before }}</span>
-          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : shownCue + '＿＿＿' }}</span>
+          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? shownAnswer : shownCue + '＿＿＿' }}</span>
           <span>{{ s.after }}</span>
         </p>
         <p class="wg__ask zh">把聽到的那個字打出來</p>
@@ -542,12 +553,12 @@ onUnmounted(() => { clearTimeout(waitTimer) })
         </p>
         <p v-if="s" class="wg__sentence">
           <span>{{ s.before }}</span>
-          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? s.answer : shownCue + '＿＿＿' }}</span>
+          <span class="wg__gap" :class="{ 'wg__gap--filled': settled && !exam }">{{ settled && !exam ? shownAnswer : shownCue + '＿＿＿' }}</span>
           <span>{{ s.after }}</span>
         </p>
         <p v-if="s" class="wg__zh zh">{{ s.zh }}</p>
         <p v-if="task.kind !== 'pick' && task.kind !== 'form'" class="wg__hintline zh">
-          <span class="wg__pos">{{ task.pos }}</span>{{ task.fullGloss }}
+          <span class="wg__pos">{{ task.pos }}</span>{{ task.hintGloss || task.fullGloss }}
           <span v-if="task.kind === 'spell' && s && s.answer.toLowerCase() !== task.target" class="dim">（拼原形）</span>
         </p>
       </template>
@@ -618,7 +629,7 @@ onUnmounted(() => { clearTimeout(waitTimer) })
       <!-- v7.0.1: producing a word may ask for help — its sound, or one more letter — before or after a first try -->
       <div v-else-if="helps" class="wg__helps">
         <button v-if="task.kind !== 'dictation'" class="wg__help zh" :class="{ 'wg__help--used': heard }" @click="hearWord">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>
+          <UiIcon name="speakerWaves" tight />
           {{ heard ? '再聽一次' : '聽發音' }}
         </button>
         <button v-if="task.kind === 'spell'" class="wg__help zh" :disabled="!canSpellHint" @click="hint">
@@ -645,14 +656,17 @@ onUnmounted(() => { clearTimeout(waitTimer) })
         <AudioButton :text="word.headword" size="md" />
       </div>
       <p class="reveal__zh"><span v-for="(m, i) in word.meanings" :key="i" class="reveal__m"><span class="wg__pos">{{ m.pos }}</span><span class="gloss zh">{{ m.zh }}</span></span></p>
-      <p v-if="s" class="reveal__ex">
-        <!-- eslint-disable-next-line vue/no-v-html -->
-        <span v-html="`${esc(s.before)}<mark>${esc(s.answer)}</mark>${esc(s.after)}`" />
-        <AudioButton :text="s.en" size="sm" />
-        <br><span class="zh dim">{{ s.zh }}</span>
-      </p>
+      <!-- v8.0 QA: two columns — the sentence on the left, its speaker pinned top-right (it used to drop onto a line of its own) -->
+      <div v-if="s" class="reveal__ex">
+        <div class="reveal__exrow">
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <p class="reveal__en" v-html="`${esc(s.before)}<mark>${esc(shownAnswer)}</mark>${esc(s.after)}`" />
+          <AudioButton :text="s.en" size="sm" />
+        </div>
+        <p class="zh dim">{{ s.zh }}</p>
+      </div>
 
-      <WordWhy v-if="!verdict.correct || fb.cause" :fb="fb" :note="note" :note-loading="noteLoading" :can-ask="canAsk" :usage="word.usage" @ask="askTeacher" />
+      <WordWhy v-if="!verdict.correct || fb.cause" :fb="fb" :note="note" :note-loading="noteLoading" :can-ask="canAsk" :usage="s?.m ? '' : word.usage" @ask="askTeacher" />
 
       <p v-if="bonus" class="reveal__bonus"><span class="zh dim">順便記</span><b class="en">{{ bonus.en }}</b><span class="zh dim">{{ bonus.zh }}</span></p>
       <p v-if="worth" class="reveal__worth zh">{{ worth }}</p>
@@ -683,11 +697,10 @@ onUnmounted(() => { clearTimeout(waitTimer) })
 .wg__bigplay {
   width: 92px; height: 92px; border-radius: 50%;
   display: grid; place-items: center;
-  background: var(--pen-wash); color: var(--pen);
-  box-shadow: inset 0 0 0 1.5px var(--pen);
+  /* v8: the big play is a round of black lacquer, its glyph in gold */
+  background: #200703 url('@/assets/art/objects/lacquer-round.webp') center / cover; color: var(--gold-ink); box-shadow: inset 0 0 0 1px #C0963F, 0 12px 22px -12px rgba(20, 4, 2, 0.65), 0 2px 4px -2px rgba(20, 4, 2, 0.3);
 }
-.wg__bigplay:active { transform: scale(0.95); }
-.wg__bigplay svg { width: 42px; height: 42px; }
+.wg__bigplay:active { transform: translateY(1.5px) scale(0.97); filter: brightness(0.8); }
 .wg__hintline { font-size: var(--step-0); color: var(--ink); font-weight: 600; }
 .wg__gloss { font-size: var(--step-2); font-weight: 600; }
 .wg__pos { font-family: var(--font-word); font-size: 0.72em; color: var(--ink-3); margin-right: 6px; font-weight: 400; }
@@ -748,7 +761,6 @@ onUnmounted(() => { clearTimeout(waitTimer) })
   font-size: var(--step--1); font-weight: 600; color: var(--pen, #5B7BA8);
   background: var(--pen-wash); box-shadow: inset 0 0 0 1px rgba(91, 123, 168, 0.22);
 }
-.wg__help svg { width: 17px; height: 17px; }
 .wg__help b { font-family: var(--font-word); font-size: 15px; line-height: 1; }
 .wg__help--used { color: var(--ink-2); background: transparent; box-shadow: inset 0 0 0 1px var(--rule-strong); }
 .wg__help:disabled { opacity: 0.45; }
@@ -765,7 +777,9 @@ onUnmounted(() => { clearTimeout(waitTimer) })
 .reveal__m { display: inline-flex; align-items: baseline; }
 .reveal__ex { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.55; background: var(--surface-2); border-radius: var(--r-inset); padding: 10px 12px; }
 .reveal__ex :deep(mark) { background: var(--sun-wash); color: inherit; padding: 0 4px; border-radius: 5px; font-weight: 700; }
-.reveal__ex .audio { display: inline-grid; vertical-align: middle; margin-left: 6px; }
+.reveal__exrow { display: flex; align-items: flex-start; gap: 8px; }
+.reveal__en { flex: 1; min-width: 0; }
+.reveal__ex .audio { flex-shrink: 0; }
 .reveal__bonus { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--step--1); }
 .reveal__bonus b { font-size: var(--step-0); }
 .reveal__worth { font-size: var(--step--2); color: var(--ink-3); }

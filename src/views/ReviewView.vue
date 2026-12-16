@@ -237,7 +237,7 @@ onUnmounted(() => { session.stopClock(); waitLoaded?.() })
             </div>
             <RouterLink to="/errors" class="recap__more zh">到錯題本看診斷與針對練習</RouterLink>
           </div>
-          <button class="btn btn--primary btn--block zh" @click="goNext">下一關</button>
+          <button class="btn btn--primary btn--block zh" @click="goNext">下一節</button>
         </section>
       </main>
     </DataGate>

@@ -51,7 +51,8 @@ const parts = computed(() => {
 
 <style scoped>
 .pc { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-5); }
-.pc__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+/* the speaker keeps clear of the corner leaf (v8.0 QA) */
+.pc__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-right: 14px; }
 .pc__en { font-family: var(--font-word); font-size: var(--step-2); font-weight: 700; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
 .pc__zh { font-size: var(--step-0); font-weight: 600; }
 .pc__use { font-size: var(--step--1); color: var(--ink-2); line-height: 1.7; }

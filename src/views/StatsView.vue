@@ -7,7 +7,7 @@ import { useWords } from '@/stores/words'
 import { TOTAL_WORDS, BANDS } from '@/config'
 import { STATE } from '@/lib/srs'
 import { isMasteredV2 as isMastered, ladderOf, PRODUCE_FROM } from '@/lib/wordsrs'
-import { gradeOf } from '@/lib/exam'
+import { gradeOf, GRADE_SEAL_TONE } from '@/lib/exam'
 import Seal from '@/components/ui/Seal.vue'
 
 /**
@@ -49,7 +49,11 @@ const examTrend = computed(() => {
   if (e.length < 2) return null
   return e[e.length - 1].pct - e[e.length - 2].pct
 })
-const weekLabel = w => { const [, m, d] = w.split('-'); return `${Number(m)}/${Number(d)}` }
+const mdOf = key => { const [, m, d] = key.split('-'); return `${Number(m)}/${Number(d)}` }
+/** A paper is labelled with the day it was taken (its week's Monday only for a row older than that field). */
+const paperLabel = e => mdOf(e.day || e.week)
+/** Each paper's seal sits under its own bar: as wide as a column allows (12 papers on a 375 pt screen ≈ 20 pt). */
+const sealSize = computed(() => { const n = exams.value.length || 1; return Math.max(20, Math.min(36, Math.floor((290 - (n - 1) * 6) / n))) })
 /** Words by what the learner can DO with them: recognise, or produce. */
 const canDo = computed(() => {
   let know = 0; let make = 0
@@ -164,10 +168,9 @@ const bands = computed(() => Object.values(BANDS).map(b => {
 const pace = computed(() => {
   const recent = days.value.slice(-28).filter(d => d.total > 0)
   if (recent.length < 3) return null
-  const newPerActiveDay = progress.stats.seen / Math.max(1, activeDays.value)
   const remaining = Math.max(0, settings.target - progress.stats.seen)
-  const daysLeft = Math.ceil(remaining / Math.max(1, newPerActiveDay))
-  return { newPerActiveDay, daysLeft, months: (daysLeft / 30).toFixed(1) }
+  // v8.0: only what is left — no average rate, no forecast of the months left
+  return { remaining }
 })
 
 const weekLabels = computed(() =>
@@ -190,19 +193,19 @@ function showTip (payload, evt) {
     <section class="tiles">
       <div class="tile">
         <div class="tile__v num">{{ progress.stats.seen }}</div>
-        <div class="tile__l zh">已學單字</div>
+        <div class="tile__l zh">學過的字</div>
       </div>
       <div class="tile">
         <div class="tile__v num">{{ overallAccuracy === null ? '—' : Math.round(overallAccuracy * 100) + '%' }}</div>
-        <div class="tile__l zh">{{ WEEKS }} 週正確率</div>
+        <div class="tile__l zh">近 {{ WEEKS }} 週正確率</div>
       </div>
       <div class="tile">
         <div class="tile__v num">{{ activeDays }}</div>
-        <div class="tile__l zh">學習天數</div>
+        <div class="tile__l zh">近 {{ WEEKS }} 週天數</div>
       </div>
       <div class="tile">
         <div class="tile__v num">{{ Math.round(totalMinutes / 60) }}<small>h</small></div>
-        <div class="tile__l zh">累計時數</div>
+        <div class="tile__l zh">近 {{ WEEKS }} 週時數</div>
       </div>
     </section>
 
@@ -214,21 +217,18 @@ function showTip (payload, evt) {
         <span v-if="examAvg !== null" class="zh dim">平均 <b class="num">{{ examAvg }}</b> 分<template v-if="examTrend !== null">・最近一次{{ examTrend >= 0 ? '進步' : '退步' }} <b class="num">{{ Math.abs(examTrend) }}</b></template></span>
       </div>
       <template v-if="exams.length">
+        <!-- v8.0 QA: each paper's seal under its own bar (they were a separate row, starting at the left) -->
         <div class="exbars" role="img" :aria-label="`最近 ${exams.length} 次週考的成績`">
-          <div v-for="e in exams" :key="e.week" class="exb">
+          <div v-for="e in exams" :key="e.week" class="exb" :title="`${paperLabel(e)}：${e.pct} 分`">
             <span class="exb__n num">{{ e.pct }}</span>
             <span class="exb__col"><i :style="{ height: Math.max(4, e.pct) + '%' }" :class="{ 'exb--month': e.monthly }" /></span>
-            <span class="exb__w num">{{ weekLabel(e.week) }}</span>
+            <span class="exb__w num">{{ paperLabel(e) }}</span>
+            <Seal class="exb__seal" :text="gradeOf(e.pct).seal" :tone="GRADE_SEAL_TONE" :size="sealSize" />
           </div>
         </div>
-        <div class="seals" aria-label="御朱印帳">
-          <span v-for="e in exams" :key="e.week" class="seals__i" :title="`${weekLabel(e.week)} 那一週：${e.pct} 分`">
-            <Seal :text="gradeOf(e.pct).seal" :tone="e.pct >= 60 ? 'red' : 'ink'" :size="40" />
-          </span>
-        </div>
-        <p class="note zh">每週一張考卷，蓋一個印：優（90 以上）、良、可、再。金色邊的長條是月考。這條線才是「真的記住多少」。</p>
+        <p class="note zh">每週一張考卷，蓋一個印：優（90 以上）、良、可、再。金色邊的長條是月考。這些長條才是「真的記住多少」。</p>
       </template>
-      <p v-else class="note zh">還沒有考過。星期五、六、日首頁會出現這一週的考卷，寫完這裡就會開始畫線、蓋印。</p>
+      <p v-else class="note zh">還沒有考過。星期五、六、日首頁會出現這一週的考卷，寫完這裡就會出現成績、蓋上印。</p>
       <div class="cando">
         <div><b class="fig">{{ canDo.make }}</b><span class="zh">拼得出、用得出</span></div>
         <div><b class="fig">{{ canDo.know }}</b><span class="zh">只認得</span></div>
@@ -309,7 +309,7 @@ function showTip (payload, evt) {
     <!-- composition -->
     <section class="card card--pad chart">
       <div class="chart__head">
-        <h2 class="chart__title zh">2801 字掌握狀態</h2>
+        <h2 class="chart__title zh">{{ settings.target }} 字掌握狀態</h2>
         <span class="chart__sub num">{{ ((progress.stats.seen / settings.target) * 100).toFixed(1) }}%</span>
       </div>
 
@@ -375,11 +375,7 @@ function showTip (payload, evt) {
 
       <div v-if="pace" class="pace">
         <p class="pace__line zh">
-          以目前的節奏，剩下的 <strong class="num">{{ Math.max(0, settings.target - progress.stats.seen) }}</strong> 個字
-          大約還需要 <strong class="num">{{ pace.months }}</strong> 個月。
-        </p>
-        <p class="pace__sub zh">
-          這是用「已學單字 ÷ 實際學習天數」推估的，跳過的日子不會算進去。
+          目標還剩 <strong class="num">{{ pace.remaining }}</strong> 個字。
         </p>
       </div>
     </section>
@@ -529,7 +525,6 @@ function showTip (payload, evt) {
 }
 .pace__line { font-size: var(--step--1); line-height: 1.7; color: var(--ink-2); }
 .pace__line strong { color: var(--jade); }
-.pace__sub { font-size: var(--step--2); color: var(--ink-3); line-height: 1.6; }
 
 /* tooltip */
 .tip {
@@ -549,14 +544,14 @@ function showTip (payload, evt) {
 
 /* v7 週考 */
 .exam .chart__head span { font-size: var(--step--2); }
-.exbars { display: flex; align-items: flex-end; gap: 6px; height: 132px; margin-top: var(--sp-2); }
-.exb { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.exbars { display: flex; align-items: flex-start; gap: 6px; margin-top: var(--sp-2); }
+.exb { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .exb__n { font-size: 11px; color: var(--ink-2); }
-.exb__col { flex: 1; width: 100%; max-width: 30px; display: flex; align-items: flex-end; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.exb__col { height: 100px; width: 100%; max-width: 30px; display: flex; align-items: flex-end; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.exb__seal { margin-top: 4px; }
 .exb__col i { display: block; width: 100%; border-radius: 8px; background: linear-gradient(180deg, #a3ba7a, var(--green)); }
 .exb__col i.exb--month { box-shadow: inset 0 0 0 1.5px var(--gold); }
 .exb__w { font-size: 10px; color: var(--ink-3); }
-.seals { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--sp-3); }
 .cando { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-3); box-shadow: inset 0 0.5px 0 var(--rule); }
 .cando div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .cando b { font-size: var(--step-3); line-height: 1.1; }

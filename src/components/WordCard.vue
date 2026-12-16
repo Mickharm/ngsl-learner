@@ -2,6 +2,9 @@
 import { ref, watch, computed, onMounted, nextTick } from 'vue'
 import AudioButton from './AudioButton.vue'
 import { useSettings } from '@/stores/settings'
+import { useWords } from '@/stores/words'
+import { shownForms } from '@/lib/lexicon'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 const props = defineProps({
   word: { type: Object, required: true },
@@ -10,6 +13,9 @@ const props = defineProps({
 })
 
 const settings = useSettings()
+const words = useWords()
+/** The family as chips: real words, not the pieces of contractions (lib/lexicon.js shownForms) */
+const forms = computed(() => shownForms(props.word.headword, props.word.family).slice(0, 6))
 // v7: the dictionary keeps collocations and relatives in `confusables` too
 // (kind 'colloc' / 'family'); only real look-alikes are 容易搞混 (v7.0.5)
 const confusing = computed(() => (props.word.confusables || []).filter(c => c?.word && (!c.kind || c.kind === 'confusable')))
@@ -19,12 +25,21 @@ const bandClass = computed(() => ({
   B1: 'chip--plain', B2: 'chip--plain', B3: 'chip--plain'
 }[props.word.band] || 'chip--plain'))
 
-/** Highlight the target word inside its own example sentence. */
-function markExample (sentence, headword) {
-  if (!sentence || !headword) return sentence
-  const stem = headword.length > 4 ? headword.slice(0, Math.ceil(headword.length * 0.7)) : headword
-  const re = new RegExp(`\\b(${stem}\\w*)`, 'gi')
-  return sentence.replace(re, '<em>$1</em>')
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+/**
+ * Highlight the target word inside its own example sentence: every word of the sentence that IS this
+ * word — the headword or one of its forms, as the dictionary's lookup resolves it (am, were, don't for
+ * be / do). It used to mark anything starting with the headword or its first 70%: "be" lit up "better",
+ * "to" "Tokyo", "study" "Students" (v8.0 QA).
+ */
+function markExample (sentence, word) {
+  if (!sentence || !word?.headword) return sentence
+  const head = word.headword.toLowerCase()
+  const parts = String(sentence).split(/([A-Za-z]+(?:['’][A-Za-z]+)?)/)
+  return parts.map((t, i) => {
+    if (i % 2 === 0) return esc(t)
+    return t.toLowerCase() === head || words.lookup(t) === word.id ? `<em>${t}</em>` : t
+  }).join('')
 }
 
 async function autoplay () {
@@ -54,8 +69,8 @@ watch(() => props.word.id, autoplay)
         <span v-else-if="!word.enriched" class="wcard__ipa dim">音標載入中…</span>
       </div>
 
-      <p v-if="word.family?.length" class="wcard__family">
-        <span v-for="f in word.family.slice(0, 6)" :key="f" class="wcard__fam">{{ f }}</span>
+      <p v-if="forms.length" class="wcard__family">
+        <span v-for="f in forms" :key="f" class="wcard__fam">{{ f }}</span>
       </p>
     </header>
 
@@ -78,7 +93,7 @@ watch(() => props.word.id, autoplay)
           <div class="eyebrow">例句</div>
           <div v-for="(ex, i) in word.examples" :key="i" class="ex">
             <div class="ex__row">
-              <p class="ex__en" v-html="markExample(ex.en, word.headword)" />
+              <p class="ex__en" v-html="markExample(ex.en, word)" />
               <AudioButton :text="ex.en" size="sm" />
             </div>
             <p class="ex__zh zh">{{ ex.zh }}</p>
@@ -88,9 +103,7 @@ watch(() => props.word.id, autoplay)
         <section v-if="confusing.length" class="wcard__block">
           <div class="confuse">
             <div class="confuse__head">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M12 8.5v5M12 16.8v.2" /><circle cx="12" cy="12" r="9" />
-              </svg>
+              <UiIcon name="bang" tight />
               <span class="zh">容易搞混</span>
             </div>
             <div v-for="(c, i) in confusing" :key="i" class="confuse__item">
@@ -215,7 +228,6 @@ watch(() => props.word.id, autoplay)
   font-size: var(--step--1);
   font-weight: 700;
 }
-.confuse__head svg { width: 16px; height: 16px; }
 .confuse__item { display: flex; flex-direction: column; gap: var(--sp-1); }
 .confuse__pair { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .confuse__w {

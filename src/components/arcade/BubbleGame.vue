@@ -9,6 +9,7 @@ import { speak } from '@/lib/tts'
 import { sfx, buzz } from '@/lib/sfx'
 import GameShell from './GameShell.vue'
 import AudioButton from '@/components/AudioButton.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
  * 泡泡聽力 — hear a word, pop the bubble that carries it. The other bubbles
@@ -138,7 +139,7 @@ onUnmounted(() => clearTimeout(timer))
       </div>
     </div>
     <button v-if="state === 'play'" class="again zh" @click="say">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+      <UiIcon name="speakerWaves" tight />
       再聽一次
     </button>
   </GameShell>
@@ -176,7 +177,6 @@ onUnmounted(() => clearTimeout(timer))
 .missbox__w { display: flex; align-items: center; gap: var(--sp-2); font-family: var(--font-word); font-size: var(--step-2); }
 .missbox__zh { font-size: var(--step-1); color: var(--ink-2); }
 .again { align-self: center; margin-top: var(--sp-4); display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: var(--radius); background: var(--ink); color: var(--paper); font-weight: 700; }
-.again svg { width: 20px; height: 20px; }
 @media (prefers-reduced-motion: reduce) {
   .bub__in { animation: none; }
   /* the rise IS the game clock: keep it even when motion is reduced */

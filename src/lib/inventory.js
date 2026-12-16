@@ -11,7 +11,8 @@
  * rung (spelling, for many), takes fifteen seconds, and moves the card on the
  * scheduler's terms. Taking stock asks the quickest thing that can separate
  * "still there" from "gone" — the word, four meanings, a tap — at three to
- * four seconds a word:
+ * four seconds a word (v7.4.1: five words and seven meanings on one screen,
+ * each word judged on its own — lib/stockScreen.js):
  *
  *   right and quick    still there. Nothing about the card changes but its
  *                      due date: it waits as long again as it has already
@@ -22,7 +23,9 @@
  *                      stay as they were: recognising a word is no proof it
  *                      can be spelled, and when it does come due it is asked
  *                      at its own rung.
- *   right but slow     there, barely: two to three weeks.
+ *   right but slow     there, barely: two to three weeks. (v7.4.1: not on the
+ *                      screen of five, where every right answer is a pass —
+ *                      see groupVerdict.)
  *   wrong / 不認得      gone. It is taught on the spot and scheduled as a miss
  *                      is: it joins the learning lane, and the review asks it
  *                      again. Not an open mistake in the notebook, and not a
@@ -111,10 +114,20 @@ export function spreadDays (pileSize, reviewCap) {
   return Math.min(180, Math.max(45, Math.ceil(pileSize * 0.75 / perDay)))
 }
 
-/** 'pass' | 'slow' | 'miss' */
+/** 'pass' | 'slow' | 'miss' — one word on its own screen (7.3.1). */
 export function stockVerdict ({ correct, unknown = false, ms = 0 }) {
   if (!correct || unknown) return 'miss'
   return ms >= SLOW_MS ? 'slow' : 'pass'
+}
+
+/**
+ * 'pass' | 'miss' — a word answered on the screen of five (v7.4.1,
+ * lib/stockScreen.js). No "slow": the learner reads all five before the first
+ * tap, so the time to one answer says little about that word. Every right
+ * answer is a pass; a wrong one or 不認得 is a miss, as before.
+ */
+export function groupVerdict ({ correct, unknown = false }) {
+  return correct && !unknown ? 'pass' : 'miss'
 }
 
 /** A number in [0, 1) that is always the same for one word on one day — the spread needs no dice. */

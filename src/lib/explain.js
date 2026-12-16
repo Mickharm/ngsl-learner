@@ -134,6 +134,7 @@ const side = (w, forms) => w && ({
  * @param {object} [a.forms]
  * @param {object} [a.card]    the card AFTER grading (for the miss count)
  * @param {(headword:string)=>string[]|null} [a.chunksOf]  syllables of a headword
+ * @param {boolean} [a.exam]  the weekend paper: its 「不知道」 is 跳過, counted wrong
  * @param {(headword:string)=>string} [a.zhOf]
  * @returns {{
  *   cause:string|null, label:string, tone:string, headline:string,
@@ -143,7 +144,7 @@ const side = (w, forms) => w && ({
  *   hook:string, colloc:Array, family:Array, misses:number, leech:boolean
  * }}
  */
-export function feedbackFor ({ task, verdict, word, other = null, forms = null, card = null, chunksOf = () => null, zhOf = () => '' }) {
+export function feedbackFor ({ task, verdict, word, other = null, forms = null, card = null, chunksOf = () => null, zhOf = () => '', exam = false }) {
   const cause = diagnose({ task, verdict, word, forms })
   const C = cause ? CAUSES[cause] : null
   const head = lc(word.headword)
@@ -165,7 +166,8 @@ export function feedbackFor ({ task, verdict, word, other = null, forms = null, 
   const right = { ...side(word, forms), pos: task.pos || side(word, forms).pos, zh: task.gloss || glossOf(word), ex: s ? { en: s.en, zh: s.zh } : (word.examples?.[0] || null) }
 
   if (cause === 'unknown') {
-    out.headline = '按「不知道」不會退階——比猜錯好。現在把它看清楚：'
+    // the weekend paper's button is 跳過, and a skipped item counts wrong there (v8.0 QA)
+    out.headline = exam ? '這一題跳過了，算一題錯。現在把它看清楚：' : '按「不知道」不會退階——比猜錯好。現在把它看清楚：'
   } else if (cause === 'family') {
     const gp = forms?.posOf?.(given) || (other ? posKey(other, forms) : '')
     out.headline = gp && pk && gp !== pk
@@ -200,7 +202,10 @@ export function feedbackFor ({ task, verdict, word, other = null, forms = null, 
     out.headline = given ? `你寫的是 ${given}，這裡要的是 ${task.target}。` : `這裡要的是 ${task.target}。`
     out.chunks = chunksOf(head)
   } else if (cause === 'listening') {
-    out.headline = mine ? `你聽成了 ${mine.headword}（${mine.zh}）。` : '這個字用聽的還抓不到。'
+    // v8.0 QA: 「你聽成了」 only when the two sound alike; otherwise it was the meaning that was picked
+    out.headline = !mine ? '這個字用聽的還抓不到。'
+      : lookAlike(mine.headword, head) ? `你聽成了 ${mine.headword}（${mine.zh}）。`
+        : `你選的是 ${mine.headword} 的意思（${mine.zh}）；聽到的是 ${head}。`
     if (mine) out.contrast = { mine, right, letters: lookAlike(mine.headword, head) ? letterContrast(mine.headword, head) : null }
     out.chunks = chunksOf(head)
   }

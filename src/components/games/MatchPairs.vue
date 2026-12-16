@@ -5,7 +5,7 @@ import { speak } from '@/lib/tts'
 import { useSettings } from '@/stores/settings'
 
 /**
- * 連連看: pictures with meanings on the left, English on the right, tap one
+ * 連連看: meanings (some with a picture) on the left, English on the right, tap one
  * from each side. Used inside Word Lab after every few new words and in the
  * arcade. It is practice, not measurement — it never reaches the scheduler.
  */
@@ -14,7 +14,7 @@ const props = defineProps({
   seed: { type: Number, default: 1 },
   count: { type: Number, default: 5 }
 })
-const emit = defineEmits(['done'])
+const emit = defineEmits(['done', 'mistake'])
 const settings = useSettings()
 
 const pairs = ref([])
@@ -45,6 +45,7 @@ function tryMatch () {
     if (done.value) setTimeout(() => emit('done', { mistakes: mistakes.value, ms: Date.now() - startedAt.value }), 450)
   } else {
     mistakes.value++
+    emit('mistake')   // v8.0 QA: a counter outside (極速連連看) counts it at once, not at the round's end
     bad.value = [selL.value, selR.value]
     setTimeout(() => { bad.value = null; selL.value = null; selR.value = null }, 450)
   }
@@ -63,7 +64,7 @@ onMounted(build)
 
 <template>
   <section class="mp">
-    <p class="mp__help zh">左邊圖片配右邊英文，點一下左、再點一下右</p>
+    <p class="mp__help zh">左邊的中文配右邊的英文：先點左邊、再點右邊</p>
     <div class="mp__cols">
       <div class="mp__col">
         <button

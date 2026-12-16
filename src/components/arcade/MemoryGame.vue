@@ -117,5 +117,12 @@ onUnmounted(() => clearInterval(clock))
 .card3__face--long { font-size: clamp(0.78rem, 3.6vw, 0.9rem); overflow-wrap: anywhere; hyphens: auto; }
 /* thirteen letters and more (administration, representative): one line at 375 px, not "administratio|n" */
 .card3__face--longer { font-size: clamp(0.7rem, 3.1vw, 0.82rem); }
-.card3--done .card3__face { background: var(--hl-green); }
+/* v8.0 QA: which face shows does not rest on backface-visibility alone (some renderers draw both) —
+   the hidden face is hidden outright, halfway through the 0.35 s turn */
+.card3__face { visibility: hidden; transition: visibility 0s 0.175s; }
+.card3__back { transition: visibility 0s 0.175s; }
+.card3--open .card3__face { visibility: visible; }
+.card3--open .card3__back { visibility: hidden; transition: visibility 0s 0.175s; }
+/* a matched pair: the green over paper (the wash alone let the scenery through) */
+.card3--done .card3__face { background: linear-gradient(var(--hl-green), var(--hl-green)), #FCF5E7; }
 </style>

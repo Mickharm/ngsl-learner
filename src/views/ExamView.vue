@@ -8,7 +8,7 @@ import { useSettings } from '@/stores/settings'
 import { useSession } from '@/stores/session'
 import { useAuth } from '@/stores/auth'
 import { scoped } from '@/lib/userScope'
-import { composeExam, scoreExam, addExam, examState, gradeOf, weekKey } from '@/lib/exam'
+import { composeExam, scoreExam, addExam, examState, gradeOf, gradeLine, weekKey, GRADE_SEAL_TONE } from '@/lib/exam'
 import { taskFor } from '@/lib/tasks'
 import { feedbackFor, CAUSES } from '@/lib/explain'
 import { gradeFromAnswer, LADDER } from '@/lib/wordsrs'
@@ -56,6 +56,13 @@ const result = ref(null)
 const exams = computed(() => settings.state.exams || [])
 const st = computed(() => examState({ now: progress.now, exams: exams.value, enabled: settings.state.weekendExam !== false }))
 const last = computed(() => exams.value[exams.value.length - 1] || null)
+/** The last paper, said in words for the closed page: 12/4 的週考 55 分 (its week's Monday for an old row) */
+const lastLine = computed(() => {
+  const e = last.value
+  if (!e) return ''
+  const [, m, d] = String(e.day || e.week).split('-').map(Number)
+  return `上一次是 ${m}/${d} 的${e.monthly ? '月考' : '週考'}：${e.pct} 分，蓋了「${gradeOf(e.pct).seal}」。`
+})
 const previous = computed(() => {
   const list = exams.value.filter(e => e.week !== (result.value?.week || st.value.week))
   return list[list.length - 1] || null
@@ -180,7 +187,7 @@ const review = computed(() => {
       const task = taskFor({ word: w, mode: it.mode, pool: pool.value, forms: words.forms, frames: words.frames, seed: it.seed, turn: it.turn })
       const other = a.other ? words.get(a.other) : null
       const verdict = { correct: false, unknown: !!a.unknown, given: a.given || '', givenId: a.other || null, rel: a.cause === 'family' ? 'family' : '', formSlip: false, hinted: false }
-      out.push({ key: `${a.section}${a.index}`, sec: a.section, kind: 'word', word: w, task, given: a.given, unknown: a.unknown, fb: feedbackFor({ task, verdict, word: w, other, forms: words.forms, card: progress.cardOf(w.id), chunksOf: words.chunksOf, zhOf: words.zhOf }) })
+      out.push({ key: `${a.section}${a.index}`, sec: a.section, kind: 'word', word: w, task, given: a.given, unknown: a.unknown, fb: feedbackFor({ task, verdict, word: w, other, forms: words.forms, card: progress.cardOf(w.id), chunksOf: words.chunksOf, zhOf: words.zhOf, exam: true }) })
     } else {
       const point = GRAMMAR_BY_ID[it.pointId]
       out.push({ key: `${a.section}${a.index}`, sec: a.section, kind: 'grammar', item: it, picked: a.picked, point })
@@ -189,7 +196,8 @@ const review = computed(() => {
   return out
 })
 const causeList = computed(() => Object.entries(result.value?.causes || {})
-  .filter(([k]) => CAUSES[k]).map(([k, n]) => ({ key: k, n, label: CAUSES[k].label, tip: CAUSES[k].tip })).sort((a, b) => b.n - a.n))
+  // 聽力 is also a section of the paper: the cause is called by what happened (v8.0 QA)
+  .filter(([k]) => CAUSES[k]).map(([k, n]) => ({ key: k, n, label: k === 'listening' ? '聽不出來' : CAUSES[k].label, tip: CAUSES[k].tip })).sort((a, b) => b.n - a.n))
 const grade = computed(() => gradeOf(result.value?.pct ?? last.value?.pct ?? 0))
 const delta = computed(() => (result.value && previous.value ? result.value.pct - previous.value.pct : null))
 const pctOf = pair => (pair?.[1] ? Math.round((pair[0] / pair[1]) * 100) : 0)
@@ -222,10 +230,7 @@ onUnmounted(() => session.stopClock())
         <section class="ex__intro">
           <Seal :text="st.monthly ? '月' : '試'" tone="ink" :size="84" />
           <h1 class="ex__title zh">{{ st.monthly ? '這個月的月考' : '這一週的週考' }}</h1>
-          <p class="ex__lead zh">
-            星期五到日沒有課表，也不用複習——只有這一份考卷，五、六、日哪一天寫都可以。
-            {{ st.monthly ? '每個月第一次的考卷比較長，範圍也回頭多一些。' : '' }}
-          </p>
+          <p class="ex__lead zh">{{ '星期五到日沒有課表，也不用複習——只有這一份考卷，五、六、日哪一天寫都可以。' + (st.monthly ? '每個月第一次的考卷比較長，也會多考一些以前學的。' : '') }}</p>
         </section>
 
         <ol class="ex__plan card">
@@ -283,9 +288,9 @@ onUnmounted(() => session.stopClock())
       <!-- ============ result ============ -->
       <template v-else-if="stage === 'result' && result">
         <section class="ex__result">
-          <Seal :text="grade.seal" :tone="result.pct >= 60 ? 'red' : 'ink'" :size="112" stamp />
+          <Seal :text="grade.seal" :tone="GRADE_SEAL_TONE" :size="112" stamp />
           <p class="ex__score"><b class="fig">{{ result.pct }}</b><span class="zh">分</span></p>
-          <p class="ex__line zh">{{ result.right }} / {{ result.total }} 題。{{ grade.line }}</p>
+          <p class="ex__line zh">{{ result.right }} / {{ result.total }} 題。{{ gradeLine(result.pct, result.monthly) }}</p>
           <p v-if="delta !== null" class="ex__delta zh" :class="delta >= 0 ? 'up' : 'down'">
             比上一次{{ delta >= 0 ? '高' : '低' }} <b class="num">{{ Math.abs(delta) }}</b> 分
           </p>
@@ -300,7 +305,7 @@ onUnmounted(() => session.stopClock())
         </div>
 
         <section v-if="causeList.length" class="ex__causes card">
-          <h3 class="zh">字彙錯在哪一類</h3>
+          <h3 class="zh">單字題錯在哪一類<span class="dim">（聽力＋字彙）</span></h3>
           <div v-for="c in causeList" :key="c.key" class="excause">
             <p class="zh"><span class="chip chip--amber">{{ c.label }}</span><b class="num">{{ c.n }}</b> 題</p>
             <p class="zh dim">{{ c.tip }}</p>
@@ -320,7 +325,7 @@ onUnmounted(() => session.stopClock())
               <p class="rv__w"><b class="en">{{ r.word.headword }}</b><span class="rv__pos">{{ r.task.pos }}</span><span class="zh">{{ r.task.fullGloss }}</span></p>
               <p v-if="r.task.sentence?.zh" class="zh dim rv__zh">{{ r.task.sentence.zh }}</p>
               <p class="rv__mine zh">你的答案：<s v-if="r.given" class="en">{{ r.given }}</s><span v-else>{{ r.unknown ? '跳過' : '（沒有作答）' }}</span></p>
-              <WordWhy :fb="r.fb" :usage="r.word.usage" compact />
+              <WordWhy :fb="r.fb" :usage="r.task.sentence?.m ? '' : r.word.usage" compact />
             </template>
             <template v-else>
               <p class="rv__s">{{ r.item.q.replace('_____', '＿＿＿') }}</p>
@@ -332,7 +337,7 @@ onUnmounted(() => session.stopClock())
             </template>
           </article>
         </section>
-        <p v-else class="ex__perfect zh">全對。這一週學的都在。</p>
+        <p v-else class="ex__perfect zh">全對。{{ result.monthly ? '這個月' : '這一週' }}學的都在。</p>
 
         <button class="btn btn--primary btn--block zh" @click="router.push('/')">回首頁</button>
         <p class="ex__after zh">這一週到這裡就結束了。想多練，課程和遊戲都開著；星期一照常上課。</p>
@@ -341,12 +346,15 @@ onUnmounted(() => session.stopClock())
       <!-- ============ closed: a class day, or already taken ============ -->
       <template v-else>
         <section class="ex__intro">
-          <Seal :text="last ? gradeOf(last.pct).seal : '試'" :tone="last ? 'red' : 'ink'" :size="84" />
-          <h1 class="ex__title zh">{{ st.done ? '這一週的週考寫完了' : '週考' }}</h1>
+          <!-- v8.0 QA: this week's seal once it is earned; until then 試 — last week's grade is said in words below -->
+          <Seal v-if="st.done" :text="gradeOf(st.done.pct).seal" :tone="GRADE_SEAL_TONE" :size="84" />
+          <Seal v-else :text="st.monthly ? '月' : '試'" tone="ink" :size="84" />
+          <h1 class="ex__title zh">{{ st.done ? `這一週的${st.monthly ? '月考' : '週考'}寫完了` : (st.monthly ? '月考' : '週考') }}</h1>
           <p v-if="st.done" class="ex__lead zh">成績 <b class="fig">{{ st.done.pct }}</b> 分。星期五到日不用複習，星期一見。</p>
           <p v-else-if="!st.enabled" class="ex__lead zh">週考目前是關閉的，可以到「設定」打開。</p>
           <p v-else-if="!st.examDay" class="ex__lead zh">考卷在星期五、六、日開放：這一週學過的字與文法，加上以前的，一次考完。</p>
           <p v-else class="ex__lead zh">還沒有學過的字可以考。先上幾天課，下個星期五再來。</p>
+          <p v-if="!st.done && last" class="ex__lead zh">{{ lastLine }}</p>
         </section>
         <RouterLink to="/stats" class="btn btn--ghost btn--block zh">看歷次成績</RouterLink>
         <RouterLink to="/" class="btn btn--quiet btn--block zh">回首頁</RouterLink>
@@ -390,9 +398,13 @@ onUnmounted(() => session.stopClock())
 .ex__delta.down { background: var(--amber-wash); color: var(--amber); }
 
 .ex__bars { display: flex; flex-direction: column; gap: 12px; padding: var(--sp-4); }
+/* no corner leaf: it sat on the first bar's score (v8.0 QA) */
+.ex__bars.card::after { content: none; }
 .exbar { display: grid; grid-template-columns: 3em 1fr 3.2em; align-items: center; gap: 12px; font-size: var(--step--1); }
 .exbar .num { text-align: right; color: var(--ink-2); }
 .exbar .bar { height: 8px; border-radius: 4px; }
+/* the fill is a span: as a block it takes its width (it showed nothing before v8) */
+.exbar .bar__fill { display: block; }
 
 .ex__causes { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); }
 .ex__causes h3, .ex__review h3 { font-size: var(--step-0); font-weight: 700; }

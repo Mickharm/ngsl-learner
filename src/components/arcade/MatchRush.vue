@@ -26,8 +26,7 @@ const words = computed(() => deck.value.slice(round.value * 5, round.value * 5 +
 const score = computed(() => Math.max(10, 300 - secs.value * 3 - mistakes.value * 10))
 const stars = computed(() => score.value >= 200 ? 3 : score.value >= 120 ? 2 : 1)
 
-function onDone (r) {
-  mistakes.value += r.mistakes || 0
+function onDone () {
   sfx('combo')
   if (round.value + 1 < ROUNDS) round.value++
   else finish()
@@ -51,8 +50,8 @@ onUnmounted(() => clearInterval(clock))
 
 <template>
   <GameShell title="極速連連看" :over="over" :score="over ? score : secs" :score-label="over ? '分' : '秒'" :best="best" :new-best="newBest" :stars="stars" @again="start">
-    <p class="mr__info zh">第 <b class="num">{{ round + 1 }}</b> / {{ ROUNDS }} 輪，錯 <b class="num">{{ mistakes }}</b> 次</p>
-    <MatchPairs v-if="words.length" :key="round" :words="words" :seed="round + 5" :count="words.length" @done="onDone" />
+    <p class="mr__info zh">第 <b class="num">{{ round + 1 }}</b> / {{ ROUNDS }} 輪 · 三輪共錯 <b class="num">{{ mistakes }}</b> 次</p>
+    <MatchPairs v-if="words.length" :key="round" :words="words" :seed="round + 5" :count="words.length" @mistake="mistakes++" @done="onDone" />
   </GameShell>
 </template>
 

@@ -322,6 +322,42 @@ language sql stable security invoker as $$
   order by 1;
 $$;
 
+
+-- ---------------------------------------------------------------------------
+-- 13. coach_notes — 本期觀察 (v7.5): the coach's note to one learner for the
+--     current period, written on the Mac at each 「更新題庫」. A learner reads
+--     only their own visible notes; anon reads nothing; nothing is written
+--     from the app — there is no insert / update / delete policy, and the
+--     app's roles hold no write privilege either. Only the secret key on the
+--     Mac (service_role, which bypasses RLS) writes.
+-- ---------------------------------------------------------------------------
+create table if not exists public.coach_notes (
+  id          bigserial primary key,
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  period      date not null,                       -- the update the note belongs to
+  title       text not null,
+  body        text not null,                       -- plain paragraphs, Traditional Chinese
+  focus       jsonb not null default '{}'::jsonb,  -- { "words": [ids], "grammar": [ids] }, for later use in practice
+  visible     boolean not null default true,
+  created_at  timestamptz not null default now(),
+  unique (user_id, period)                         -- also the index the app reads by (newest period first)
+);
+
+alter table public.coach_notes enable row level security;
+
+drop policy if exists "coach_notes: read own" on public.coach_notes;
+create policy "coach_notes: read own" on public.coach_notes
+  for select to authenticated using (auth.uid() = user_id and visible);
+
+-- read-only from the app: RLS already refuses every write (there is no policy
+-- for one); the privileges say the same, and anon is given nothing at all
+revoke all on public.coach_notes from anon, authenticated;
+grant select on public.coach_notes to authenticated;
+-- the coach writes from the Mac with the service key: since late 2026 new public tables are no longer
+-- auto-granted to service_role, and service_role skips RLS but not privileges
+grant select, insert, update, delete on public.coach_notes to service_role;
+grant usage, select on sequence public.coach_notes_id_seq to service_role;
+
 -- ============================================================================
 --  Done. Verify with:  select count(*) from public.word_data;
 -- ============================================================================

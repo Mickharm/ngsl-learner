@@ -3,6 +3,7 @@ import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { speak, stopSpeaking, ttsSupported, prefetch, activeEngine } from '@/lib/tts'
 import { whenVisible } from '@/lib/whenVisible'
 import { useSettings } from '@/stores/settings'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 const props = defineProps({
   text: { type: String, required: true },
@@ -62,35 +63,37 @@ defineExpose({ play })
     :title="ttsSupported ? '播放發音' : '此瀏覽器不支援語音'"
     @click.stop="play"
   >
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M11 5 6.5 9H3v6h3.5L11 19z" />
-      <path v-if="!playing" d="M15.5 8.5a5 5 0 0 1 0 7" />
-      <path v-else d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" class="wave" />
-    </svg>
+    <UiIcon name="speakerWaves" :tight="size === 'sm'" :class="{ wave: playing }" />
   </button>
 </template>
 
 <style scoped>
+/* v8: a small round of clear glass (the painting's multiply and screen layers)
+   over a warm-white fill; the glyph in ink, in 藍 while it plays. Nothing
+   isolates the button, so the glass blends with the paper under it */
 .audio {
+  position: relative;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--pen);
-  background: var(--pen-wash);
+  color: var(--ink);
+  background: rgba(255, 252, 246, 0.7);
   border: 0;
   flex-shrink: 0;
-  transition: color 0.15s, background 0.15s, transform 0.12s;
+  box-shadow: 0 4px 10px -6px rgba(58, 46, 38, 0.35);
+  transition: color 0.15s, background 0.15s;
 }
-.audio:active:not(:disabled) { transform: scale(0.92); }
+.audio::before, .audio::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background-size: 100% 100%; pointer-events: none; }
+.audio::before { background-image: url('@/assets/art/objects/glass-round-multiply.webp'); mix-blend-mode: multiply; }
+.audio::after { background-image: url('@/assets/art/objects/glass-round-screen.webp'); mix-blend-mode: screen; }
+.audio .uii { position: relative; z-index: 1; }
+.audio:active:not(:disabled) { background: rgba(236, 226, 206, 0.85); }
 .audio:disabled { opacity: 0.35; }
-.audio--on { color: var(--pen-ink); background: var(--pen); }
+.audio--on { color: var(--pen); background: rgba(235, 240, 247, 0.85); }
 
 .audio--sm { width: 30px; height: 30px; }
-.audio--sm svg { width: 15px; height: 15px; }
 .audio--md { width: 42px; height: 42px; }
-.audio--md svg { width: 21px; height: 21px; }
 .audio--lg { width: 54px; height: 54px; }
-.audio--lg svg { width: 26px; height: 26px; }
 
 .wave { animation: pulse 0.9s ease-in-out infinite; }
 @keyframes pulse {

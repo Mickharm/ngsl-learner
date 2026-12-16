@@ -1,14 +1,16 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { learnerMessage } from '@/lib/gemini'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
 import { useSettings } from '@/stores/settings'
 import { useToast } from '@/stores/toast'
 import { BANDS, STAGE_SIZE } from '@/config'
-import { STATE, formatDelay } from '@/lib/srs'
+import { STATE, formatDue } from '@/lib/srs'
 import { isMasteredV2 as isMastered, ladderOf, LADDER } from '@/lib/wordsrs'
 import AudioButton from '@/components/AudioButton.vue'
 import WordCard from '@/components/WordCard.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 const words = useWords()
 const progress = useProgress()
@@ -46,7 +48,7 @@ function statusOf (id) {
   const c = progress.cards.get(id)
   if (!c) return { label: '未學', cls: 'chip--plain' }
   if (isMastered(c)) return { label: '熟練', cls: 'chip--jade' }
-  if (c.state === STATE.REVIEW) return { label: `${LADDER[ladderOf(c)].short} · ${formatDelay(Math.max(0, c.dueAt - Date.now()))}`, cls: 'chip--violet' }
+  if (c.state === STATE.REVIEW) return { label: `${LADDER[ladderOf(c)].short} · ${formatDue(c.dueAt)}`, cls: 'chip--violet' }
   if (c.state === STATE.RELEARNING) return { label: '重學', cls: 'chip--rose' }
   return { label: '學習中', cls: 'chip--amber' }
 }
@@ -59,14 +61,14 @@ async function open (w) {
       await words.ensureEnriched([w.id])
       detail.value = words.get(w.id)
     } catch (e) {
-      toast.error(e.message)
+      toast.error(learnerMessage(e))
     } finally {
       loadingDetail.value = false
     }
   }
 }
 
-const unlockedTo = computed(() => (progress.unlockedStage + 2) * STAGE_SIZE)
+const unlockedTo = computed(() => Math.min(2801, (progress.unlockedStage + 2) * STAGE_SIZE))
 </script>
 
 <template>
@@ -97,7 +99,7 @@ const unlockedTo = computed(() => (progress.unlockedStage + 2) * STAGE_SIZE)
 
     <p class="count zh">
       共 <span class="num">{{ filtered.length }}</span> 個字 ·
-      目前解鎖到第 <span class="num">{{ unlockedTo }}</span> 名
+      新字範圍到第 <span class="num">{{ unlockedTo }}</span> 名
     </p>
 
     <ul class="wlist">
@@ -128,7 +130,7 @@ const unlockedTo = computed(() => (progress.unlockedStage + 2) * STAGE_SIZE)
       <div v-if="detail" class="sheet" @click.self="detail = null">
         <div class="sheet__inner">
           <button class="sheet__close" aria-label="關閉" @click="detail = null">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            <UiIcon name="close" />
           </button>
           <WordCard :word="detail" :revealed="true" />
           <p v-if="loadingDetail" class="sheet__loading zh">正在產生這個字的資料…</p>
@@ -158,6 +160,9 @@ const unlockedTo = computed(() => (progress.unlockedStage + 2) * STAGE_SIZE)
 .count { font-size: var(--step--2); color: var(--ink-3); }
 
 .wlist { display: flex; flex-direction: column; gap: 1px; }
+/* the list on paper: its first rows lay straight on the temple and the torii (v8.0 QA) */
+.wlist { padding: 2px 6px; border-radius: var(--r-panel); background: url('@/assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7; box-shadow: inset 0 0 0 0.75px rgba(192, 150, 63, 0.55), 0 18px 32px -22px rgba(58, 46, 38, 0.42); }
+.wlist li:last-child .wrow { border-bottom: 0; }
 .wrow {
   width: 100%;
   display: flex; align-items: center; gap: var(--sp-3);
@@ -182,6 +187,9 @@ const unlockedTo = computed(() => (progress.unlockedStage + 2) * STAGE_SIZE)
   background: rgba(0, 0, 0, 0.45);
   display: flex; align-items: flex-end; justify-content: center;
   padding: var(--sp-4);
+  /* room above the card for its close button (42 pt above it): on a card taller than the screen the sheet
+     opens scrolled to the top, and the button is in view rather than cut off by the top edge (v8.0 QA) */
+  padding-top: calc(env(safe-area-inset-top) + 58px);
   overflow-y: auto;
 }
 .sheet__inner {
@@ -199,7 +207,6 @@ const unlockedTo = computed(() => (progress.unlockedStage + 2) * STAGE_SIZE)
   box-shadow: var(--shadow-2);
   z-index: 1;
 }
-.sheet__close svg { width: 17px; height: 17px; }
 .sheet__loading {
   margin-top: var(--sp-3);
   text-align: center; font-size: var(--step--2); color: var(--paper);

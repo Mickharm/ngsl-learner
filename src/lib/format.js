@@ -6,6 +6,19 @@ export function inlineMd (s) {
     .replace(/>/g, '&gt;')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
+    // v8: the ✅ / ❌ of an explanation are the teacher's red brush circle and cross (main.css .ink-mark)
+    .replace(/✅/g, '<i class="ink-mark ink-mark--ok" role="img" aria-label="對"></i>')
+    .replace(/❌/g, '<i class="ink-mark ink-mark--no" role="img" aria-label="錯"></i>')
+}
+
+/**
+ * An ending or a prefix written with its hyphen (-s, -ing, un-) stays in one piece at a line end (v8.0 QA:
+ * 「或加 -」 / 「s。」). A word joiner (U+2060, zero width) is put on the letters' side of the hyphen.
+ */
+export function keepAffix (s) {
+  return String(s ?? '')
+    .replace(/(^|[^A-Za-z])-([A-Za-z]+)/g, '$1-\u2060$2')
+    .replace(/(^|[^A-Za-z])([A-Za-z]+)-(?=$|[^A-Za-z])/g, '$1$2\u2060-')
 }
 
 export function pct (n, digits = 0) {

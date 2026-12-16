@@ -114,3 +114,20 @@ export function makeLookup (base) {
 export function wordTokens (text) {
   return String(text).match(/[A-Za-z]+(?:['’][A-Za-z]+)?/g) || []
 }
+
+/**
+ * The pieces of contractions and spoken spellings the NGSL family lists carry (be: m, s, re, isn, aren;
+ * have: ve, d, haven; will: ll, won; you: y, ye; not: t; bein, gonna, coulda …). They help a lookup
+ * ("isn't" splits into isn + t) but are not forms of the word to show a learner (v8.0 QA: under "be" the
+ * card showed am · m · is · isn · s · are, and pushed was / were / been / being out).
+ */
+const SPOKEN = new Set(['bein', 'doin', 'goin', 'gettin', 'hafta', 'gonna', 'gotta', 'wanna', 'coulda', 'shoulda', 'woulda', 'mighta', 'musta', 'oughta', 'outta', 'ye', 'im', 'em'])
+const isPiece = (f, head) => f.length <= 2 && !['am', 'an', 'is', 'us', 'me', 'my', 'he', 'we', 'ok'].includes(f)
+  ? true
+  : SPOKEN.has(f) || /^(is|are|was|were|have|has|had|do|does|did|would|could|should|must|need|might|ought|dare|ai|sha)n$/.test(f) ||
+    (f === 'won' && head === 'will')
+/** A word's family as it is shown on its card: real words only, in the list's order. */
+export function shownForms (headword, family = []) {
+  const head = String(headword || '').toLowerCase()
+  return (family || []).filter(f => { const k = String(f).toLowerCase(); return k && k !== head && !isPiece(k, head) })
+}

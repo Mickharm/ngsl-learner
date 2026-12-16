@@ -180,8 +180,15 @@ const whyPicked = computed(() => {
 })
 const filled = computed(() => {
   const it = props.item
-  return it.type === 'choice' && it.q ? it.q.replace('_____', it.options[it.answer]) : ''
+  if (it.type !== 'choice' || !it.q) return ''
+  // v8.0 QA: 「—」 is "no word here" (no article, no preposition): the sentence is shown without the gap
+  const a = it.options[it.answer]
+  if (a !== '—') return it.q.replace('_____', a)
+  const out = it.q.replace(/\s*_____\s*/, m => (/^\s/.test(m) && /\s$/.test(m) ? ' ' : '')).trim()
+  return out.charAt(0).toUpperCase() + out.slice(1)
 })
+/** 「—」 as an option says what it means (v8.0 QA) */
+const optText = o => (o === '—' ? '—（不加字）' : o)
 
 watch(() => props.item, reset)
 onMounted(reset)
@@ -273,7 +280,7 @@ onMounted(reset)
         }"
         :disabled="settled"
         @click="pick(i)"
-      >{{ o }}</button>
+      >{{ optText(o) }}</button>
     </div>
 
     <div v-else-if="item.type === 'timeline'" class="zones">

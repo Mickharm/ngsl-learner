@@ -1,5 +1,9 @@
 /* ==========================================================================
    NGSL Learner v7 — 京都・秋：真實材質的學習物件，前面；很淡的像素京都，後面
+   v8 — the art redrawn: a painted pixel Kyoto (clear at the top of a home
+   screen), sprite characters, and real materials cut from paintings —
+   washi cards with a gold hairline and a pixel momiji, black lacquer, clear
+   glass, vermilion seals and brush marks (src/assets/art/objects).
 
    Borrowed, on the owner's request, from the household's finance app (its
    4.0「京都・秋」), so the two apps on the same phone are one family:
@@ -81,9 +85,9 @@
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 24px;
-  --radius-xl: 28px;
+  --radius-xl: 16px;             /* v8: the washi card's own corner */
   --radius-pill: 999px;
-  --r-panel: 24px;
+  --r-panel: 16px;
   --r-control: 16px;
   --r-inset: 12px;
 
@@ -119,10 +123,11 @@
     0 0 0 0.5px var(--edge);
 
   /* floating glass: tab bar, headers, sheets */
-  --glass:       rgba(255, 252, 246, 0.66);
-  --glass-thick: rgba(253, 250, 244, 0.92);
-  --glass-solid: #FBF7EF;
-  --glass-rim:   inset 0 1.5px 0 0 var(--hi), inset 0 -1.5px 0 0 rgba(255, 255, 255, 0.7), inset 0 0 14px 0 rgba(255, 255, 255, 0.4), 0 0 0 0.5px var(--edge);
+  /* v8: what floats is washi too, thinner, with the same gold hairline as a card */
+  --glass:       rgba(252, 246, 234, 0.9);
+  --glass-thick: rgba(252, 246, 234, 0.97);
+  --glass-solid: #FBF5E8;
+  --glass-rim:   inset 0 0 0 0.75px rgba(192, 150, 63, 0.62), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.8), 0 0 0 0.5px rgba(58, 46, 38, 0.12);
   --nav-bg:      var(--glass);
 
   /* staff ruling */
@@ -179,8 +184,9 @@
   /* 漆: the black-lacquer button */
   /* v7.0.1: real lacquer shows a hairline of light where the top edge turns and a broad, soft sheen —
      the separate white bar on top of v7.0 read as plastic (the learner: 「很假」) */
-  --lacquer:     radial-gradient(120% 90% at 50% -30%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%), linear-gradient(180deg, #3A3430 0%, #2A2522 42%, #1E1A18 70%, #171412 100%);
-  --lacquer-rim: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 4px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(12, 11, 10, 0.8), 0 10px 18px -12px rgba(29, 26, 23, 0.6), 0 2px 4px -2px rgba(29, 26, 23, 0.28);
+  /* v8: the colours measured from the painted urushi (objects.json › lacquer); the buttons themselves are the painting */
+  --lacquer:     radial-gradient(120% 90% at 50% -30%, rgba(243, 223, 208, 0.16), rgba(243, 223, 208, 0) 60%), linear-gradient(180deg, #3C0D05 0%, #200703 46%, #140402 100%);
+  --lacquer-rim: inset 0 0 0 1px #C0963F, 0 10px 18px -12px rgba(20, 4, 2, 0.6), 0 2px 4px -2px rgba(20, 4, 2, 0.3);
   --slab:        #2E2925;
   --slab-ink:    #F6E3B0;
 
@@ -290,32 +296,40 @@ img, svg { display: block; max-width: 100%; }
 .page-title.zh, .section-title.zh { font-family: var(--font-kai); }
 
 /* ---------- materials ----------
-   A content panel is warm white glass. Its quality is all at the edge: white
-   light along the top and left, a line of gold along the bottom and right,
-   a soft band of light inside (thickness), a tea-coloured shadow under it.
-   Panels are NOT blurred: the scene behind them is nearly bare paper by the
-   time it reaches them, and it moves — re-blurring twenty panels every frame
-   is the one thing that would make the page stutter. Only what floats over
-   content (tab bar, header, sheet, toast) is real glass.
+   v8: a content panel is a washi card — the painted paper, its edge a hairline
+   of gold just inside (a 9-slice, border-image … round, so the fibres are not
+   stretched), the pixel momiji in gold leaf at its top-right corner, and a
+   tea-coloured shadow. The edge is the picture; the middle is the same paper
+   as a tile (so the card can be any size). The leaf is 13 art pixels at
+   1.5 pt (19.5 pt), laid over the corner of the gold line.
    Listed by class, so the scoped components keep their own layout and the
    material is decided in one place. */
-.card, .qbox, .wcard, .missbox, .ask, .gs__missed, .reader, .rq, .prac, .quest, .pl, .titem, .qitem, .game, .fam, .me__card, .probe__card, .book, .sum__verdict, .report, .sum__cell, .grp, .scene, .now {
-  background:
-    radial-gradient(120% 90px at 0% 0%, rgba(255, 255, 255, 0.5), transparent 60%),
-    linear-gradient(162deg, rgba(255, 253, 249, 0.94) 0%, rgba(255, 252, 246, 0.84) 42%, rgba(255, 251, 244, 0.8) 70%, rgba(255, 252, 247, 0.88) 100%);
+.card, .qbox, .wcard, .missbox, .ask, .gs__missed, .reader, .rq, .prac, .quest, .pl, .titem, .qitem, .game, .me__card, .probe__card, .book, .sum__verdict, .report, .sum__cell, .grp, .scene, .now {
+  position: relative;
+  background: url('../assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7;
   border: 0;
   border-radius: var(--r-panel);
-  box-shadow: var(--rim), inset 0 -20px 26px -24px rgba(58, 46, 38, 0.12), var(--shadow-1);
+  border-image: url('../assets/art/objects/washi-card-9slice.webp') 54 / 18px round;
+  box-shadow: 0 1px 1.5px rgba(58, 46, 38, 0.06), 0 18px 32px -22px rgba(58, 46, 38, 0.42), 0 6px 12px -8px rgba(58, 46, 38, 0.1);
 }
+.card::after, .qbox::after, .wcard::after, .missbox::after, .ask::after, .gs__missed::after, .reader::after, .rq::after, .prac::after, .quest::after, .pl::after, .titem::after, .qitem::after, .game::after, .me__card::after, .probe__card::after, .book::after, .sum__verdict::after, .report::after, .sum__cell::after, .grp::after, .scene::after, .now::after {
+  content: ''; position: absolute; top: 4px; right: 4px; width: 19.5px; height: 19.5px; pointer-events: none;
+  background: url('../assets/art/objects/gold-maple-13.png') 0 0 / 19.5px 19.5px no-repeat;
+  image-rendering: crisp-edges; image-rendering: pixelated;
+}
+/* no leaf on a small tile, where it would crowd the corner (v8.0) */
+.book::after, .game::after, .pl::after, .sum__cell::after { content: none; }
 .card--pad { padding: var(--sp-4); }
-.card--flat { box-shadow: var(--rim); }
+.card--flat { box-shadow: none; }
 
-/* a choice: the same glass, smaller, with a lighter shadow; a press sinks it */
+/* a choice: the same washi and gold hairline, no leaf, a lighter shadow; a press sinks it.
+   A marked choice (picked, right, wrong) drops the paper edge for a coloured ring over a wash of its colour */
 .opt, .optw, .gopt, .popt, .qopt, .dopt, .quiz__opt, .mcard, .opt-card, .zone, .tile, .topic, .seqcard {
-  background: linear-gradient(180deg, rgba(255, 254, 251, 0.96), rgba(255, 251, 244, 0.84));
+  background: url('../assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7;
   border: 0;
   border-radius: var(--r-control);
-  box-shadow: inset 0 1.5px 0 0 var(--hi), inset -1px -1px 0 0 rgba(192, 150, 63, 0.34), 0 0 0 0.5px var(--edge), 0 1px 1.5px rgba(58, 46, 38, 0.07), 0 10px 18px -12px rgba(58, 46, 38, 0.36);
+  border-image: url('../assets/art/objects/washi-card-9slice.webp') 54 / 16px round;
+  box-shadow: 0 1px 1.5px rgba(58, 46, 38, 0.06), 0 10px 18px -12px rgba(58, 46, 38, 0.32);
   color: var(--ink);
   transition: transform 0.4s var(--spring), background 0.2s, box-shadow 0.2s, opacity 0.2s, color 0.2s;
 }
@@ -324,21 +338,21 @@ img, svg { display: block; max-width: 100%; }
 
 /* states */
 .opt--sel, .optw--sel, .gopt--sel, .popt--sel, .qopt--sel, .dopt--sel, .quiz__opt--sel, .mcard--sel, .opt-card--sel, .zone--sel, .tile--sel, .topic--sel, .seqcard--sel, .ask--sel, .topic--on {
-  background: var(--pen-wash); box-shadow: inset 0 0 0 1.5px var(--pen); color: var(--pen);
+  border-image: none; background: linear-gradient(var(--pen-wash), var(--pen-wash)), #FCF5E7; box-shadow: inset 0 0 0 1.5px var(--pen); color: var(--pen);
 }
 .opt--right, .opt--ok, .opt--rec, .opt--good, .optw--right, .optw--ok, .optw--rec, .optw--good, .gopt--right, .gopt--ok, .gopt--rec, .gopt--good, .popt--right, .popt--ok, .popt--rec, .popt--good, .qopt--right, .qopt--ok, .qopt--rec, .qopt--good, .dopt--right, .dopt--ok, .dopt--rec, .dopt--good, .quiz__opt--right, .quiz__opt--ok, .quiz__opt--rec, .quiz__opt--good, .mcard--right, .mcard--ok, .mcard--rec, .mcard--good, .opt-card--right, .opt-card--ok, .opt-card--rec, .opt-card--good, .zone--right, .zone--ok, .zone--rec, .zone--good, .tile--right, .tile--ok, .tile--rec, .tile--good, .topic--right, .topic--ok, .topic--rec, .topic--good, .seqcard--right, .seqcard--ok, .seqcard--rec, .seqcard--good, .ask--right, .ask--ok, .ask--rec, .ask--good, .seqcard--on {
-  background: var(--jade-wash); box-shadow: inset 0 0 0 1.5px var(--jade-edge); color: var(--jade-ink);
+  border-image: none; background: linear-gradient(var(--jade-wash), var(--jade-wash)), #FCF5E7; box-shadow: inset 0 0 0 1.5px var(--jade-edge); color: var(--jade-ink);
 }
 .opt--wrong, .opt--bad, .optw--wrong, .optw--bad, .gopt--wrong, .gopt--bad, .popt--wrong, .popt--bad, .qopt--wrong, .qopt--bad, .dopt--wrong, .dopt--bad, .quiz__opt--wrong, .quiz__opt--bad, .mcard--wrong, .mcard--bad, .opt-card--wrong, .opt-card--bad, .zone--wrong, .zone--bad, .tile--wrong, .tile--bad, .topic--wrong, .topic--bad, .seqcard--wrong, .seqcard--bad, .ask--wrong, .ask--bad {
-  background: var(--redpen-wash); box-shadow: inset 0 0 0 1.5px var(--rose-edge); color: var(--redpen);
+  border-image: none; background: linear-gradient(var(--redpen-wash), var(--redpen-wash)), #FCF5E7; box-shadow: inset 0 0 0 1.5px var(--rose-edge); color: var(--redpen);
 }
 .opt--wrong, .optw--wrong, .gopt--wrong, .popt--wrong, .qopt--wrong, .dopt--wrong { text-decoration: line-through; text-decoration-thickness: 1px; }
 .opt--mute, .optw--mute, .gopt--mute, .popt--mute, .qopt--mute, .dopt--mute, .quiz__opt--mute, .mcard--mute, .opt-card--mute, .zone--mute, .tile--mute, .topic--mute, .seqcard--mute, .opt-card:disabled { opacity: 0.4; }
 
 /* word tiles you pick up and place: one look in every drill and game */
 .wtile, .tok, .tapw {
-  background: var(--surface-solid); border: 0; border-radius: 10px;
-  box-shadow: inset 0 1.5px 0 0 var(--hi), inset -1px -1px 0 0 rgba(192, 150, 63, 0.3), 0 0 0 0.5px var(--edge), 0 5px 12px -8px rgba(58, 46, 38, 0.4);
+  background: url('../assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7; border: 0; border-radius: 10px;
+  box-shadow: inset 0 0 0 0.75px rgba(192, 150, 63, 0.7), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.7), 0 5px 12px -8px rgba(58, 46, 38, 0.4);
   color: var(--ink);
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.2s, box-shadow 0.2s;
 }
@@ -358,10 +372,10 @@ img, svg { display: block; max-width: 100%; }
 
 /* floating glass: the only blurred surfaces */
 .glass {
-  background: linear-gradient(180deg, rgba(255, 253, 249, 0.8), rgba(255, 251, 244, 0.58));
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
-  backdrop-filter: blur(22px) saturate(170%);
-  box-shadow: var(--glass-rim), inset 0 -12px 16px -14px rgba(58, 46, 38, 0.18), 0 14px 28px -14px rgba(58, 46, 38, 0.45), 0 3px 6px -2px rgba(58, 46, 38, 0.1);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(110%);
+  backdrop-filter: blur(22px) saturate(110%);
+  box-shadow: var(--glass-rim), 0 14px 28px -14px rgba(58, 46, 38, 0.42), 0 3px 6px -2px rgba(58, 46, 38, 0.1);
 }
 .glass--thick { background: var(--glass-thick); }
 /* 設定 › 玻璃效果 › 簡化, or reduce transparency: no blur, near-solid fills */
@@ -370,7 +384,7 @@ img, svg { display: block; max-width: 100%; }
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
 @media (prefers-contrast: more) {
-  .glass, .card { box-shadow: inset 0 0 0 1.5px var(--rule-strong), var(--shadow-1); }
+  .glass { box-shadow: inset 0 0 0 1.5px var(--rule-strong), var(--shadow-1); }
 }
 
 .stack { display: flex; flex-direction: column; }
@@ -405,21 +419,55 @@ img, svg { display: block; max-width: 100%; }
 .btn:active:not(:disabled) { transform: scale(0.96); transition-duration: 0.08s; }
 .btn:disabled { opacity: 0.38; cursor: not-allowed; }
 
-/* the one filled control on a screen: black lacquer, gold lettering */
-.btn--primary {
-  position: relative; background: var(--lacquer); color: var(--gold-ink); font-weight: 700;
-  box-shadow: var(--lacquer-rim);
+/* the one filled control on a screen: black lacquer, gold lettering (v8: the
+   painted urushi, a horizontal 3-slice whose caps are half circles — --h is
+   the button's height — with a 1 px gold rim in code on top; a press is
+   darker and a pixel lower; disabled is the painting's own dull lacquer) */
+.btn--primary, .as__next {
+  --h: 52px;
+  position: relative; height: var(--h); min-height: var(--h); color: var(--gold-ink); font-weight: 700;
+  /* v8.0: under the painting, a lacquer of its own colours, so a frame painted before the picture is decoded (WebKit decodes it per size) is not flat */
+  background: radial-gradient(120% 70% at 30% 0%, rgba(120, 36, 18, 0.55), transparent 60%), linear-gradient(180deg, #4a140a 0%, #2c0905 30%, #1d0603 70%, #120302 100%) #200703;
+  border-radius: 999px;
+  border-image: url('../assets/art/objects/lacquer-pill-normal.webp') 0 60 fill / 0 calc(var(--h) / 2) stretch;
+  box-shadow: 0 10px 18px -12px rgba(20, 4, 2, 0.6), 0 2px 4px -2px rgba(20, 4, 2, 0.3);
+  text-shadow: 0 1px 0 rgba(20, 4, 2, 0.6);
 }
-.btn--primary:disabled { background: var(--surface-3); color: var(--ink-3); box-shadow: inset 0 1px 2.5px rgba(58, 46, 38, 0.12); opacity: 1; }
-.btn--ink { background: var(--pen-wash); color: var(--pen); }
+.as__next { --h: 54px; }
+.btn--primary::after, .as__next::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #C0963F; pointer-events: none; }
+.btn--primary:active:not(:disabled), .as__next:active {
+  border-image-source: url('../assets/art/objects/lacquer-pill-pressed.webp');
+  filter: brightness(0.78); transform: translateY(1.5px) scale(0.985);
+  box-shadow: 0 4px 8px -6px rgba(20, 4, 2, 0.6);
+}
+.btn--primary:disabled {
+  border-image-source: url('../assets/art/objects/lacquer-pill-disabled.webp'); background: #654D40;
+  color: rgba(246, 227, 176, 0.62); box-shadow: none; opacity: 1;
+}
+.btn--primary:disabled::after { box-shadow: inset 0 0 0 1px rgba(192, 150, 63, 0.5); }
 
-.btn--ghost { background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 252, 246, 0.7)); color: var(--ink); box-shadow: inset 0 1.5px 0 0 #fff, 0 0 0 0.5px var(--edge), 0 8px 16px -10px rgba(58, 46, 38, 0.4); }
-.btn--ghost:active:not(:disabled) { background: var(--surface-2); }
+/* secondary: a clear glass pill over a warm-white fill (the painting's
+   multiply and screen layers, as the primary's 3-slice). Nothing on it may
+   isolate it, or the glass would blend with the fill alone */
+.btn--ghost, .btn--ink, .btn--danger {
+  --h: 52px;
+  position: relative; height: var(--h); min-height: var(--h);
+  background: rgba(255, 252, 246, 0.66); color: var(--ink);
+  box-shadow: 0 8px 16px -12px rgba(58, 46, 38, 0.36);
+}
+.btn--ink { color: var(--pen); }
+.btn--danger { color: var(--rose); }
+.btn--ghost::before, .btn--ghost::after, .btn--ink::before, .btn--ink::after, .btn--danger::before, .btn--danger::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  border-image-slice: 0 60 fill; border-image-width: 0 calc(var(--h) / 2); border-image-repeat: stretch;
+}
+.btn--ghost::before, .btn--ink::before, .btn--danger::before { border-image-source: url('../assets/art/objects/glass-pill-multiply.webp'); mix-blend-mode: multiply; }
+.btn--ghost::after, .btn--ink::after, .btn--danger::after { border-image-source: url('../assets/art/objects/glass-pill-screen.webp'); mix-blend-mode: screen; }
+.btn--ghost:active:not(:disabled), .btn--ink:active:not(:disabled), .btn--danger:active:not(:disabled) { background: rgba(240, 232, 216, 0.8); }
 .btn--quiet { background: transparent; color: var(--pen); }
 .btn--quiet:active:not(:disabled) { background: var(--surface-2); }
 .btn--block { width: 100%; }
-.btn--sm { min-height: 36px; padding: 0 var(--sp-4); font-size: var(--step--1); }
-.btn--danger { background: var(--rose-wash); color: var(--rose); }
+.btn--sm { --h: 36px; min-height: 36px; padding: 0 var(--sp-4); font-size: var(--step--1); }
 
 /* ---------- chips / tags ---------- */
 /* tinted capsules, as system labels on glass */
@@ -454,46 +502,47 @@ img, svg { display: block; max-width: 100%; }
   width: 100%;
   min-height: 50px;
   padding: 0 var(--sp-4);
-  background: rgba(255, 253, 249, 0.9);
+  background: url('../assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FDF8EC;
   border: 0;
   border-radius: var(--radius);
-  box-shadow: inset 0 1.5px 3px rgba(58, 46, 38, 0.1), inset 0 0 0 1px var(--rule-strong), 0 1px 0 rgba(255, 255, 255, 0.8);
+  box-shadow: inset 0 1.5px 3px rgba(58, 46, 38, 0.12), inset 0 0 0 0.75px rgba(192, 150, 63, 0.75), 0 1px 0 rgba(255, 255, 255, 0.8);
   color: var(--ink);
   font-size: var(--step-0);
   transition: box-shadow 0.15s;
 }
-.input:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--focus), 0 0 0 4px var(--pen-wash); }
+.input:focus { outline: none; box-shadow: inset 0 1.5px 3px rgba(58, 46, 38, 0.1), inset 0 0 0 1.5px var(--gold), 0 0 0 4px var(--gold-wash); }
 .input--mono { font-family: var(--font-mono); font-size: var(--step--1); }
 textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-height: 1.6; }
 
 /* range slider */
-.slider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; background: var(--surface-3); outline: none; }
+.slider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; background: #E9DFCB; box-shadow: inset 0 1px 2px rgba(58, 46, 38, 0.18), inset 0 0 0 0.5px rgba(192, 150, 63, 0.6); outline: none; }
 .slider::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none;
   width: 28px; height: 28px; border-radius: 50%;
-  background: #fff; border: 0;
-  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 3px 8px rgba(0, 0, 0, 0.18), 0 3px 1px rgba(0, 0, 0, 0.06); cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #FFFDF8, #EFE4CF); border: 0;
+  box-shadow: inset 0 0 0 0.75px rgba(192, 150, 63, 0.8), 0 3px 8px rgba(58, 46, 38, 0.22), 0 2px 1px rgba(58, 46, 38, 0.08); cursor: pointer;
 }
 .slider::-moz-range-thumb {
   width: 26px; height: 26px; border-radius: 50%;
   background: #fff; border: 0; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); cursor: pointer;
 }
 
-/* toggle */
-/* the iOS switch: 51 × 31, green when on */
-.toggle { position: relative; width: 51px; height: 31px; border-radius: 999px; background: var(--surface-3); transition: background 0.25s; flex-shrink: 0; }
-.toggle[data-on="true"] { background: var(--green); }
+/* toggle (v8): off, a groove in the paper; on, black lacquer with its gold
+   hairline; the knob a bead of warm white */
+.toggle { position: relative; width: 51px; height: 31px; border-radius: 999px; background: #E9DFCB; box-shadow: inset 0 1.5px 3px rgba(58, 46, 38, 0.2), inset 0 0 0 0.75px rgba(192, 150, 63, 0.55); transition: background 0.25s; flex-shrink: 0; }
+.toggle[data-on="true"] { background: var(--lacquer); box-shadow: inset 0 0 0 1px #C0963F, inset 0 1px 2px rgba(0, 0, 0, 0.4); }
 .toggle::after {
   content: ''; position: absolute; top: 2px; left: 2px;
   width: 27px; height: 27px; border-radius: 50%;
-  background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 3px 1px rgba(0, 0, 0, 0.06);
+  background: radial-gradient(circle at 35% 30%, #FFFDF8, #F1E7D4 70%, #E4D6BC);
+  box-shadow: inset 0 0 0 0.5px rgba(192, 150, 63, 0.7), 0 3px 8px rgba(20, 4, 2, 0.2), 0 2px 1px rgba(20, 4, 2, 0.08);
   transition: transform 0.3s cubic-bezier(0.3, 1.35, 0.5, 1);
 }
 .toggle[data-on="true"]::after { transform: translateX(20px); }
 
 /* ---------- progress ---------- */
-.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.bar__fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #a3ba7a, var(--green)); transition: width 0.5s cubic-bezier(0.3, 1, 0.4, 1); }
+.bar { display: block; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar__fill { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #a3ba7a, var(--green)); transition: width 0.5s cubic-bezier(0.3, 1, 0.4, 1); }
 .bar__fill--amber { background: var(--amber); }
 
 /* ---------- divider ---------- */
@@ -521,7 +570,7 @@ textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-
 .empty__mark {
   width: 60px; height: 60px; border-radius: 50%;
   display: grid; place-items: center;
-  background: var(--surface); box-shadow: var(--rim), var(--shadow-1);
+  background: url('../assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7; box-shadow: inset 0 0 0 0.75px rgba(192, 150, 63, 0.7), var(--shadow-1);
   font-family: var(--font-mono); font-size: var(--step-2); color: var(--ink-3);
 }
 
@@ -534,11 +583,11 @@ textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-
   pointer-events: none;
 }
 .toast {
-  background: rgba(46, 41, 37, 0.9); color: var(--gold-ink);
+  background: linear-gradient(180deg, rgba(60, 13, 5, 0.94), rgba(20, 4, 2, 0.94)); color: var(--gold-ink);
   -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
   padding: var(--sp-3) var(--sp-5); border-radius: var(--radius-pill);
   font-size: var(--step--1); font-weight: 500;
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), var(--shadow-3);
+  box-shadow: inset 0 0 0 1px rgba(192, 150, 63, 0.85), var(--shadow-3);
   display: flex; align-items: center; justify-content: center; gap: var(--sp-2);
   animation: toast-in 0.4s cubic-bezier(0.2, 1.3, 0.4, 1);
 }
@@ -598,10 +647,10 @@ textarea.input { min-height: 96px; padding: var(--sp-3); resize: vertical; line-
 
 /* a piece you can pick up (games, build): a glass tile with the mark on it */
 button.lt, .lt--piece {
-  background: linear-gradient(180deg, rgba(255, 254, 251, 0.96), rgba(255, 251, 244, 0.84));
+  background: url('../assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7;
   border: 0;
   border-radius: 12px;
-  box-shadow: inset 0 1.5px 0 0 var(--hi), inset -1px -1px 0 0 rgba(192, 150, 63, 0.34), 0 0 0 0.5px var(--edge), 0 8px 16px -10px rgba(58, 46, 38, 0.36);
+  box-shadow: inset 0 0 0 0.75px rgba(192, 150, 63, 0.7), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.7), 0 8px 16px -10px rgba(58, 46, 38, 0.36);
   padding: 0.3em 0.6em;
   cursor: pointer;
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 0.15s ease, opacity 0.15s;
@@ -631,6 +680,11 @@ button.lt:disabled { opacity: 0.3; cursor: default; }
     linear-gradient(var(--line-base), var(--line-base)) 0 1.2207em / 100% 1.5px no-repeat,
     linear-gradient(var(--line), var(--line)) 0 1.4551em / 100% 1px no-repeat;
 }
+
+/* v8: ✅ / ❌ inside an explanation (lib/format.js inlineMd): the red brush circle and cross, inked on */
+.ink-mark { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin: 0 0.1em; background: center / contain no-repeat; mix-blend-mode: multiply; }
+.ink-mark--ok { background-image: url('../assets/art/objects/mark-circle.webp'); }
+.ink-mark--no { background-image: url('../assets/art/objects/mark-cross.webp'); }
 
 /* feedback & reward motion */
 @keyframes pop-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }

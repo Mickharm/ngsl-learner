@@ -94,7 +94,17 @@ export function slotReason (before, after, pos) {
     if (!ends) return hit(n1, `空格是在修飾後面的 ${n1}（不是名詞）→ 用副詞。`)
   }
 
-  return { pos, cue: '', found: false, why: GENERAL[pos] || (name ? `這個位置需要${name}。` : '') }
+  return { pos, cue: '', found: false, why: noCue(pos) }
+}
+
+/**
+ * v8.0 QA: with no cue the general rule is said AS general — it used to read as if it described this gap
+ * ("be 動詞、very 後面…" under a sentence with neither).
+ */
+function noCue (pos) {
+  const name = POS_ZH[pos] || ''
+  if (!GENERAL[pos]) return name ? `這個位置需要${name}。` : ''
+  return `這一句沒有明顯的線索字，要靠意思判斷：這一格要${name}。一般來說，${GENERAL[pos].split('：')[1]}`
 }
 
 /** The four-line rule, for when no cue is found — and for the tip card. */

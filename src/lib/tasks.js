@@ -214,9 +214,12 @@ export function taskFor ({ word, mode, pool = [], forms = null, frames = null, s
   const pk = posUnsure ? '' : pk0
   const related = forms ? forms.related : () => false
   const senseGloss = firstGloss(sense?.zh) || glossOf(word)
+  // v8.0 QA: the hint under a spell / type sentence is the sense's whole gloss ("一個、某一", not "一個")
+  const senseWhole = String(sense?.zh || '').replace(/[（(][^）)]*[）)]/g, '').replace(/^[;；，,、/\s]+|[;；，,、/\s]+$/g, '').trim() || senseGloss
   const base = {
     mode, wordId: word.id, headword: head,
     gloss: s ? senseGloss : glossOf(word), fullGloss: s ? senseGloss : fullGloss(word),
+    hintGloss: s ? senseWhole : fullGloss(word),
     pos: POS_TAG[pk] || String(sense?.pos || ''), posKey: pk, posUnsure,
     sentence: s, options: null, target: head, accept: [head], tiles: null, from: null, colloc: null,
     cue: '', alsoOk: []
