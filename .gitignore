@@ -10,3 +10,4 @@ scripts/.checkpoint.json
 src/data/words.generated.json
 dist-dev
 dist-robot
+__pycache__

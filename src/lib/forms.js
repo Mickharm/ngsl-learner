@@ -133,7 +133,8 @@ export function makeForms ({ raw, base, affix = { links: {}, families: {} } }) {
     if (!x || !y) return false
     if (x === y) return true
     if (inflOf.get(x)?.has(y) || inflOf.get(y)?.has(x)) return true
-    return familyOf(x).some(m => m.w === y)
+    // both ways: replace counts place as family, place does not count replace
+    return familyOf(x).some(m => m.w === y) || familyOf(y).some(m => m.w === x)
   }
 
   return { familyOf, posOf, siblings, related, size: famOf.size }

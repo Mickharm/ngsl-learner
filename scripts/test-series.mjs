@@ -52,7 +52,8 @@ ok(new Set(Object.values(CAST).map(c => c.voice)).size === 4 && Object.values(CA
 
 /* ---- every episode ---- */
 const storyLines = new Set(STORIES.flatMap(s => s.pages.flatMap(p => p.lines.map(l => l.en.toLowerCase()))))
-const storyTargets = new Set(STORIES.flatMap(s => s.words))
+// (v9: the six stories built on missed words repeat what has been met before, on purpose)
+const storyTargets = new Set(STORIES.filter(s => !s.missed).flatMap(s => s.words))
 const seenLines = new Set(); const seenTitles = new Set(); const seenTargets = new Map()
 ok(SERIES.length >= 16, `${SERIES.length} episodes`)
 SERIES.forEach((s, idx) => {

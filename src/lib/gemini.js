@@ -161,8 +161,6 @@ export async function resolveModel (key, preferred) {
  *          everything the learner is waiting for, or that is prepared ahead.
  *   smart  the model from Settings, with thinking off. Only where a wrong
  *          verdict costs more than a second: grading a learner's sentence.
- *
- * Every call is timed (`aiPerf`), so "is it slow today" has an answer.
  * ------------------------------------------------------------------ */
 
 const FAST_KEY = 'ngsl.geminiFast'
@@ -211,28 +209,7 @@ function forgetFast () {
 }
 export function getFastModel () { return fastModel }
 
-const PERF_KEY = 'ngsl.aiPerf'
-let perf = null
-function notePerf (kind, model, ms, ok) {
-  if (!kind) return
-  if (!perf) { try { perf = JSON.parse(localStorage.getItem(PERF_KEY) || '[]') } catch { perf = [] } }
-  perf.push({ kind, model, ms: Math.round(ms), ok, at: Date.now() })
-  if (perf.length > 120) perf = perf.slice(-120)
-  try { localStorage.setItem(PERF_KEY, JSON.stringify(perf)) } catch { /* no storage */ }
-}
-/** Recent calls by kind: [{ kind, n, median, worst, model, failed }], slowest first. */
-export function aiPerf () {
-  let rows = []
-  try { rows = perf || JSON.parse(localStorage.getItem(PERF_KEY) || '[]') } catch { rows = perf || [] }
-  const by = new Map()
-  for (const r of rows) { if (!by.has(r.kind)) by.set(r.kind, []); by.get(r.kind).push(r) }
-  return [...by.entries()].map(([kind, list]) => {
-    const ok = list.filter(r => r.ok).map(r => r.ms).sort((a, b) => a - b)
-    return { kind, n: list.length, median: ok.length ? ok[Math.floor(ok.length / 2)] : null, worst: ok.length ? ok[ok.length - 1] : null, model: list[list.length - 1].model, failed: list.length - ok.length }
-  }).sort((a, b) => (b.median || 0) - (a.median || 0))
-}
-
-async function callGemini ({ key, model, tier = 'fast', kind = '', systemInstruction, prompt, schema, temperature = 0.7, maxTokens = 8192, signal, _retriedModel = false, _retriedSmart = false }) {
+async function callGemini ({ key, model, tier = 'fast', systemInstruction, prompt, schema, temperature = 0.7, maxTokens = 8192, signal, _retriedModel = false, _retriedSmart = false }) {
   if (!key) throw new GeminiError('尚未設定 Gemini API Key，請到「設定」頁面填入。')
   if (tier === 'fast') model = await resolveFast(key, model)
 
@@ -255,9 +232,7 @@ async function callGemini ({ key, model, tier = 'fast', kind = '', systemInstruc
   }
 
   const url = `${ENDPOINT}/${encodeURIComponent(model)}:generateContent`
-  const started = typeof performance !== 'undefined' ? performance.now() : Date.now()
-  const took = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started
-  const again = extra => callGemini({ key, model, tier, kind, systemInstruction, prompt, schema, temperature, maxTokens, signal, _retriedModel, _retriedSmart, ...extra })
+  const again = extra => callGemini({ key, model, tier, systemInstruction, prompt, schema, temperature, maxTokens, signal, _retriedModel, _retriedSmart, ...extra })
   let res
   try {
     res = await fetch(url, {
@@ -268,7 +243,6 @@ async function callGemini ({ key, model, tier = 'fast', kind = '', systemInstruc
     })
   } catch (err) {
     if (err?.name === 'AbortError') throw err
-    notePerf(kind, model, took(), false)
     throw new GeminiError('無法連線到 Gemini（網路問題或被瀏覽器阻擋）', { retryable: true })
   }
 
@@ -292,7 +266,6 @@ async function callGemini ({ key, model, tier = 'fast', kind = '', systemInstruc
       }
     }
 
-    notePerf(kind, model, took(), false)
     throw new GeminiError(describeStatus(res.status, text), {
       status: res.status,
       retryable: (res.status === 429 && !/spend/i.test(text)) || res.status >= 500
@@ -300,7 +273,6 @@ async function callGemini ({ key, model, tier = 'fast', kind = '', systemInstruc
   }
 
   const json = await res.json()
-  notePerf(kind, model, took(), true)
   const cand = json?.candidates?.[0]
   if (!cand) throw new GeminiError('Gemini 沒有回傳內容（可能被安全過濾器擋下）')
   if (cand.finishReason === 'MAX_TOKENS' && schema) {
@@ -540,7 +512,7 @@ export async function enrichWords (headwords, { key, signal, model = '' } = {}) 
 ${list}`
 
   const text = await withRetry(() => callGemini({
-    key, signal, tier: model ? 'smart' : 'fast', model, kind: '單字資料',
+    key, signal, tier: model ? 'smart' : 'fast', model,
     systemInstruction: WORD_SYSTEM,
     prompt,
     schema: WORD_SCHEMA,
@@ -576,7 +548,7 @@ export async function linkWords (items, { key, signal } = {}) {
 
 ${list}`
   const text = await withRetry(() => callGemini({
-    key, signal, tier: 'fast', kind: '單字連結',
+    key, signal, tier: 'fast',
     systemInstruction: WORD_SYSTEM.split('\n')[0] + '\n所有中文一律使用繁體中文（台灣用語）。',
     prompt,
     schema: LINK_SCHEMA,
@@ -615,7 +587,7 @@ ${cause ? `初步判斷的原因：${cause}\n` : ''}${history ? `${history}一�
  */
 export async function explainMiss ({ key, signal, ...q } = {}) {
   const prompt = explainMissPrompt(q)
-  const text = await callGemini({ key, signal, tier: 'fast', kind: '答錯講解', prompt, temperature: 0.3, maxTokens: 400 })
+  const text = await callGemini({ key, signal, tier: 'fast', prompt, temperature: 0.3, maxTokens: 400 })
   return String(text).split('\n').map(l => l.replace(/^\s*(?:[-•*]|\d+[.、)]|第[一二三]行[:：]?)\s*/, '').trim()).filter(Boolean).slice(0, 3)
 }
 
@@ -682,14 +654,14 @@ ${wordList}
 - 句子平均長度 8-14 字，避免子句層層嵌套。
 - used_words 列出你實際用到的上列單字（原形）。
 - 出 6 題選擇題，每題 4 個選項：2 題 vocab（考文中單字的語境意思）、2 題 detail（考細節理解）、1 題 grammar、1 題 inference（推論或情境判斷）。
-- 題目本身用英文（q），另附繁體中文翻譯（q_zh）；解析（explain_zh）一律繁體中文，說明為什麼對、為什麼其他選項錯。
+- 題目本身用英文（q），另附繁體中文翻譯（q_zh）；解析（explain_zh）用繁體中文，最多兩句：先說為什麼對，引用文中的那一句；再說最容易選錯的那個錯在哪。
 - 選項（options）用英文，並且一定要附 options_zh：每個選項的繁體中文翻譯，順序與數量必須完全對應。學習者字彙量只有 400-500 字，看不懂選項時要能對照中文。
 - 選項的英文用字也限制在最高頻 1000 字以內（文中出現過的字除外）。
-- explain_zh 提到選項時一律用字母（選項 A / 選項 B / 選項 C / 選項 D），**不要用數字**，因為畫面上標的是 A B C D。
+- explain_zh 提到某個選項時，直接寫出那個選項的英文，不要寫「選項 A」或「第二個」：解析也會單獨出現在錯題本，那裡看不到選項。
 - 選項不要有明顯的長度或格式線索。${grammarLine}`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal, tier: 'fast', kind: '短文',
+    key, model, signal, tier: 'fast',
     systemInstruction: WORD_SYSTEM,
     prompt,
     schema: ARTICLE_SCHEMA,
@@ -772,127 +744,13 @@ export async function lookupWord (surface, { context = '', key, model = DEFAULT_
 - examples 給 1 句 CEFR A2 的實用例句與繁體中文翻譯。`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal, tier: 'fast', kind: '查字',
+    key, model, signal, tier: 'fast',
     systemInstruction: WORD_SYSTEM,
     prompt,
     schema: GLOSS_SCHEMA,
     temperature: 0.3
   }))
   return parseJson(text)
-}
-
-/* ------------------------------------------------------------------ *
- * Generated practice
- *
- * Fixed drill banks run dry: twelve units with six questions each is one
- * afternoon. With a paid Gemini quota the sensible shape is a fixed teaching
- * layer (explanations and tables, which must be right every time and work
- * offline) plus practice generated on demand, aimed at what this learner keeps
- * getting wrong.
- *
- * Generated drills reuse the shapes the drill runner already understands, so
- * nothing downstream needs to know where a question came from.
- * ------------------------------------------------------------------ */
-
-const DRILL_SCHEMA = {
-  type: 'ARRAY',
-  items: {
-    type: 'OBJECT',
-    properties: {
-      type: { type: 'STRING', description: 'choice | correct | order' },
-      q: { type: 'STRING', description: 'choice only: the question, English, with _____ for the blank' },
-      options: { type: 'ARRAY', items: { type: 'STRING' }, description: 'choice only: exactly 4' },
-      answer: { type: 'STRING', description: 'correct/order: the full correct sentence. choice: leave empty' },
-      answerIndex: { type: 'INTEGER', description: 'choice only: 0-based index of the correct option' },
-      wrong: { type: 'STRING', description: 'correct only: the sentence containing one error' },
-      tokens: { type: 'ARRAY', items: { type: 'STRING' }, description: 'order only: the scrambled words, no punctuation' },
-      zh: { type: 'STRING', description: 'order only: the Chinese sentence to translate' },
-      explain: { type: 'STRING', description: 'Traditional Chinese explanation of why the answer is right' }
-    },
-    required: ['type', 'explain']
-  }
-}
-
-const DRILL_SYSTEM = `你是為台灣工程師出英文練習題的命題老師。學習者字彙量約 400-500 字、文法從零開始，目標是 TOEIC 600 與旅遊會話。
-
-命題規則：
-1. 中文一律繁體，禁止簡體。
-2. 除了題目考的目標點以外，只使用最高頻的 1000 字以內字彙。句長 6-14 字。
-3. 情境限定日常、旅遊、職場——不要抽象或教科書式的句子。
-4. choice 題：options 必須剛好 4 個，answerIndex 是 0-based。錯誤選項要是「真的有人會選」的錯，不是明顯亂填。選項長度要接近，不要讓正確答案特別長。
-5. correct 題：wrong 必須剛好含一個文法錯誤，answer 是修正後的完整句子。
-6. order 題：tokens 是打散的單字（不含標點），answer 是正確語序的完整句子，zh 是對應中文。tokens 必須剛好能拼出 answer。
-7. explain 一律繁體中文，直接說明為什麼對、錯的選項錯在哪，不要客套。
-8. 提到選項時用字母（選項 A / 選項 B），不要用數字。
-9. 每題只考一個點，不要混合多個文法概念。`
-
-/**
- * Generate fresh practice for a topic.
- *
- * @param {string} topic     what to practise, in Chinese (a unit title)
- * @param {string} focus     the rule in one line, so the model does not drift
- * @param {string[]} types   which drill shapes to produce
- * @param {string[]} avoid   sentences already used, so questions do not repeat
- * @param {string[]} weak    points this learner keeps missing
- */
-export async function generateDrills ({
-  topic, focus = '', count = 6, types = ['choice', 'correct', 'order'],
-  avoid = [], weak = [], words = [], key, model = DEFAULT_MODEL, signal
-} = {}) {
-  const prompt = `為「${topic}」出 ${count} 題練習。
-
-考點：${focus || topic}
-題型：只用這些型別 ${types.join(' / ')}，數量盡量平均分配。
-${weak.length ? `這位學習者特別容易錯的地方，請多考：${weak.join('、')}\n` : ''}${words.length ? `盡量把這些單字融入句子：${words.join(', ')}\n` : ''}${avoid.length ? `避免重複這些已出過的句子：\n${avoid.slice(0, 12).map(a => '- ' + a).join('\n')}\n` : ''}
-直接輸出題目陣列。`
-
-  const text = await withRetry(() => callGemini({
-    key, model, signal, tier: 'fast', kind: '出題',
-    systemInstruction: DRILL_SYSTEM,
-    prompt,
-    schema: DRILL_SCHEMA,
-    temperature: 0.9
-  }))
-
-  const raw = parseJson(text)
-  if (!Array.isArray(raw)) throw new GeminiError('題目格式不正確')
-  return raw.map(normalizeDrill).filter(Boolean)
-}
-
-/**
- * Generated questions arrive close to the right shape but not always usable —
- * a choice with three options, an order drill whose tokens cannot spell the
- * answer. Reject those rather than showing the learner a broken question.
- */
-function normalizeDrill (d) {
-  if (!d || typeof d !== 'object') return null
-  const explain = d.explain || ''
-
-  if (d.type === 'choice') {
-    const options = (d.options || []).map(o => String(o).trim()).filter(Boolean)
-    const answer = Number(d.answerIndex)
-    if (options.length !== 4 || !Number.isInteger(answer) || answer < 0 || answer > 3) return null
-    if (!d.q || !d.q.includes('_')) return null
-    if (new Set(options.map(o => o.toLowerCase())).size !== 4) return null
-    return { type: 'choice', q: String(d.q).trim(), options, answer, explain, generated: true }
-  }
-
-  if (d.type === 'correct') {
-    if (!d.wrong || !d.answer) return null
-    if (String(d.wrong).trim() === String(d.answer).trim()) return null
-    return { type: 'correct', wrong: String(d.wrong).trim(), answer: String(d.answer).trim(), explain, generated: true }
-  }
-
-  if (d.type === 'order') {
-    const tokens = (d.tokens || []).map(t => String(t).replace(/[.,?!]/g, '').trim()).filter(Boolean)
-    if (tokens.length < 3 || !d.answer) return null
-    const want = String(d.answer).replace(/[.,?!]/g, '').toLowerCase().split(/\s+/).sort().join(' ')
-    const got = tokens.map(t => t.toLowerCase()).sort().join(' ')
-    if (want !== got) return null           // tokens cannot build the answer
-    return { type: 'order', tokens, answer: String(d.answer).trim(), zh: d.zh || '', explain, generated: true }
-  }
-
-  return null
 }
 
 /* ------------------------------------------------------------------ *
@@ -909,14 +767,15 @@ function normalizeDrill (d) {
  *
  * v4 asked for one sentence per word and showed a finished example, which
  * learners copied. Now the model plays a partner in a fixed situation for at
- * most five learner replies. Two calls:
+ * most four learner replies. Two calls:
  *
  *   talkTurn    per reply: the partner's next line (with an implicit recast
  *               of what the learner meant), a minimal fix, which goals are
  *               done, and a partial sentence starter — never a full answer.
- *   talkReport  once, at the end: a four-criterion rubric, an honest CEFR
- *               estimate, what went well, at most three fixes, one phrase to
- *               learn next.
+ *   talkReport  once, at the end: what was good, at most three sentences
+ *               said better, one phrase to learn next. v9: no marks and no
+ *               level any more; the sentences become questions (lib/talk.js).
+ *               When it cannot be had, the fixes of the replies are used.
  *
  * The transcript travels as text in one prompt rather than as chat turns, so
  * every reply is a single schema-checked JSON object.
@@ -975,7 +834,7 @@ turns_left：${turnsLeft}
 以 ${topic.partner.name} 的身分回應，並依 schema 回傳。goals_done 要有 ${topic.goals.length} 個值。`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal, tier: 'fast', kind: '對話回應',
+    key, model, signal, tier: 'fast',
     systemInstruction: TALK_SYSTEM,
     prompt,
     schema: TALK_TURN_SCHEMA,
@@ -1016,71 +875,63 @@ function cleanHint (h) {
 const TALK_REPORT_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    task: { type: 'INTEGER', description: '0-4 goals achieved' },
-    vocabulary: { type: 'INTEGER', description: '0-4 range and fit of words' },
-    accuracy: { type: 'INTEGER', description: '0-4 grammar and word form' },
-    interaction: { type: 'INTEGER', description: '0-4 responding, asking, keeping it going' },
-    level: { type: 'STRING', description: 'one of Pre-A1, A1, A2, B1, B2 — CEFR estimate of this performance, not of the person' },
-    summary_zh: { type: 'STRING', description: 'Traditional Chinese, one or two sentences, specific to this conversation' },
-    strengths: {
-      type: 'ARRAY',
-      items: { type: 'OBJECT', properties: { quote: { type: 'STRING' }, why_zh: { type: 'STRING' } }, required: ['quote', 'why_zh'] }
+    good: {
+      type: 'OBJECT',
+      properties: { quote: { type: 'STRING', description: 'copied from what the learner said' }, why_zh: { type: 'STRING', description: 'Traditional Chinese, at most 20 characters' } },
+      required: ['quote', 'why_zh']
     },
     fixes: {
       type: 'ARRAY',
-      items: { type: 'OBJECT', properties: { said: { type: 'STRING' }, better: { type: 'STRING' }, why_zh: { type: 'STRING' } }, required: ['said', 'better', 'why_zh'] }
+      items: {
+        type: 'OBJECT',
+        properties: {
+          said: { type: 'STRING', description: 'one sentence of the learner, copied' },
+          better: { type: 'STRING', description: 'the same sentence in correct English, at most 12 words' },
+          why_zh: { type: 'STRING', description: 'Traditional Chinese, at most 22 characters: what was changed and why' }
+        },
+        required: ['said', 'better', 'why_zh']
+      }
     },
-    upgrade: {
-      type: 'OBJECT',
-      properties: { en: { type: 'STRING' }, zh: { type: 'STRING' }, when_zh: { type: 'STRING' } },
-      required: ['en', 'zh', 'when_zh']
-    }
+    next: { type: 'OBJECT', properties: { en: { type: 'STRING' }, zh: { type: 'STRING' } }, required: ['en', 'zh'] }
   },
-  required: ['task', 'vocabulary', 'accuracy', 'interaction', 'level', 'summary_zh', 'strengths', 'fixes', 'upgrade']
+  required: ['good', 'fixes', 'next']
 }
 
-const TALK_REPORT_SYSTEM = `你是英文口說評量老師，評的是台灣初學者剛完成的一段情境對話。依下面的量表給分，要誠實：做不到就給低分，但評語要具體、讓人知道下一步。
+const TALK_REPORT_SYSTEM = `你是英文老師，剛看完一位台灣初學者（CEFR A2）的一段情境對話。只看「學生」說的話。學生等一下要把你改好的句子重新排出來，所以每一句都要正確、自然、用字簡單。所有中文都用台灣的繁體中文。
 
-量表（每項 0-4）：
-- task 任務達成：0 一個目標都沒做到；1 做到一個；2 大部分做到但要對方幫忙；3 全部做到；4 全部做到而且說得清楚、有補充細節。
-- vocabulary 用字：0 幾乎都是中文；1 只有零星單字；2 基本字夠用；3 用字貼切、有用到情境需要的字；4 用字多樣又精準。
-- accuracy 正確度：0 看不懂；1 錯很多、影響理解；2 有錯但看得懂；3 只有少數小錯；4 幾乎沒錯。
-- interaction 互動：0 沒有回應到對方；1 只有單字或片段；2 用短句回應；3 用完整句回應，也會主動問問題；4 自然地一來一往、讓對話延續。
+good：學生說得最好的一點。quote 照抄學生說過的一句或一小段；why_zh 用 20 個字以內說出好在哪裡（做到了什麼、哪個字用對了），要具體，不要空泛的稱讚。
+fixes：最多 3 句，挑最影響溝通的。一筆只處理一個句子：
+- said 照抄學生說的那一句。
+- better 是改好的同一句：只改錯的地方，保留學生自己的用字，最多 12 個英文字；裡面有中文的，換成英文。
+- why_zh 用 22 個字以內說出改了什麼、為什麼，提到的英文字用反引號包起來，例如：過去的事，\`go\` 要改成 \`went\`。
+只是不夠道地、但沒有錯的句子不要改。都說對了就給空陣列。
+next：這個情境很實用、學生還沒說過的一句話，最多 10 個英文字，附中文。`
 
-level 是這段表現大約的 CEFR 等級（Pre-A1 / A1 / A2 / B1 / B2），只看這段對話。
-strengths 最多 2 個，quote 要引用學生原句。
-fixes 最多 3 個，挑最影響溝通的；said 是學生原句，better 是最小修改後的正確說法，why_zh 一句話說明。學生句子都正確就給空陣列。
-upgrade 給一個這個情境很實用、學生還沒用過的說法（en、zh、when_zh 說明什麼時候用）。
-所有中文都用繁體中文。`
-
-/** The end-of-talk evaluation. */
+/** What the talk leaves behind: { good: { quote, why_zh } | null, fixes: [{ said, better, why_zh }], next: { en, zh } | null }. */
 export async function talkReport ({ topic, twist = '', history = [], key, model = DEFAULT_MODEL, signal } = {}) {
   const transcript = history.map(h => `${h.who === 'ai' ? topic.partner.name : '學生'}: ${h.en}`).join('\n')
   const prompt = `情境：${topic.scene_zh}（對方：${topic.partner.role_en}）
 學生的目標：
 ${topic.goals.map((g, i) => `${i + 1}. ${g.en}（${g.zh}）`).join('\n')}
-${twist ? `這次另外加了一個狀況：${twist}（處理得好可以反映在 task 與 interaction）\n` : ''}
+${twist ? `這次另外加了一個狀況：${twist}\n` : ''}
 完整對話：
 ${transcript}
 
-依量表評這位學生（只評「學生」說的話）。`
+依 schema 回傳 good、fixes、next。`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal, tier: 'smart', kind: '對話講評',
+    key, model, signal, tier: 'smart',
     systemInstruction: TALK_REPORT_SYSTEM,
     prompt,
     schema: TALK_REPORT_SCHEMA,
     temperature: 0.2
   }))
   const r = parseJson(text)
-  const clamp = v => Math.max(0, Math.min(4, Math.round(Number(v) || 0)))
+  const t = v => String(v || '').trim()
   return {
-    scores: { task: clamp(r.task), vocabulary: clamp(r.vocabulary), accuracy: clamp(r.accuracy), interaction: clamp(r.interaction) },
-    level: ['Pre-A1', 'A1', 'A2', 'B1', 'B2'].includes(r.level) ? r.level : '',
-    summary_zh: String(r.summary_zh || ''),
-    strengths: (r.strengths || []).slice(0, 2).filter(x => x?.quote),
-    fixes: (r.fixes || []).slice(0, 3).filter(x => x?.said && x?.better && !sameSentence(x.better, x.said)),
-    upgrade: r.upgrade?.en ? r.upgrade : null
+    good: t(r.good?.why_zh) ? { quote: t(r.good.quote), why_zh: t(r.good.why_zh) } : null,
+    fixes: (Array.isArray(r.fixes) ? r.fixes : []).filter(x => t(x?.said) && t(x?.better) && !sameSentence(x.better, x.said)).slice(0, 3).map(x => ({ said: t(x.said), better: t(x.better), why_zh: t(x.why_zh) })),
+    next: t(r.next?.en) ? { en: t(r.next.en), zh: t(r.next.zh) } : null
   }
 }
 
@@ -1117,7 +968,7 @@ export async function buildTalkTopic ({ idea, key, model = DEFAULT_MODEL, signal
 - frames 是學生可以用的句子開頭，不是完整句子。
 - 情境要安全、日常；如果描述不適合或看不懂，就改成最接近的日常情境。`
   const text = await withRetry(() => callGemini({
-    key, model, signal, tier: 'fast', kind: '自訂情境',
+    key, model, signal, tier: 'fast',
     systemInstruction: '你是為台灣英文初學者設計會話練習情境的老師。英文限 CEFR A1-A2，所有中文用繁體中文。',
     prompt,
     schema: TALK_TOPIC_SCHEMA,
@@ -1147,62 +998,6 @@ export function normalizeTalkTopic (r, idea = '') {
     frames: frames.length ? frames : ['I would like …', 'Can I …?', 'How much …?'],
     script: [], samples: [], twists: []
   }
-}
-
-/* ------------------------------------------------------------------ *
- * Sentence judging
- *
- * Grammar drills used to compare the learner's sentence to one reference
- * answer as normalised strings. English does not work that way: "I will wait"
- * and "I'll wait" are the same sentence, word order is often free, and a fix
- * for the target error can be correct while differing from the model answer.
- * Marking those wrong teaches the learner to guess the phrasing rather than
- * the grammar. So: strict match first (free, offline, instant), and only when
- * it fails do we ask the model whether the answer is nonetheless right.
- * ------------------------------------------------------------------ */
-
-const JUDGE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    correct: { type: 'BOOLEAN', description: 'true if the learner sentence is grammatically correct AND fixes the target error AND keeps the intended meaning' },
-    severity: { type: 'STRING', description: 'none | minor | major — minor means a typo or punctuation slip only' },
-    explain_zh: { type: 'STRING', description: 'Traditional Chinese, one or two sentences. If wrong, say exactly what is wrong. If right but phrased differently from the reference, say so.' },
-    corrected: { type: 'STRING', description: 'The learner sentence with only the necessary fixes; empty if already correct' }
-  },
-  required: ['correct', 'severity', 'explain_zh']
-}
-
-const JUDGE_SYSTEM = `你是英文文法批改老師，學生是台灣工程師，程度 CEFR A2-B1。
-
-判定原則：
-1. 只要句子文法正確、修正了目標錯誤、意思沒跑掉，就算對——即使跟參考答案用字不同。
-2. 縮寫等同展開（I'll = I will、doesn't = does not），不影響對錯。
-3. 大小寫、句尾標點、多餘空白：severity 記 minor，但 correct 仍為 true。
-4. 意思改變、目標錯誤沒修好、或產生新的文法錯誤：correct = false。
-5. explain_zh 一律繁體中文，直接講哪裡錯、為什麼，不要客套。
-6. 若學生答案正確但和參考答案不同，明講「這樣寫也對」並簡短說明差異。`
-
-/**
- * Judge a learner's sentence against a reference answer.
- * @returns {Promise<{correct:boolean, severity:string, explain_zh:string, corrected?:string}>}
- */
-export async function judgeSentence ({
-  learner, reference, task, targetError = '', key, model = DEFAULT_MODEL, signal
-} = {}) {
-  const prompt = `題目類型：${task}
-${targetError ? `原句（含錯誤）：${targetError}\n` : ''}參考答案：${reference}
-學生作答：${learner}
-
-判斷學生的答案是否正確。`
-
-  const text = await withRetry(() => callGemini({
-    key, model, signal, tier: 'smart', kind: '句子批改',
-    systemInstruction: JUDGE_SYSTEM,
-    prompt,
-    schema: JUDGE_SCHEMA,
-    temperature: 0
-  }))
-  return parseJson(text)
 }
 
 /* ------------------------------------------------------------------ *
@@ -1251,7 +1046,7 @@ export async function generateDialogue ({ sceneKey, sceneLabel, words = [], key,
 - key_phrases 挑出 5 個這個場景最該記住的句型或片語。${wordHint}`
 
   const text = await withRetry(() => callGemini({
-    key, model, signal, tier: 'fast', kind: '旅遊對話',
+    key, model, signal, tier: 'fast',
     systemInstruction: WORD_SYSTEM,
     prompt,
     schema: DIALOGUE_SCHEMA,
@@ -1274,7 +1069,7 @@ export async function testConnection ({ key, model = DEFAULT_MODEL } = {}) {
   const fast = await resolveFast(key, chosen)
   const t1 = performance.now()
   const text = await callGemini({
-    key, tier: 'fast', kind: '連線測試',
+    key, tier: 'fast',
     prompt: 'Reply with exactly: OK',
     temperature: 0
   })

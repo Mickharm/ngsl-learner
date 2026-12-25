@@ -131,9 +131,9 @@ const veilOf = (p) => mixc(PAPER, p.low, 0.2 * p.night)
 const LAYERS = [
   { key: 'far', y: 18, par: 0.05 },      // 東山 and the 大 mark: the ridge is at 88
   { key: 'mid', y: 18, par: 0.14 },      // 清水寺 and the pagoda; its grass from 190
-  // torii, lantern, bamboo, maple branches; its grass from 214. The left branch hangs 28 px lower than
-  // drawn (and never higher on the screen than that), so it frames the temple instead of crossing the page title
-  { key: 'near', y: 36, par: 0.3, move: [[0, 0, 110, 72, 28]] }
+  // torii, lantern, bamboo, maple branches; its grass from 214. `move`: the left branch, hung as low as the page's
+  // title needs (build), so it frames the temple instead of crossing the title
+  { key: 'near', y: 36, par: 0.3, move: [[0, 0, 110, 72]] }
 ]
 const NEAR_GRASS = 214                   // where the near grass begins (art px): the cards start a little below
 // windows and the stone lantern, lit at night: the light-coloured pixels inside each box (picture coordinates)
@@ -149,7 +149,7 @@ function makeWorld (canvas) {
   const ctx = canvas.getContext('2d')
   const PADC = 44                                 // how far (pt) the nearest layer travels over a whole page of scrolling
   const SKYR = 150                                // rows of sky gradient (art px)
-  let W = 0; let H = 0; let AW = 0; let AH = 0; let LH = 0; let OY = 0; let SKY = 0   // OY: the scene's offset from the top (pt); SKY: the status bar's
+  let W = 0; let H = 0; let AW = 0; let AH = 0; let LH = 0; let OY = 0; let SKY = 0; let ROOM = 96   // OY: the scene's offset from the top (pt); SKY: the status bar's; ROOM: the page title's, under it
   let layers = []; let tinted = []; let tintKey = ''; let skyKey = ''; let skyImg = null
   let lights = []; let stars = []; let flies = []; let clouds = []; let below = [200, 200, 180]
   const scratch = cvs(4, 4)
@@ -183,8 +183,8 @@ function makeWorld (canvas) {
     if (!ART.mid) return
     LAYERS.forEach((L, i) => {
       const img = ART[L.key]; if (!img) return
-      // a moved part stays where it is on the screen when the scene moves up (a short screen): it frames the title, not crosses it
-      const { c, ox } = lay(img, L.y, (L.move || []).map(([x, y, w, h, dy]) => [x, y, w, h, dy + Math.round((SKY - OY) / PX)]))
+      // a moved part hangs below the page's title however far the scene has moved up: it frames the title, not crosses it
+      const { c, ox } = lay(img, L.y, (L.move || []).map(([x, y, w, h]) => [x, y, w, h, Math.max(0, Math.round((SKY + ROOM - OY) / PX) - L.y - y)]))
       if (i === LAYERS.length - 1) {
         // under the last picture: its own grass colour, then the paper (the wash takes it the rest of the way)
         const d = img.getContext('2d').getImageData(0, img.height - 4, img.width, 4).data; const s = [0, 0, 0]; let n = 0
@@ -284,8 +284,6 @@ function makeWorld (canvas) {
       g.addColorStop(0, css(veil, nw(wash.top))); g.addColorStop(clamp(g0 / g2), css(veil, nw(wash.mid))); g.addColorStop(clamp(g1 / g2), css(veil, nw(lerp(wash.mid, wash.low, 0.55)))); g.addColorStop(1, css(veil, nw(wash.low)))
       ctx.fillStyle = g; ctx.fillRect(0, 0, AW, g2); ctx.fillStyle = css(veil, nw(wash.low)); ctx.fillRect(0, g2, AW, AH - g2)
     }
-    // the colour behind the home screen's title (the sky's top, washed): PixelScene picks the title's ink by it
-    p.head = mixc(mixc(p.top, p.mid, 0.25), veil, nw(typeof wash === 'number' ? wash : wash.top))
     return p
   }
   function drawDeer (t, ox, y, tk, tint) {
@@ -297,8 +295,12 @@ function makeWorld (canvas) {
     if (stag) { const x0 = ox + DEER.stag[0] - stag.ox; const y0 = y + DEER.stag[1] - stag.oy; shade(stag, x0, y0 + stag.oy); drawLit(stag.r, x0, y0, tk) }
     if (doe) { const x0 = ox + DEER.doe[0] - (doe.w - 1 - doe.ox); const y0 = y + DEER.doe[1] - doe.oy; shade(doe, x0, y0 + doe.oy); drawLit(doe.l, x0, y0, tk) }
   }
-  /** w, h: the screen (pt); top: where the scene starts (pt) — under the status bar, and higher on a short screen; safe: the status bar. */
-  function resize (w, h, top = 0, safe = 0) { W = w; H = h; OY = top; SKY = safe; AW = Math.ceil(w / PX); AH = Math.ceil(h / PX); LH = AH + Math.ceil(PADC / PX); canvas.width = AW; canvas.height = AH; build() }
+  /**
+   * w, h: the screen (pt); top: where the scene starts (pt) — under the status bar, or higher (PixelScene sceneTop);
+   * safe: the status bar; room: how far under it the page's title reaches. The pictures' canvases (LH) are longer than
+   * the screen by what they are moved up: they end below it.
+   */
+  function resize (w, h, top = 0, safe = 0, room = 96) { W = w; H = h; OY = top; SKY = safe; ROOM = room; AW = Math.ceil(w / PX); AH = Math.ceil(h / PX); LH = AH + Math.ceil((PADC - Math.min(0, top)) / PX); canvas.width = AW; canvas.height = AH; build() }
   return { resize, draw, canvas }
 }
 

@@ -1,13 +1,13 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { matchPairs, shuffle } from '@/lib/game'
+import { matchPairs } from '@/lib/game'
+import { shuffleNot } from '@/lib/reviewSet'
 import { speak } from '@/lib/tts'
 import { useSettings } from '@/stores/settings'
 
 /**
- * 連連看: meanings (some with a picture) on the left, English on the right, tap one
- * from each side. Used inside Word Lab after every few new words and in the
- * arcade. It is practice, not measurement — it never reaches the scheduler.
+ * 連連看: meanings on the left, English on the right, tap one from each side. An arcade game (極速連連看): it never
+ * reaches the scheduler.
  */
 const props = defineProps({
   words: { type: Array, required: true },
@@ -28,7 +28,8 @@ const startedAt = ref(Date.now())
 
 function build () {
   pairs.value = matchPairs(props.words, props.seed, props.count)
-  right.value = shuffle(pairs.value.map(p => ({ id: p.id, text: p.right })), props.seed + 99)
+  // never straight across
+  right.value = shuffleNot(pairs.value.map(p => ({ id: p.id, text: p.right })), props.seed + 99, [pairs.value.map(p => p.id)], o => o.id)
   selL.value = null; selR.value = null
   matched.value = new Set(); mistakes.value = 0; bad.value = null
   startedAt.value = Date.now()
@@ -74,7 +75,6 @@ onMounted(build)
           :disabled="matched.has(p.id)"
           @click="tapL(p.id)"
         >
-          <span v-if="p.left.pic" class="mcard__pic" aria-hidden="true">{{ p.left.pic }}</span>
           <span class="mcard__zh zh">{{ p.left.zh }}</span>
         </button>
       </div>
@@ -99,8 +99,7 @@ onMounted(build)
 .mp__col { display: flex; flex-direction: column; gap: var(--sp-2); }
 .mcard { min-height: 62px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 8px; }
 .mcard--r { font-family: var(--font-word); font-size: var(--step-1); }
-.mcard__pic { font-size: 1.7rem; line-height: 1; }
-.mcard__zh { font-size: var(--step--1); font-weight: 600; text-align: left; line-height: 1.25; }
+.mcard__zh { font-size: var(--step--1); font-weight: 600; text-align: center; line-height: 1.25; }
 .mcard--ok { opacity: 0.45; }
 .mcard--bad { animation: shake 0.35s; }
 .mp__score { text-align: center; font-size: var(--step--1); color: var(--ink-3); }

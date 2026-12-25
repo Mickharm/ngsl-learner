@@ -1,41 +1,47 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useProgress } from '@/stores/progress'
-import { useParts } from '@/stores/parts'
-import { useGrammar } from '@/stores/grammar'
+import { useSession } from '@/stores/session'
+import { useLessonKinds } from '@/composables/useLessonKinds'
 import { wordPower, levelOf, titleOf } from '@/lib/xp'
-import { LADDER, ladderOf } from '@/lib/wordsrs'
+import { ladderOf } from '@/lib/wordsrs'
+import { REACHED } from '@/lib/statsView'
 import UiIcon from '@/components/ui/UiIcon.vue'
 import PixelFace from '@/components/ui/PixelFace.vue'
+import NewsCard from '@/components/NewsCard.vue'
 import { PROFILES } from '@/config'
 
 /**
- * 我的 — who is learning and how far: level, the five-rung ladder as a bar
- * chart of the learner's own words, and the doors to mistakes, data and
- * settings.
+ * 我的: who is learning and how far. The student card (the level lives here only, v9), the learner's words on the
+ * five rungs, and the doors to the data, the mistakes and the settings. Nothing on it counts what is still to do.
  */
 const auth = useAuth()
 const progress = useProgress()
-const parts = useParts()
-const grammar = useGrammar()
+const session = useSession()
+const lessons = useLessonKinds()
 
 // v8: the learner's own portrait on the student card
 const avatar = computed(() => PROFILES.find(p => p.email === auth.user?.email)?.avatar || 'him')
 const power = computed(() => levelOf(wordPower(progress.cards.values())))
 const ladder = computed(() => {
-  const counts = LADDER.map(() => 0)
+  const counts = REACHED.map(() => 0)
   for (const c of progress.cards.values()) if (c.state !== 'new') counts[ladderOf(c)]++
   const max = Math.max(1, ...counts)
-  return LADDER.map((l, i) => ({ ...l, n: counts[i], pct: counts[i] / max * 100 }))
+  return REACHED.map((label, i) => ({ label, n: counts[i], pct: counts[i] / max * 100 }))
 })
-
-const links = computed(() => [
-  { to: '/errors', title: '錯題本', sub: '還沒弄懂的字和題目', badge: progress.mistakeCount },
-  { to: '/stats', title: '學習數據', sub: '每天的量、正確率、記憶曲線' },
-  { to: '/browse', title: '單字庫', sub: '全部 2801 字，搜尋與狀態' },
-  { to: '/settings', title: '設定', sub: '每日目標、發音、音效、帳號' }
+const figures = computed(() => [
+  { t: '學過的字', n: progress.stats.seen },
+  { t: '熟練的字', n: progress.stats.mastered },
+  { t: '上過的課', n: lessons.value.reduce((a, k) => a + k.started, 0) }
 ])
+
+const LINKS = [
+  { to: '/stats', title: '學習數據', sub: '考卷、每天的分數、隔幾天還記得多少' },
+  { to: '/errors', title: '錯題本', sub: '忘過的字、答錯的題目' },
+  { to: '/settings', title: '設定', sub: '每天的新字、發音、帳號' }
+]
+const news = ref(false)
 </script>
 
 <template>
@@ -45,73 +51,80 @@ const links = computed(() => [
       <div class="me__id">
         <span class="me__school zh">英文作業簿　學生證</span>
         <h1 class="page-title me__name">{{ auth.displayName }}</h1>
-        <p class="me__title zh">{{ titleOf(power.level) }}，<span class="me__nb">字力 <b class="num">{{ power.xp }}</b></span>，<span class="me__nb">連續 <b class="num">{{ progress.streak }}</b> 天</span></p>
+        <p class="me__title zh">{{ titleOf(power.level) }}，<span class="me__nb">字力 <b class="num">{{ power.xp }}</b></span></p>
       </div>
       <span class="me__lv">Lv.{{ power.level }}</span>
     </header>
 
     <section class="card ladder">
-      <h2 class="sec kai">你的字在哪一階</h2>
-      <p class="ladder__lead zh">每個字會一階一階往上考：先認得、再聽得懂、選得出、拼得出，最後在句子裡用得出來。</p>
+      <h2 class="sec">你的字練到哪裡</h2>
+      <p class="ladder__lead zh">每個字都從認得開始，一步一步練到拼得出。</p>
       <ul class="ladder__rows">
-        <li v-for="l in ladder" :key="l.key" class="lr">
-          <span class="lr__l zh">{{ l.short }}</span>
-          <span class="lr__bar"><span :style="{ width: l.pct + '%' }" /></span>
+        <li v-for="l in ladder" :key="l.label" class="lr">
+          <span class="lr__l zh">{{ l.label }}</span>
+          <span class="bar"><span class="bar__fill" :style="{ width: l.pct + '%' }" /></span>
           <span class="lr__n num">{{ l.n }}</span>
         </li>
       </ul>
-    </section>
-
-    <section class="mini">
-      <div class="mini__c"><b class="num">{{ progress.stats.seen }}</b><span class="zh">學過的字</span></div>
-      <div class="mini__c"><b class="num">{{ progress.stats.mastered }}</b><span class="zh">熟練</span></div>
-      <div class="mini__c"><b class="num">{{ parts.stats.started }}</b><span class="zh">零件單元</span></div>
-      <div class="mini__c"><b class="num">{{ grammar.stats.started }}</b><span class="zh">文法點</span></div>
+      <dl class="figs zh">
+        <div v-for="f in figures" :key="f.t" class="figs__c"><dt>{{ f.t }}</dt><dd class="num">{{ f.n }}</dd></div>
+      </dl>
     </section>
 
     <ul class="links card">
-      <li v-for="l in links" :key="l.to">
+      <li v-for="l in LINKS" :key="l.to">
         <RouterLink :to="l.to" class="link">
           <span class="link__body"><span class="link__t zh">{{ l.title }}</span><span class="link__s zh">{{ l.sub }}</span></span>
-          <span v-if="l.badge" class="link__badge num">{{ l.badge > 99 ? '99+' : l.badge }}</span>
           <UiIcon name="chevR" tight />
         </RouterLink>
+      </li>
+      <li>
+        <button class="link link--quiet" :aria-expanded="news" data-act="news" @click="news = !news">
+          <span class="link__q zh">這次改了什麼</span>
+          <UiIcon name="chevD" tight :class="{ 'is-up': news }" />
+        </button>
+        <NewsCard v-if="news" bare class="link__news" />
       </li>
     </ul>
   </main>
 </template>
 
 <style scoped>
-/* a label and its number never on two lines (字力 / 8520 broke at 375 pt) */
+.me { display: flex; flex-direction: column; gap: var(--sp-4); }
+.me__card { position: relative; display: flex; align-items: center; gap: var(--sp-4); padding: 18px 20px; border-radius: var(--radius-xl); }
+.me__id { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.me__school { font-size: 0.75rem; color: var(--ink-2); letter-spacing: 0.1em; }
+.me__name { font-size: var(--step-4); overflow-wrap: anywhere; }
+.me__title { color: var(--ink-2); font-size: 0.9375rem; line-height: 1.45; }
+/* a label and its number never on two lines */
 .me__nb { white-space: nowrap; }
-.me { display: flex; flex-direction: column; gap: var(--sp-5); }
-.me__card { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-5); border-radius: var(--radius-xl); }
-.me__id { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.me__school { font-size: var(--step--2); color: var(--ink-3); letter-spacing: 0.12em; }
-.me__name { font-size: var(--step-4); }
-.me__title { color: var(--ink-2); font-size: var(--step--1); }
 /* the level as a small sun */
-.me__lv { width: 64px; height: 64px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold-ink); font-family: var(--font-fig); font-weight: 600; font-size: var(--step-0); background: #200703 url('@/assets/art/objects/lacquer-round.webp') center / cover; box-shadow: inset 0 0 0 1px #C0963F, 0 10px 18px -10px rgba(20, 4, 2, 0.6); text-shadow: 0 1px 0 rgba(20, 4, 2, 0.6); }
-.ladder { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
-.ladder__lead { font-size: var(--step--1); color: var(--ink-2); line-height: 1.6; }
-.ladder__rows { display: flex; flex-direction: column; gap: 8px; }
-.lr { display: grid; grid-template-columns: 4.5em 1fr 3em; gap: var(--sp-2); align-items: center; }
-.lr__l { font-size: var(--step--1); font-weight: 700; }
-.lr__bar { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
-.lr__bar span { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--pen), var(--pen-hi)); opacity: 0.75; min-width: 2px; }
-.lr__n { text-align: right; color: var(--ink-2); font-size: var(--step-0); font-family: var(--font-fig); font-variant-numeric: lining-nums tabular-nums; }
-.mini { display: grid; grid-template-columns: repeat(4, 1fr); }
-.mini__c { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; }
-.mini__c + .mini__c { box-shadow: inset 0.5px 0 0 var(--rule-strong); }
-.mini__c b { font-size: var(--step-3); line-height: 1.15; font-family: var(--font-fig); font-variant-numeric: lining-nums tabular-nums; font-weight: 500; }
-.mini__c span { font-size: var(--step--2); color: var(--ink-3); }
+.me__lv { width: 60px; height: 60px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold-ink); font-family: var(--font-fig); font-weight: 600; font-size: var(--step-0); background: #200703 url('@/assets/art/objects/lacquer-round.webp') center / cover; box-shadow: inset 0 0 0 1px #C0963F, 0 10px 18px -10px rgba(20, 4, 2, 0.6); text-shadow: 0 1px 0 rgba(20, 4, 2, 0.6); }
+
+.ladder { padding: 16px 18px 12px; display: flex; flex-direction: column; }
+.ladder__lead { font-size: 0.875rem; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
+.ladder__rows { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+.lr { display: grid; grid-template-columns: 3.4em 1fr 2.8em; gap: 10px; align-items: center; font-size: 0.9375rem; line-height: 1.5; }
+.lr__l { font-weight: 600; }
+.lr__n { text-align: right; font-weight: 600; }
+.figs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; padding-top: 10px; box-shadow: inset 0 0.5px 0 var(--rule-strong); }
+.figs__c { display: flex; flex-direction: column; align-items: center; }
+.figs__c + .figs__c { box-shadow: inset 0.5px 0 0 var(--rule); }
+.figs dt { font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); }
+.figs dd { font-size: 1.375rem; line-height: 1.3; font-weight: 700; }
+
 .links { display: flex; flex-direction: column; overflow: hidden; }
+/* (the leaf is on the cards above; here it would sit on the first row's arrow) */
+.links::after { content: none; }
 .links li + li { box-shadow: inset 0 0.5px 0 var(--rule); }
-.link { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-5); transition: background 0.15s; }
+.link { width: 100%; min-height: 60px; display: flex; align-items: center; gap: var(--sp-3); padding: 8px 20px; text-align: left; transition: background 0.15s; }
 .link:active { background: var(--surface-2); }
-.link__body { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.link__t { font-weight: 650; font-family: var(--font-sys); font-size: var(--step-0); }
-.link__s { font-size: var(--step--2); color: var(--ink-3); }
-.link__badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--redpen); color: #fff; font-size: var(--step--2); display: grid; place-items: center; }
-.link .uii { color: var(--ink-3); }
+.link__body { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.link__t { font-weight: 700; font-size: 1.0625rem; line-height: 1.35; }
+.link__s { font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); }
+.link--quiet { min-height: 48px; }
+.link__q { flex: 1; font-size: 0.9375rem; color: var(--ink-2); }
+.link .uii { color: var(--ink-3); transition: transform 0.2s; }
+.link .is-up { transform: rotate(180deg); }
+.link__news { padding: 0 20px 18px; }
 </style>

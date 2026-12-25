@@ -1,20 +1,17 @@
 /**
- * Word anatomy — how a word is built, for display.
+ * Word anatomy — the parts a word is built from, for display.
  *
- * Three sources, best first:
+ * Two sources, best first:
  *
  *   1. a curated example from the Word Parts course (morphology.js) —
  *      hand-split, with a meaning for every piece
  *   2. the NGSL derivation graph (affix.json) — base + affix, with a short
  *      list of links whose split is real etymology but misleading for a
  *      learner (hardly ≠ hard + ly) left out
- *   3. spoken syllables (chunks.json) — no meaning, only where the stress is
  *
- * The result is always one of two shapes, and the UI labels them
- * differently, because colour without a legend was exactly the complaint:
+ *   { tiles: [{ text, kind, ref, gloss, base? }], zh?, pos? }, or null: it has no parts to show
  *
- *   { mode: 'parts', tiles: [{ text, kind, ref, gloss, base? }], zh?, pos? }
- *   { mode: 'syllables', tiles: [{ text, stress }] }
+ * How a word SOUNDS, piece by piece, is another matter: lib/spell.js.
  *
  * Pure: the caller hands in the data so Node tests and the app share it.
  */
@@ -48,11 +45,7 @@ const SUFFIX_OVERRIDE = {
   arrival: '-al2', proposal: '-al2', approval: '-al2', survival: '-al2'
 }
 
-export function partInfo (ref) {
-  return PARTS[ref] || null
-}
-
-export function makeAnatomy ({ base, affix, chunks }) {
+export function makeAnatomy ({ base, affix }) {
   const byId = new Map(base.map(w => [w.id, w]))
   const idByHead = new Map(base.map(w => [w.h.toLowerCase(), w.id]))
 
@@ -110,7 +103,6 @@ export function makeAnatomy ({ base, affix, chunks }) {
     const curated = EXAMPLE_BY_WORD.get(head)
     if (curated) {
       return {
-        mode: 'parts',
         source: 'course',
         unit: curated.unit,
         zh: curated.zh,
@@ -120,15 +112,7 @@ export function makeAnatomy ({ base, affix, chunks }) {
     }
 
     const graph = fromGraph(head)
-    if (graph && graph.length >= 2) {
-      return { mode: 'parts', source: 'graph', tiles: graph.map(t => decorate(t, lookup)) }
-    }
-
-    const ch = chunks?.[head]
-    if (ch && ch.c.length >= 2) {
-      return { mode: 'syllables', tiles: ch.c.map((text, i) => ({ text, stress: i === ch.s })) }
-    }
-    return { mode: 'whole', tiles: [{ text: head, stress: true }] }
+    return graph && graph.length >= 2 ? { source: 'graph', tiles: graph.map(t => decorate(t, lookup)) } : null
   }
 
   function decorate (t, lookup) {
@@ -142,10 +126,4 @@ export function makeAnatomy ({ base, affix, chunks }) {
   }
 
   return { anatomy, fromGraph }
-}
-
-/** A one-line reading of a parts anatomy: "un- 不 + happy 快樂的". */
-export function formulaOf (an) {
-  if (!an || an.mode !== 'parts') return ''
-  return an.tiles.filter(t => t.kind !== 'link').map(t => `${t.kind === 'base' ? (t.base || t.text) : t.label} ${t.gloss}`.trim()).join(' + ')
 }

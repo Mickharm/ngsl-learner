@@ -15,14 +15,7 @@
  *
  * 2. Every review used to be the same card in the same direction: see English,
  *    recognise Chinese. Recognising a card is not recalling a word. Each word
- *    now carries a ladder level, and the level decides the task:
- *
- *       0  看字選義   word + audio  → pick the meaning (picture + 中文)
- *       1  聽音選義   audio only    → pick the meaning
- *       2  看圖選字   picture + 中文 → pick the English word
- *       3  拼出來     picture + 中文 + audio → build the spelling from tiles
- *       4  句中使用   sentence with a gap → produce the word in context
- *
+ *    now carries a ladder level, and the level decides the task (LADDER below).
  *    Correct climbs a rung, wrong drops one. So the second time a word comes
  *    back it is a harder task than the first, and a word cannot look
  *    "mastered" on recognition alone.
@@ -51,25 +44,25 @@ export const V2_BASE = 100
 export const LADDER_TOP = 4
 
 /**
- * v7: the rungs keep their keys and their stored levels (a card written by v6
- * reads the same here, and the other way round), but three of the tasks
- * changed — see lib/tasks.js for what each one now asks:
+ * The rungs. Their keys and stored levels have not changed since v6 (a card
+ * written then reads the same here); what each one asks has, last in v9:
  *
- *   meaning  the word IN a sentence → pick the meaning       (was: the bare word)
- *   recall   a sentence with a gap → pick the word, its own
- *            family among the options                          (was: a gloss → pick a word)
- *   cloze    type it with no first letter; or change its part
- *            of speech; or complete its collocation            (was: type it, first letter given)
- *
- * `known` is what the learner is told a pass on that rung is worth: the first
- * three are recognition, and the screen says so.
+ *   meaning  the word → its meaning, several words on a screen
+ *   listen   the word by ear → its meaning, on the same screens
+ *   recall   a sentence with a gap → the word, by MEANING only. (Its own
+ *            family among the options is what brought this rung down to a
+ *            third to a half right: a question of grammar, asked of a word
+ *            that had only just been recognised. It moved to the top rung.)
+ *   spell    build the word (see `spell` and `chunk` in WORTH)
+ *   cloze    use it, in turn: type it · its part of speech · its phrase ·
+ *            its other form (lib/tasks.js clozeVariants)
  */
 export const LADDER = Object.freeze([
-  { level: 0, key: 'meaning', label: '看句選義', short: '認得', known: '認得' },
-  { level: 1, key: 'listen', label: '聽音選義', short: '聽得懂', known: '認得' },
-  { level: 2, key: 'recall', label: '句中選字', short: '選得出', known: '認得' },
-  { level: 3, key: 'spell', label: '拼出來', short: '拼得出', known: '會拼' },
-  { level: 4, key: 'cloze', label: '打出來', short: '用得出', known: '會用' }
+  { level: 0, key: 'meaning', label: '看字選義', short: '認得' },
+  { level: 1, key: 'listen', label: '聽音選義', short: '聽得懂' },
+  { level: 2, key: 'recall', label: '句中選字', short: '選得出' },
+  { level: 3, key: 'spell', label: '拼出來', short: '拼得出' },
+  { level: 4, key: 'cloze', label: '用出來', short: '用得出' }
 ])
 
 /** From this rung up the learner PRODUCES the word; below it they only recognise it. */
@@ -217,33 +210,30 @@ function toFsrsCard (card, now) {
  * @param {object} [opt]
  * @param {number} [opt.level]  ladder level the answer was given at; defaults
  *                              to the card's current level
- * @param {boolean} [opt.keepRung]  v7: the learner said 「不知道」 or marked
- *                              the answer as a guess. A miss is still a miss
- *                              for the memory model (AGAIN, back within two
- *                              days), but the rung is kept: a confident wrong
- *                              answer costs a rung, an honest one does not —
- *                              so there is never a reason to gamble on a
- *                              1-in-4.
- * @param {boolean} [opt.hold]  v7: right, but marked as a guess. Graded HARD
- *                              by the caller and the rung is not climbed: a
- *                              lucky pick must not look like knowledge
- *                              (confidence-weighted testing: Sparck, Bjork &
- *                              Bjork 2016).
+ * @param {boolean} [opt.keepRung]  v7: the learner said 「不知道」. A miss is
+ *                              still a miss for the memory model (AGAIN, back
+ *                              within two days), but the rung is kept: a
+ *                              wrong answer costs a rung, an honest 「不知道」
+ *                              does not — so there is never a reason to
+ *                              gamble.
+ * @param {boolean} [opt.hold]  right, but the rung is not climbed: asked
+ *                              below where the word stands (the paper), or
+ *                              spelled with its chunks given (v9)
+ * @param {number} [opt.capDays]  v9: due no later than this many days from now
  */
-export function scheduleWord (card, grade, now = Date.now(), { level, keepRung = false, hold = false } = {}) {
+export function scheduleWord (card, grade, now = Date.now(), { level, keepRung = false, hold = false, capDays = Infinity } = {}) {
   const base = migrateLegacy(card)
   const fc = toFsrsCard(base, now)
   const { card: nx } = scheduler.next(fc, new Date(now), GRADE_TO_RATING[grade] ?? Rating.Again)
 
   const at = clampLevel(level ?? ladderOf(base))
-  // `hold`: right, but the learner said it was a guess — the rung is not earned
   const nextLevel = grade === GRADE.AGAIN
     ? (keepRung ? at : Math.max(0, at - 1))
     : (hold ? at : Math.min(LADDER_TOP, at + 1))
 
   const fsrsDue = nx.due.getTime()
-  const capDays = grade === GRADE.AGAIN ? Math.min(LAPSE_CAP_DAYS, LADDER_CAP_DAYS[nextLevel]) : LADDER_CAP_DAYS[nextLevel]
-  const capDue = now + capDays * DAY
+  const cap = Math.min(capDays, LADDER_CAP_DAYS[nextLevel], grade === GRADE.AGAIN ? LAPSE_CAP_DAYS : Infinity)
+  const capDue = now + cap * DAY
   // Never sooner than tomorrow: sub-day re-showing is Word Lab's job, not the scheduler's.
   const dueAt = Math.max(now + DAY * 0.9, Math.min(fsrsDue, capDue))
 
@@ -272,11 +262,15 @@ export function retrievabilityV2 (card, now = Date.now()) {
   return forgetting_curve(DECAY_PARAMS, elapsed, S)
 }
 
-/** "熟練": lasts three weeks AND has been produced, not just recognised. */
+/**
+ * "熟練": lasts three weeks AND is on the top rung — it has been spelled, not
+ * just recognised. (Until v9 the spelling rung was enough: a word came to be
+ * "mastered" on having been picked from four.)
+ */
 export function isMasteredV2 (card) {
   if (!card || card.state === STATE.NEW) return false
   const c = migrateLegacy(card)
-  return c.intervalDays >= 21 && ladderOf(c) >= 3
+  return c.intervalDays >= 21 && ladderOf(c) >= LADDER_TOP
 }
 
 /**
@@ -285,14 +279,86 @@ export function isMasteredV2 (card) {
  * @param {object} a
  * @param {boolean} a.correct
  * @param {number}  [a.elapsedMs]
- * @param {boolean} [a.hinted]     the learner asked for a letter / the answer
+ * @param {boolean} [a.hinted]     the learner asked for a letter
  * @param {string}  [a.mode]       ladder key, for the slow threshold
  */
-export function gradeFromAnswer ({ correct, elapsedMs = 0, hinted = false, guessed = false, mode = 'meaning' }) {
+export function gradeFromAnswer ({ correct, elapsedMs = 0, hinted = false, mode = 'meaning' }) {
   if (!correct) return GRADE.AGAIN
-  if (hinted || guessed) return GRADE.HARD
+  if (hinted) return GRADE.HARD
   if (elapsedMs > (SLOW_MS[mode] ?? 10000)) return GRADE.HARD
   return GRADE.GOOD
+}
+
+/* ---------------- v9: what an answer is worth, screen by screen ---------------- */
+
+/** A word spelled from its chunks is back within this many days, to be spelled from its letters. */
+export const CHUNK_CAP_DAYS = 3
+
+/**
+ * One row for each way a word is asked:
+ *
+ *   mode    what review_log is told (null: the rung's own key)
+ *   level   the rung the answer is given at (null: the card's own)
+ *   timed   a slow right answer is HARD. Not where several words are on one
+ *           screen (they are all read before the first tap, so the time to
+ *           one answer says little about that word), and not for tiles
+ *   grade   what a right answer is, whatever the time
+ *   hold    right, the rung is kept
+ *   capDays right, due again no later than this
+ *
+ * Everywhere: wrong → AGAIN and one rung down, back within two days; 不認得 /
+ * 不知道 → AGAIN with the rung kept; right with a hint → HARD.
+ */
+export const WORTH = Object.freeze({
+  group: { mode: null, level: null, timed: false, grade: GRADE.GOOD, hold: false, capDays: null },
+  one: { mode: null, level: null, timed: true, grade: null, hold: false, capDays: null },
+  // the word was given in its chunks: it holds a little longer, and is not yet spelled
+  chunk: { mode: 'chunk', level: null, timed: false, grade: GRADE.HARD, hold: true, capDays: CHUNK_CAP_DAYS },
+  spell: { mode: 'spell', level: null, timed: false, grade: GRADE.GOOD, hold: false, capDays: null },
+  // the first review of a word met a few minutes ago
+  learn: { mode: 'learn', level: 0, timed: false, grade: GRADE.GOOD, hold: false, capDays: null },
+  // asked below where it stands (lib/paperWords.js): its interval grows, its rung does not
+  paper: { mode: null, level: null, timed: true, grade: null, hold: true, capDays: null }
+})
+
+/**
+ * An answer, as progress.gradeCard takes it: `progress.gradeCard(id, w.grade, w.opts)`.
+ *
+ * @param {keyof WORTH} how
+ * @param {object} card   the card as it stands before the answer
+ * @param {object} a      as the word screens hand it in (components/games/WordGame.vue): { correct, unknown, hinted,
+ *   elapsedMs, mode (the ladder key it was asked with, when that is not the card's own rung) } and what the log of
+ *   misses keeps: { cause, given, confusedWith, kind, sent }
+ * @returns {{ grade:number, opts:object }}
+ */
+export function worthOf (how, card, { correct, unknown = false, hinted = false, elapsedMs = 0, mode, cause, given, confusedWith, kind, sent }) {
+  const w = WORTH[how]
+  const level = w.level ?? ladderOf(card)
+  const key = mode || LADDER[level].key
+  const timed = gradeFromAnswer({ correct, hinted, mode: key, elapsedMs: w.timed ? elapsedMs : 0 })
+  const grade = correct && w.grade != null ? Math.min(w.grade, timed) : timed
+  return {
+    grade,
+    opts: {
+      mode: w.mode || key, level, keepRung: !correct && unknown, hold: correct && w.hold, capDays: correct && w.capDays ? w.capDays : undefined,
+      elapsedMs, cause, given, confusedWith, task: kind, sent, hinted, unknown
+    }
+  }
+}
+
+/**
+ * Is a word on the spelling rung asked letter by letter, or still built from
+ * its chunks? From its letters once it has been spelled right — on the top
+ * rung, or in the last 30 days (the log reaches no further back; a word that
+ * comes down to this rung after longer than that is better met in chunks).
+ *
+ * @param {object} card
+ * @param {Array<{ word_id:number, grade:number, mode:string }>} reviews  the review log
+ * @returns {'spell'|'chunk'}
+ */
+export function spellHow (card, reviews = []) {
+  if (ladderOf(card) >= LADDER_TOP) return 'spell'
+  return reviews.some(r => r.word_id === card.wordId && Number(r.grade) > GRADE.AGAIN && (r.mode === 'chunk' || r.mode === 'spell')) ? 'spell' : 'chunk'
 }
 
 /**
@@ -341,7 +407,17 @@ export function clozeSentences (word) {
   return out
 }
 
-/** The first such sentence, or null (kept for the callers that want one). */
+/**
+ * The sentences that take the word as the dictionary writes it — for a gap that is filled with the word itself.
+ * (She ＿ that …: "said" cannot be made of the tile "say".) All of them where there is no such sentence.
+ */
+export function plainSentences (word) {
+  const all = clozeSentences(word)
+  const plain = all.filter(s => s.answer.toLowerCase() === String(word.headword).toLowerCase())
+  return plain.length ? plain : all
+}
+
+/** The first sentence of the word, or null (kept for the callers that want one). */
 export function clozeSentence (word) {
   return clozeSentences(word)[0] || null
 }

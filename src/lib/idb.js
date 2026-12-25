@@ -46,6 +46,8 @@ async function tx (store, mode, fn) {
     const s = t.objectStore(store)
     let result
     try { result = fn(s) } catch (err) { return reject(err) }
+    // everything is asked for by now: written at once, not when the page next has a moment (it may be on its way out)
+    if (mode === 'readwrite') t.commit?.()
     t.oncomplete = () => resolve(result?.__req ? result.__req.result : result)
     t.onerror = () => reject(t.error)
     t.onabort = () => reject(t.error)

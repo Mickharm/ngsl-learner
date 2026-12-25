@@ -8,7 +8,7 @@ import { glossOf, shuffle } from '@/lib/game'
 import { sfx, buzz } from '@/lib/sfx'
 import GameShell from './GameShell.vue'
 import WordAnatomy from '@/components/WordAnatomy.vue'
-import AudioButton from '@/components/AudioButton.vue'
+import SoundChunks from '@/components/SoundChunks.vue'
 
 /**
  * 每日猜字 — Wordle on the NGSL list. One shared puzzle a day (the same on
@@ -191,10 +191,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     <section v-else class="wd__end card">
       <p class="wd__verdict zh">{{ won ? `${guesses.length} 次就猜中！` : '這次沒猜到，答案是：' }}</p>
       <WordAnatomy :word="answer" size="md" />
-      <div class="wd__mean">
-        <span class="zh">{{ gloss || '（這個字還沒有翻譯，學到它時會補上）' }}</span>
-        <AudioButton :text="answer" size="md" />
-      </div>
+      <SoundChunks :word="answer" />
+      <p class="wd__mean zh">{{ gloss || '（這個字還沒有翻譯，學到它時會補上）' }}</p>
       <p v-if="mode === 'daily'" class="wd__stats zh">玩過 <b class="num">{{ stats.played || 0 }}</b> 次，猜中 <b class="num">{{ stats.won || 0 }}</b> 次，最長連勝 <b class="num">{{ stats.best || 0 }}</b></p>
       <button class="btn btn--primary btn--block zh" @click="load('practice')">再來一題練習</button>
     </section>
@@ -231,7 +229,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .key:active { transform: translateY(1px); }
 .wd__end { margin-top: var(--sp-4); padding: var(--sp-4); display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
 .wd__verdict { font-weight: 800; font-size: var(--step-1); }
-.wd__mean { display: flex; align-items: center; gap: var(--sp-3); font-weight: 700; font-size: var(--step-1); }
+.wd__mean { font-weight: 700; font-size: var(--step-1); }
 .wd__stats { font-size: var(--step--1); color: var(--ink-2); }
 .shake { animation: shake 0.35s; }
 </style>

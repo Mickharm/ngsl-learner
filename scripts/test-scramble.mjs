@@ -7,7 +7,7 @@
  * the data, many seeds each, and asserts the bank is never the answer and keeps
  * at most a small share of the answer's adjacent pairs.
  *
- *   npm run test:scramble
+ *   node scripts/test-scramble.mjs
  */
 import assert from 'node:assert/strict'
 import { scramble, hashSeed, letterTiles } from '../src/lib/game.js'

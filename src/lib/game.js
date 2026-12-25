@@ -15,11 +15,10 @@
  *
  * v7 adds a fifth, from the complaint "題目是『選擇』，要選 choice 還是 choose？":
  *
- *  - A gloss cannot tell a word from its own family, so a question whose
- *    prompt is only a gloss never offers a relative of the answer (`related`),
- *    and a question whose prompt is a SENTENCE offers them on purpose
- *    (`pickOptions`) — there the sentence decides, and that decision is the
- *    skill being trained.
+ *  - A gloss cannot tell a word from its own family, so a relative of the
+ *    answer (`related`) is never among the options of a question about
+ *    meaning. Where the sentence decides between relatives is a question of
+ *    its own (`familyOptions`, v9).
  */
 import { pictureOf } from '../data/pictures.js'
 
@@ -159,7 +158,7 @@ export function meaningOptions (word, pool, seed = 1, n = 4, { related = () => f
  * Look-alikes first: the word's own confusables, then pool words that share a
  * first letter and are within two edits or close in length.
  */
-export function wordOptions (word, pool, seed = 1, n = 4, { related = () => false } = {}) {
+export function wordOptions (word, pool, seed = 1, n = 4, { related = () => false, skip = () => false } = {}) {
   const head = word.headword
   const answerZh = glossOf(word)
   const used = new Set([head.toLowerCase()])
@@ -168,7 +167,7 @@ export function wordOptions (word, pool, seed = 1, n = 4, { related = () => fals
   const sameGloss = zh => !!zh && (zh === answerZh || zh.includes(answerZh) || answerZh.includes(zh))
   const push = (text, id = null) => {
     const k = String(text).toLowerCase()
-    if (!text || used.has(k) || out.length >= n - 1 || related(head, k)) return
+    if (!text || used.has(k) || out.length >= n - 1 || related(head, k) || skip(k)) return
     used.add(k); out.push({ id, text, correct: false })
   }
   for (const c of word.confusables || []) {
@@ -193,77 +192,52 @@ export function wordOptions (word, pool, seed = 1, n = 4, { related = () => fals
 }
 
 /**
- * v7 — options for a sentence with the word missing: [{ id, text, correct, rel }].
- *
- * Every option is a base form (the sentence shows the real form once it is
- * answered), and they are chosen so that each kind of half-knowledge picks a
- * different wrong one:
- *
- *   rel 'family'  the answer's own relatives in another part of speech
- *                 (choice / choose / chosen). Right meaning, wrong form — the
- *                 sentence around the gap is what rules them out.
- *   rel 'look'    words that look like the answer (quite / quiet / quit).
- *   rel 'other'   words of the answer's own part of speech with another
- *                 meaning, so the form alone cannot give the answer away.
+ * Options for a sentence with the word missing, told apart by meaning:
+ * [{ id, text, correct, rel }]. One of them looks like the answer when the
+ * deck has such a word (`look`: quite / quiet), the others are of its part of
+ * speech (`other`). Every option is a base form; the sentence shows the real
+ * form once it is answered.
  *
  * @param {object} word
- * @param {Array}  pool    enriched words to draw from
- * @param {object} forms   lib/forms.js instance ({ siblings, related, posOf })
+ * @param {Array}  pool  enriched words that cannot stand in the gap (lib/alike.js couldFit)
  */
-export function pickOptions (word, pool, seed = 1, n = 4, forms = null, pk = '') {
+export function pickOptions (word, pool, seed = 1, n = 4) {
   const head = String(word.headword).toLowerCase()
-  const answerZh = glossOf(word)
   const pos = posOf(word)
   const used = new Set([head])
   const out = []
-  const push = (text, id, rel) => {
-    const k = String(text).toLowerCase()
-    if (!k || used.has(k) || out.length >= n - 1) return false
-    used.add(k); out.push({ id: id ?? null, text: k, correct: false, rel })
-    return true
+  const push = (w, rel) => {
+    const k = String(w.headword).toLowerCase()
+    if (!k || used.has(k) || out.length >= n - 1) return
+    used.add(k); out.push({ id: w.id, text: k, correct: false, rel })
   }
-  const byHead = new Map(pool.map(w => [String(w.headword).toLowerCase(), w]))
-
-  // 1. relatives: up to two, other parts of speech first, words the learner
-  //    can look up preferred
-  //    Only when the part of speech the sentence needs (`pk`) is known and
-  //    the relative's differs: otherwise the sentence does not rule it out,
-  //    and a wrong pick could not be explained.
-  //    Never a relative that is also a FORM of the word itself (disappointed
-  //    is both the adjective and the past tense of disappoint): in a sentence
-  //    that reads "I was _____" it would be a second right answer.
-  const own = new Set([head, ...(word.family || []).map(f => String(f).toLowerCase())])
-  const sibs = forms && pk ? forms.siblings(head).filter(m => m.pos && m.pos !== pk && !own.has(m.w)) : []
-  const ranked = [...sibs].sort((a, b) => (b.id != null) - (a.id != null))
-  let fam = 0
-  for (const m of shuffle(ranked.slice(0, 4), seed + 3)) {
-    if (fam >= 2) break
-    if (push(m.w, m.id ?? byHead.get(m.w)?.id ?? null, 'family')) fam++
-  }
-
-  // 2. one look-alike
-  const others = pool.filter(w => w.id !== word.id && !used.has(String(w.headword).toLowerCase()) &&
-    !(forms && forms.related(head, w.headword)))
-  const far = zh => !!zh && zh !== answerZh && !zh.includes(answerZh) && !answerZh.includes(zh)
-  const looks = others
-    .filter(w => far(glossOf(w)))
-    .map(w => {
-      const h = String(w.headword).toLowerCase()
-      let sc = editDistance(h, head)
-      if (h[0] === head[0]) sc -= 1.5
-      sc += Math.abs(h.length - head.length) * 0.4
-      return { w, sc }
-    })
-    .sort((a, b) => a.sc - b.sc)
+  const looks = pool.map(w => {
+    const h = String(w.headword).toLowerCase()
+    let sc = editDistance(h, head)
+    if (h[0] === head[0]) sc -= 1.5
+    sc += Math.abs(h.length - head.length) * 0.4
+    return { w, sc }
+  }).sort((a, b) => a.sc - b.sc)
   const near = looks.filter(x => x.sc <= Math.max(2.5, head.length * 0.45)).slice(0, 5)
-  if (near.length) { const pickd = shuffle(near, seed + 7)[0]; push(pickd.w.headword, pickd.w.id, 'look') }
-
-  // 3. fill with the answer's own part of speech, another meaning
-  const samePos = shuffle(others.filter(w => far(glossOf(w)) && posOf(w) === pos), seed + 11)
-  for (const w of samePos) push(w.headword, w.id, 'other')
-  for (const { w } of looks) push(w.headword, w.id, 'other')
-
+  if (near.length) push(shuffle(near, seed + 7)[0].w, 'look')
+  for (const w of shuffle(pool.filter(w => posOf(w) === pos), seed + 11)) push(w, 'other')
+  for (const { w } of looks) push(w, 'other')
   return shuffle([{ id: word.id, text: head, correct: true, rel: 'answer' }, ...out], seed * 13 + 5)
+}
+
+/**
+ * v9 — options for the same gap, told apart by part of speech: the word and
+ * up to `n - 1` of its relatives (decide / decision / decisive).
+ *
+ * @param {Array<{ w:string, pos:string, id:number|null }>} kin  relatives the gap does not take (lib/tasks.js kinFor)
+ */
+export function familyOptions (word, kin, seed = 1, n = 4) {
+  // relatives the learner can look up first
+  const some = shuffle(kin, seed + 3).sort((a, b) => (b.id != null) - (a.id != null)).slice(0, n - 1)
+  return shuffle([
+    { id: word.id, text: String(word.headword).toLowerCase(), correct: true, rel: 'answer' },
+    ...some.map(m => ({ id: m.id ?? null, text: m.w, correct: false, rel: 'family' }))
+  ], seed * 13 + 5)
 }
 
 const DECOYS = 'etaoinsrhlcdmup'
@@ -284,15 +258,9 @@ export function letterTiles (headword, seed = 1, decoys = 2) {
   return scramble([...letters, ...extra].map((ch, i) => ({ ch, key: `${ch}${i}` })), seed + 17, t => t.ch)
 }
 
-/** Strip punctuation/case for comparing a typed answer to the target. */
-export function sameWord (a, b) {
-  const norm = s => String(s || '').toLowerCase().replace(/[^a-z']/g, '')
-  return norm(a) === norm(b) && norm(a).length > 0
-}
-
 /**
- * Pairs for the matching game: up to n words with a picture or gloss, no two
- * sharing a picture or gloss on the left side.
+ * Pairs for the matching game: up to n words with a gloss, no two with the same
+ * gloss or the same picture (then the two mean nearly the same thing).
  */
 export function matchPairs (words, seed = 1, n = 5) {
   const usedL = new Set()
@@ -306,7 +274,7 @@ export function matchPairs (words, seed = 1, n = 5) {
     if (usedL.has(pic) || usedL.has(zh) || usedL.has(key)) continue
     if (pic) usedL.add(pic)
     usedL.add(zh)
-    out.push({ id: w.id, left: { pic, zh }, right: w.headword })
+    out.push({ id: w.id, left: { zh }, right: w.headword })
   }
   return out
 }

@@ -78,9 +78,11 @@ const geo = computed(() => {
   position: absolute; left: 50%; top: calc((1 - var(--lv)) * 100%); width: calc(var(--chord) * 100% - 1px); height: calc(var(--band) * 100%); min-height: 3px;
   transform: translate(-50%, -50%); border-radius: 50%;
   background: linear-gradient(to bottom, #FEFBF2 0, #FEFBF2 10%, #D0C4A2 22%, #D0C4A2 62%, #FDFCED 74%, #D6D4A5 84%, #FDFCED 92%, #FDFCED 100%);
+  /* (it rises with the water under it) */
+  transition: top 0.9s cubic-bezier(0.3, 1.2, 0.4, 1), width 0.9s cubic-bezier(0.3, 1.2, 0.4, 1);
   animation: sway 5s ease-in-out infinite;
 }
 .bowl__label { position: relative; z-index: 1; display: grid; place-items: center; text-align: center; line-height: 1.05; color: var(--ink); text-shadow: 0 0 4px rgba(255, 253, 245, 0.95), 0 0 1px rgba(255, 253, 245, 0.9); }
 @keyframes sway { 0%, 100% { transform: translate(-50%, -50%) rotate(-1.2deg); } 50% { transform: translate(-50%, -50%) rotate(1.2deg); } }
-@media (prefers-reduced-motion: reduce) { .bowl__surface { animation: none; } .bowl__water { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .bowl__surface { animation: none; transition: none; } .bowl__water { transition: none; } }
 </style>

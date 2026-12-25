@@ -60,17 +60,6 @@ export const STAGE_UNLOCK_RATIO = 0.8
  */
 export const WORDS_PER_PHASE = 1500
 
-/**
- * How long a day should take, in minutes.
- *
- * The five fixed phases converge on roughly an hour once the review queue
- * fills, but on day 2 — with an empty deck — the same five phases took 24
- * minutes, less than half the time the learner had set aside. A fixed phase
- * list cannot be right at both ends. The listening phase therefore sizes
- * itself to whatever the rest of the day did not use.
- */
-export const DEFAULT_DAILY_MINUTES = 60
-
 export const DEFAULT_SETTINGS = Object.freeze({
   // 8/day finishes 1,500 words in about six months and keeps the review queue
   // convergent. 20/day - what both learners had set - does not.
@@ -96,15 +85,16 @@ export const DEFAULT_SETTINGS = Object.freeze({
   geminiModel: 'gemini-1.5-flash',
   showIntervalHints: true,
   grammarPerDay: 1,
-  dailyMinutes: DEFAULT_DAILY_MINUTES,
   // Highest NGSL rank this phase covers. 0 means "no ceiling", which is what
   // an account that has not been placed yet gets.
   targetWords: 0,
-  // v7: Saturday and Sunday have no timetable, only one paper for the week;
-  // v7.1: Friday too (lib/exam.js). Off = seven ordinary days a week. The
-  // name stays: it is the key the learners' settings rows already carry.
-  weekendExam: true,
-  // results of past papers, newest last (lib/exam.js addExam); synced with the
-  // rest of the settings so the growth chart is the same on every device
-  exams: []
+  // v9: what the learner has done rather than set. Here because these are synced; two copies are merged key by key
+  // (lib/settingsMerge.js), so neither a late save nor a tab still running v8 can move them back.
+  rounds: [],                          // finished papers, one row each (lib/round.js)
+  exams: [],                           // the weekly papers of v7 and v8: shown in 統計, never added to
+  turns: { lesson: 0, read: 0 },       // how many turns 今日一課 and 讀・看・說 have taken (lib/day.js)
+  listen: { lv: 1, at: 0, log: [], seen: {} },   // the listening ladder
+  paperLater: 0,                       // the round whose paper was put off with 今天先照常練習
+  news: 0,                             // the version whose 「這次改了什麼」 has been read (lib/news.js)
+  wipedAt: 0                           // when the progress was last cleared (清空進度)
 })

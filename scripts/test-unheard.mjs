@@ -11,13 +11,15 @@
  * Chromium's test build cannot decode AAC, so every request under /audio/ is answered here: a short WAV
  * (sound works), an error after `ms` (will not load), or nothing at all (hangs).
  *
+ * (a) to (e) are played in the round of words and sentences, the practice at /listen-round.
+ *
  *   (a) every recording fails      banner, pass-over, 0 of 0, no error rows, no Gemini speech request
  *   (b) the clip is still loading   an answer is passed over, not marked (also: play again, answer at once)
  *   (c) the fetch hangs             "still on its way" within ~2 s, given up as not loaded within ~9 s
- *   (d) a double tap                on the skip button or an option: ONE item passed, the period stays open
+ *   (d) a double tap                on the skip button or an option: ONE item passed, the station is not ticked
  *   (e) sound works                 every answer IS marked: mid-clip, after a replay, autoplay off, 應答
  *   (f) Review, 聽音選義            void: the cards stay due, nothing is graded
- *   (g) the weekend paper           void is recorded, the paper resumes after it, the score leaves it out
+ *   (g) the paper of a round        void is recorded, the paper resumes after it, the score leaves it out
  */
 import http from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -33,8 +35,8 @@ const BASE = '/ngsl-learner/'
 const PORT = Number(process.env.PORT || 4183)
 const URL0 = `http://127.0.0.1:${PORT}${BASE}`
 const DAY = 86400000; const iso = t => new Date(t).toISOString()
-const MON = new Date(2026, 11, 7, 9, 0, 0).getTime()    // a class day
-const FRI = new Date(2026, 11, 11, 9, 0, 0).getTime()   // the paper
+const TODAY = new Date(2026, 11, 7, 9, 0, 0).getTime()
+const dayOf = t => new Date(t).toLocaleDateString('sv')
 const USER = '11111111-2222-3333-4444-555555555555'
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1'
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -76,8 +78,14 @@ const deck = (start, { count, due, rung = () => 1 }) => wordIds.slice(20, 20 + c
   last_reviewed_at: iso(start - 3 * DAY), introduced_at: iso(start - 30 * DAY - i * 60000), updated_at: iso(start)
 }))
 
-async function open ({ start, cards }) {
-  const db = { card_progress: cards, daily_log: [], user_settings: [{ user_id: USER, payload: { geminiKey: 'stub-key', newPerDay: 6, reviewCap: 24, dailyMinutes: 40 } }], grammar_progress: [], error_log: [], review_log: [] }
+/** @param {number} [o.points]  points of the round so far (250: its paper is ready) */
+async function open ({ start = TODAY, cards, points = 0 }) {
+  const db = {
+    card_progress: cards,
+    daily_log: points ? [{ user_id: USER, day: dayOf(start - DAY), new_count: 0, review_count: points, correct_count: points, total_count: points + 40, grammar_correct: 0, grammar_total: 0, article_done: false, article_correct: 0, article_total: 0, seconds: 1800, completed: true }] : [],
+    user_settings: [{ user_id: USER, payload: { geminiKey: 'stub-key', newPerDay: 6, reviewCap: 24, dailyMinutes: 40, rounds: [{ id: `${dayOf(start - 9 * DAY)}T000000`, n: 0, day: dayOf(start - 9 * DAY), p0: 0, carry: 0 }] } }],
+    grammar_progress: [], error_log: [], review_log: []
+  }
   const KEYS = { card_progress: ['word_id'], daily_log: ['day'], user_settings: ['user_id'] }
   const audio = { mode: 'wav', ms: 0, hung: [], busy: 0 }   // wav | fail | hang; busy: requests not answered yet
   const ai = { tts: 0, tutor: 0 }
@@ -85,8 +93,8 @@ async function open ({ start, cards }) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: UA })
   await ctx.addInitScript(() => {
     window.__ttsTrace = []   // lib/audioTts.js adds an entry each time a clip is about to sound
-    // where the learner is: "3/10", whether a period's end (or the paper's section page) is up, and the route
-    window.__where = () => `${(document.querySelector('.shead__count')?.innerText || '').replace(/\s+/g, '')}|${document.querySelector('.res__title, .sum, .ex__result, .ex__sec') ? 'end' : ''}|${location.hash}`
+    // where the learner is: "3/10", whether a station's end (or the paper's) is up, and the route
+    window.__where = () => `${(document.querySelector('.shead__count')?.innerText || '').replace(/\s+/g, '')}|${document.querySelector('.res__title, .sum, .ex__result') ? 'end' : ''}|${location.hash}`
   })
   // no service worker, no update check: the page under test is the build on disk
   for (const [glob, status] of [['**/registerSW.js', 200], ['**/sw.js', 404], ['**/version.json*', 404]]) await ctx.route(glob, r => r.fulfill({ status, contentType: 'text/javascript', body: '' }))
@@ -157,19 +165,24 @@ const where = page => page.evaluate(() => window.__where())
 const at = async page => Number((await where(page)).split('/')[0])
 const totalOf = async page => Number((await where(page)).split('|')[0].split('/')[1])
 const moved = (page, from, timeout = 3000) => page.waitForFunction(f => window.__where() !== f, from, { timeout }).then(() => true, () => false)
-const sounding = (page, k) => page.waitForFunction(k => window.__ttsTrace.length >= k, k, { timeout: 6000 }).then(() => true, () => false)
+/** Taps are taken again: not for a moment after an item has come up under the finger (lib/tapGuard.js). */
+const free = page => page.waitForFunction(() => Date.now() >= (window.__tapsHeld || 0), null, { timeout: 3000 }).then(() => true, () => false)
+/** The k-th clip sounds, and an answer would be taken. */
+const sounding = async (page, k) => await page.waitForFunction(k => window.__ttsTrace.length >= k, k, { timeout: 6000 }).then(() => true, () => false) && free(page)
 const plays = page => page.evaluate(() => window.__ttsTrace.length)
 const muted = (page, text = '沒有播出來', sel = '.lis__mute') => page.locator(sel, { hasText: text })
 const store = page => page.evaluate(() => {
   const p = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
   const s = p._s.get('session'); const g = p._s.get('progress'); const st = p._s.get('settings')
-  return { listen: s.listenResult, doneListen: s.isDone('listen'), doneReview: s.isDone('review'), due: g.dueCards.length, open: g.errors.length, answered: g.today.total_count || 0, exam: (st.state.exams || []).at(-1) || null }
+  // the round's score is on its last screen and nowhere else: 「聽力練習完成，答對 3 / 15」
+  const score = (document.querySelector('.res__title')?.innerText.match(/(\d+)\s*\/\s*(\d+)/) || []).slice(1).map(Number)
+  return { right: score[0] ?? null, total: score[1] ?? null, doneListen: s.isDone('listen'), due: g.dueCards.length, open: g.errors.length, answered: g.today.total_count || 0, paper: (st.state.rounds || []).findLast(r => r.n >= 1) || null }
 })
 const setAutoPlay = (page, v) => page.evaluate(v => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('settings').set({ autoPlayAudio: v }), v)
-/** Open today's listening period on its first screen; returns its 開始 button. */
+/** Open the round of words and sentences on its first screen; returns its 開始 button. */
 async function listenIntro (page) {
   await page.goto(URL0 + '#/')
-  await page.goto(URL0 + '#/listen?phase=1')
+  await page.goto(URL0 + '#/listen-round')
   const go = page.locator('main.lis > .btn--primary')
   await seen(go)
   return go
@@ -187,10 +200,10 @@ async function part (name, fn) {
 const upTo = n => Array.from({ length: n }, (_, i) => i + 1).join()
 
 try {
-  /* ================= recordings that will not load (Monday) ================= */
+  /* ================= recordings that will not load ================= */
   {
     const DUE = 6
-    const { page, ctx, db, ai, audio, errors } = await open({ start: MON, cards: deck(MON, { count: 60, due: DUE }) })
+    const { page, ctx, db, ai, audio, errors } = await open({ cards: deck(TODAY, { count: 60, due: DUE }) })
 
     await part('(a)', async () => {   // every recording fails, 0.3 s after it is asked for
       audio.mode = 'fail'; audio.ms = 300
@@ -207,7 +220,7 @@ try {
         if (!(await moved(page, from))) break
       }
       const s = (await seen(page.locator('.res__title'), 3000)) ? await store(page) : {}
-      ok('(a) every item can be passed over, and the round ends 0 of 0', /0\s*\/\s*0/.test(await page.locator('.res__title').innerText().catch(() => '')) && s.listen?.total === 0 && s.listen?.correct === 0, JSON.stringify(s.listen))
+      ok('(a) every item can be passed over, and the round ends 0 of 0', s.total === 0 && s.right === 0, `${s.right} / ${s.total}`)
       ok('(a) … saying how many had no sound', (await page.locator('.res__passed').innerText().catch(() => '')).includes(String(total)))
       ok('(a) no error rows, and nothing asked of Gemini for a text that has a recording', s.open === 0 && db.error_log.length === 0 && ai.tts === 0, `open ${s.open}, rows ${db.error_log.length}, speech requests ${ai.tts}`)
     })
@@ -260,57 +273,59 @@ try {
       }
       const s = (await seen(page.locator('.res__title'), 3000)) ? await store(page) : {}
       ok('(d) a double tap, on an option or on the skip button, passes ONE item over', met.join() === upTo(total), `items met: ${met.join()}`)
-      ok('(d) … the next item is not answered and the period is not closed', s.listen?.total === 0 && s.open === 0 && s.doneListen === false && (await where(page)).includes('#/listen'), JSON.stringify(s))
+      ok('(d) … the next item is not answered, the screen stays and the station is not ticked', s.total === 0 && s.open === 0 && s.doneListen === false && (await where(page)).includes('#/listen'), JSON.stringify(s))
     })
 
-    await part('(f)', async () => {   // Review: every due word is on the 聽音選義 rung
+    await part('(f)', async () => {   // 複習: every due word is asked by ear, several on a screen
       audio.mode = 'fail'; audio.ms = 300
       await page.goto(URL0 + '#/')
       await page.goto(URL0 + '#/review')
       const met = []; let sheet = false
       for (let k = 1; k <= DUE; k++) {
-        if (!(await seen(muted(page, '沒有播出來', '.wg--listen .wg__mute')))) break
-        met.push(await at(page))
-        const from = await where(page)
-        if (k % 3 === 1) await page.locator('.wg__grid .opt').first().click()
-        else if (k % 3 === 2) await page.locator('.wg__mute button').dblclick({ delay: 120 })
-        else await page.locator('.wg__idk').click()
-        if (!(await moved(page, from))) break
+        if (!(await seen(muted(page, '沒有聲音', '.mg__row--now'), 8000))) break
+        const now = await page.locator('.mg').getAttribute('data-ref')
+        met.push(now)
+        // a meaning tapped all the same, or 先跳過, twice in quick succession
+        await (k % 2 ? page.locator('.mg .opt:enabled').first() : page.locator('.mg__row--now [data-act="skip"]')).dblclick({ delay: 120 })
+        if (!(await page.waitForFunction(was => document.querySelector('.mg')?.dataset.ref !== was, now, { timeout: 4000 }).then(() => true, () => false))) break
         sheet = sheet || await page.locator('.as').isVisible()
       }
-      const s = (await seen(page.locator('.sum'), 3000)) ? await store(page) : {}
-      ok('(f) Review, 聽音選義 with no sound: an answer, a double tap on skip and 不知道 each pass ONE task over', met.join() === upTo(DUE) && !sheet, `tasks met: ${met.join()}, a sheet opened: ${sheet}`)
+      const over = page.locator('[data-screen="review"][data-step="page"]')
+      const s = (await seen(over, 4000)) ? await store(page) : {}
+      ok('(f) 複習 by ear with no sound: an answer and a double tap on 先跳過 each pass ONE word over', met.length === DUE && new Set(met).size === DUE && !sheet, `words met: ${met.join()}, a sheet opened: ${sheet}`)
       ok('(f) … nothing is graded: the cards stay due, no review, no error row, no tutor request', s.due === DUE && s.answered === 0 && s.open === 0 && db.review_log.length === 0 && ai.tutor === 0, JSON.stringify(s))
-      ok('(f) … and the summary says so instead of a percentage', (await page.locator('.sum').innerText().catch(() => '')).includes('沒有計分'))
+      ok('(f) … and the page after the set says so', (await over.innerText().catch(() => '')).includes(`有 ${DUE} 個字的聲音沒播出來，沒有計分`), await over.innerText().catch(() => ''))
     })
     ok('no page error with the recordings failing', errors.length === 0, errors.join(' | '))
     await ctx.close()
   }
 
-  /* ================= sound works (Monday) ================= */
+  /* ================= sound works ================= */
   {
-    const { page, ctx, errors } = await open({ start: MON, cards: deck(MON, { count: 60, due: 6 }) })
+    const { page, ctx, errors } = await open({ cards: deck(TODAY, { count: 60, due: 6 }) })
     await part('(e)', async () => {
       await (await listenIntro(page)).click()
       const total = await totalOf(page)
-      let banner = false
+      let banner = false; let words = 0; let missed = 0
+      /** The answer sheet is up: the answer was marked. */
+      const wasMarked = async () => { const up = await seen(page.locator('.as'), 2000); words++; if (await page.locator('.as--wrong').isVisible()) missed++; return up }
       // item 1: the answer comes while the clip is sounding
       await sounding(page, 1)
       await page.locator('.opt').first().click()
-      const midClip = await seen(page.locator('.as'), 2000)
+      const midClip = await wasMarked()
       // item 2: heard, played again, answered in the same breath
       await page.locator('.as__next').click()
       await sounding(page, 2)
       await page.locator('.player__big').click()
       await page.locator('.opt').first().click()
-      const afterReplay = await seen(page.locator('.as'), 2000)
+      const afterReplay = await wasMarked()
       // item 3: autoplay off and never played — the learner's own choice, and it is marked
       await setAutoPlay(page, false)
       let k = await plays(page)
       await page.locator('.as__next').click()
-      await seen(page.locator('.opt:not([disabled])'))
+      await seen(page.locator('.opt:not([disabled])')); await free(page)
       await page.locator('.opt').first().click()
-      const neverPlayed = await seen(page.locator('.as'), 2000) && await plays(page) === k
+      const neverPlayed = await wasMarked() && await plays(page) === k
       ok('(e) sound working: an answer is marked mid-clip, right after a replay, and with autoplay off', midClip && afterReplay && neverPlayed, `mid-clip ${midClip}, after a replay ${afterReplay}, never played ${neverPlayed}`)
       await setAutoPlay(page, true)
       // the rest of the words and sentences, each answered as its clip begins
@@ -323,7 +338,7 @@ try {
         await sounding(page, k + 1)
         banner = banner || await page.locator('.lis__mute').isVisible()
         if (await page.locator('.lis__input').isVisible()) { await page.locator('.lis__input').fill('zzz'); await page.locator('button:has-text("檢查")').click() } else await page.locator('.opt').first().click()
-        marked = marked && await seen(page.locator('.as'), 2000)
+        marked = await wasMarked() && marked
       }
       // 應答: the question is heard (it is still sounding), no response is played, one is picked
       let part2 = 0
@@ -339,51 +354,56 @@ try {
         await page.locator('.tx__next').click()
       }
       const s = (await seen(page.locator('.res__title'), 3000)) ? await store(page) : {}
-      ok('(e) … 應答 picked after hearing only the question is marked', part2 > 0 && part2 === s.listen?.part2?.total, `${part2} of ${s.listen?.part2?.total}`)
-      ok('(e) … the round is scored in full: nothing passed over, no banner', marked && !banner && s.listen?.total === total && !(await page.locator('.res__passed').isVisible()), JSON.stringify(s.listen))
-      ok('(e) … and a miss that WAS heard leaves its row', s.open > 0 && s.open === s.listen?.words?.total - s.listen?.words?.correct, `open rows ${s.open}, words ${JSON.stringify(s.listen?.words)}`)
+      ok('(e) … 應答 picked after hearing only the question is marked', part2 > 0 && part2 === total - words, `${part2} of ${total - words}`)
+      ok('(e) … the round is scored in full: nothing passed over, no banner', marked && !banner && s.total === total && !(await page.locator('.res__passed').isVisible()), `${s.right} / ${s.total}, of ${total}`)
+      ok('(e) … and a miss that WAS heard leaves its row', missed > 0 && s.open === missed, `open rows ${s.open}, missed ${missed}`)
     })
     ok('no page error with sound working', errors.length === 0, errors.join(' | '))
     await ctx.close()
   }
 
-  /* ================= the weekend paper (Friday) ================= */
+  /* ================= the paper of a full round ================= */
   {
-    const { page, ctx, ai, audio, errors } = await open({ start: FRI, cards: deck(FRI, { count: 150, due: 14, rung: i => i % 5 }) })
+    const { page, ctx, ai, audio, errors } = await open({ cards: deck(TODAY, { count: 150, due: 14, rung: i => i % 5 }), points: 250 })
     await part('(g)', async () => {
-      const run = () => page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('ngsl.exam')); try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } })
+      const run = () => page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('ngsl.paper')); try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } })
+      const given = async n => { for (let t = 0; t < 40; t++) { const r = await run(); if (!r || r.answers.length > n) return true; await sleep(50) } return false }
       audio.mode = 'fail'; audio.ms = 300
       await page.goto(URL0 + '#/exam')
-      await page.locator('.btn--primary').first().click()     // 開始作答
-      await seen(page.locator('.ex__sec'))
-      await page.locator('.btn--primary').first().click()     // 第一部分：開始
-      await seen(page.locator('.wg'))
-      const paper = (await run())?.paper
-      const nListen = paper?.sections.find(x => x.key === 'listen')?.items.length || 0
-      const nVocab = paper?.sections.find(x => x.key === 'vocab')?.items.length || 0
-      // every listening item but the last has no sound: left by its own button, by 跳過, by an answer
-      let voided = 0
-      for (let i = 1; i < nListen; i++) {
-        if (!(await seen(muted(page, '沒有播出來', '.wg__mute')))) break
-        if (i === nListen - 1) { audio.mode = 'wav'; audio.ms = 0 }   // the last one will be heard
-        const choice = page.locator('.wg__grid .opt').first()
-        if (await press(page, i % 3 === 1 ? '.wg__mute button' : i % 3 === 2 || !(await choice.isVisible()) ? '.wg__idk' : '.wg__grid .opt')) voided++
-        if (i === 3) {
+      await page.locator('[data-next]').first().click()      // 開始作答
+      await seen(page.locator('[data-q]'))
+      const items = (await run())?.items || []
+      const toHear = items.map((it, i) => (it.type === 'listen' ? i : -1)).filter(i => i >= 0)
+      // nothing can be heard but the last listening item: each is left by its own button; the words are skipped
+      let voided = 0; let resumed = null; let words = 0; let heard = false
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i]
+        // a word that is played and not shown (heard, or spelled from its sound): its banner comes with the failed clip
+        if (it.type === 'word' && await page.locator('.wg--listen, .wg--chunk, .wg--spell').isVisible()) await seen(page.locator('.wg__mute'), 5000)
+        if (it.type === 'listen' && i === toHear.at(-1)) {
+          heard = await seen(page.locator('[data-q="listen"] [data-opt]:not([disabled])'))
+          await press(page, '[data-q="listen"] [data-opt]')
+        } else if (it.type === 'listen') {
+          ok(`(g) the paper: item ${i + 1}, unheard, takes no answer`, !(await page.locator('[data-q="listen"] [data-opt]:not([disabled])').count()))
+          if (i === toHear.at(-2)) { await seen(page.locator('.plis__skip')); audio.mode = 'wav'; audio.ms = 0 }   // the last one will be heard
+          voided++
+          await press(page, '.plis__skip')
+        } else if (await page.locator('.wg__mute').isVisible()) { voided++; await press(page, '.wg__mute button') } else { words++; await press(page, '.wg__idk, .wg__skip') }
+        if (!(await given(i))) break
+        if (i === toHear[1]) {
           const answers = (await run())?.answers || []
           await page.goto(URL0 + '#/')
           await page.reload()
           await loaded(page)
           await page.goto(URL0 + '#/exam')
-          ok('(g) the paper: an unheard item is recorded void, and coming back resumes after it', answers.length === 3 && answers.every(a => a.void && !a.correct) && await seen(page.locator('.wg')) && await at(page) === 4, `answers ${JSON.stringify(answers)}, back at ${await where(page)}`)
+          resumed = answers.length === i + 1 && answers[i].void && !answers[i].correct && await seen(page.locator('[data-q="listen"]')) && await at(page) === i + 2
+          ok('(g) an unheard item is recorded void, and coming back resumes after it', resumed, `${answers.length} answers, the last ${JSON.stringify(answers.at(-1))}, back at ${await where(page)}`)
         }
       }
-      // the last listening item is heard and skipped: a miss, not a void
-      const heard = await sounding(page, 1) && await press(page, '.wg__idk')
-      await page.locator('.btn--primary').first().click()     // 第二部分：繼續
-      for (let i = 0; i < nVocab + 2 && !(await page.locator('.ex__result').isVisible()); i++) { if (!(await press(page, '.wg__idk'))) break }
-      const s = (await seen(page.locator('.ex__result'), 3000)) ? await store(page) : {}
-      ok('(g) … the score leaves the void items out: 聽力 0 of 1, 字彙 0 of all', voided === nListen - 1 && heard && s.exam?.s?.listen?.join() === '0,1' && s.exam?.s?.vocab?.join() === `0,${nVocab}`, `voided ${voided} of ${nListen}, kept ${JSON.stringify(s.exam?.s)}`)
-      ok('(g) … no void item was a review, and the paper asks nothing of the tutor', s.answered === nVocab + 1 && ai.tutor === 0, `answers graded ${s.answered}, expected ${nVocab + 1}; tutor requests ${ai.tutor}`)
+      const s = (await seen(page.locator('[data-screen="exam"][data-step="result"]'), 3000)) ? await store(page) : {}
+      const asked = Object.values(s.paper?.s || {}).reduce((a, x) => a + x[1], 0)
+      ok('(g) … the score leaves the void items out: 聽力 of 1', toHear.length === 4 && heard && voided >= 3 && s.paper?.s?.listen?.[1] === 1 && asked === items.length - voided, `${voided} void of ${items.length}, heard ${heard}, kept ${JSON.stringify(s.paper?.s)}`)
+      ok('(g) … no void item was a review, and the paper asks nothing of the tutor', s.answered === words && ai.tutor === 0, `answers graded ${s.answered}, words answered ${words}; tutor requests ${ai.tutor}`)
     })
     ok('no page error in the paper', errors.length === 0, errors.join(' | '))
     await ctx.close()

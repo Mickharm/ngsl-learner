@@ -1,6 +1,9 @@
 /**
  * Picture layer — one emoji per NGSL headword that has an honest picture.
  *
+ * v9: nothing shows them any more. They tell which two words are the same thing to a learner, so that the two are
+ * never offered side by side (lib/game.js).
+ *
  * Why emoji and not photos: they render natively on the learner's iPhone,
  * cost zero bytes, work offline, and never need an API key. Dual coding
  * (Paivio) only helps when the picture actually depicts the word, so this

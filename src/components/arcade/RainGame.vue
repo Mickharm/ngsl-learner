@@ -4,7 +4,7 @@ import { useAuth } from '@/stores/auth'
 import { useSettings } from '@/stores/settings'
 import { useGamePool } from '@/composables/useGamePool'
 import { meaningOptions, glossOf } from '@/lib/game'
-import { readBest, saveBest, rainPoints, rainDuration, dealDeck, QUEST_GOAL } from '@/lib/arcade'
+import { readBest, saveBest, rainPoints, rainDuration, dealDeck } from '@/lib/arcade'
 import { speak } from '@/lib/tts'
 import { sfx, buzz } from '@/lib/sfx'
 import GameShell from './GameShell.vue'
@@ -13,7 +13,7 @@ import AudioButton from '@/components/AudioButton.vue'
 /**
  * 單字雨 — an English word falls; tap its meaning before it lands.
  * Speed rises with every word, streaks multiply points, three misses end
- * the run. In the quest the round is 15 words, today's first.
+ * the run.
  *
  * v4: the fall is a transform written straight to the element each frame
  * (no Vue re-render per frame — that was the stutter on phones), and a miss
@@ -21,7 +21,7 @@ import AudioButton from '@/components/AudioButton.vue'
  */
 const auth = useAuth()
 const settings = useSettings()
-const { pool, todayIds, inPhase } = useGamePool(12)
+const { pool } = useGamePool(12)
 
 const deck = ref([])
 const n = ref(0)
@@ -34,12 +34,10 @@ const over = ref(false)
 const newBest = ref(false)
 const best = ref(readBest(auth.userId).rain ?? null)
 const missed = ref([])
-const answered = ref(0)
 const sky = ref(null)
 const drop = ref(null)
 let raf = 0, t0 = 0, dur = 7000, travel = 300, progress = 0, nextTimer = 0
 
-const goal = computed(() => inPhase.value ? QUEST_GOAL.rain : null)
 const word = computed(() => deck.value[n.value % Math.max(1, deck.value.length)] || null)
 // the pool as it was when the round started: it is live (the day's words change
 // on the minute clock), and the choices used to change under a falling word (v7.0.5)
@@ -71,7 +69,6 @@ function miss () {
   phase.value = 'miss'
   combo.value = 0
   lives.value--
-  answered.value++
   sfx('bad'); buzz(60)
   if (word.value && !missed.value.some(w => w.id === word.value.id)) missed.value.push(word.value)
   if (word.value) speak(word.value.headword, { rate: settings.state.ttsRate, voiceURI: settings.state.ttsVoiceURI })
@@ -84,7 +81,6 @@ function pick (o) {
     cancelAnimationFrame(raf)
     phase.value = 'hit'
     combo.value++
-    answered.value++
     score.value += rainPoints(dur * (1 - progress), dur, combo.value)
     sfx(combo.value % 5 === 0 ? 'combo' : 'good')
     nextTimer = setTimeout(advance, 420)
@@ -94,7 +90,7 @@ function pick (o) {
 }
 
 function advance () {
-  if (lives.value <= 0 || (goal.value && answered.value >= goal.value)) return finish()
+  if (lives.value <= 0) return finish()
   n.value++
   spawn()
 }
@@ -112,8 +108,8 @@ const stars = computed(() => score.value >= 400 ? 3 : score.value >= 180 ? 2 : s
 function start () {
   clearTimeout(nextTimer); cancelAnimationFrame(raf)
   roundPool.value = pool.value.slice()
-  deck.value = dealDeck(roundPool.value, inPhase.value ? todayIds.value : null)
-  n.value = 0; lives.value = 3; score.value = 0; combo.value = 0; answered.value = 0
+  deck.value = dealDeck(roundPool.value)
+  n.value = 0; lives.value = 3; score.value = 0; combo.value = 0
   missed.value = []; over.value = false; newBest.value = false
   spawn()
 }
@@ -125,8 +121,7 @@ onUnmounted(() => { cancelAnimationFrame(raf); clearTimeout(nextTimer) })
 <template>
   <GameShell
     title="單字雨" :over="over" :score="score" :lives="lives" :combo="combo"
-    :best="best" :new-best="newBest" :stars="stars" :missed="missed"
-    :goal="goal ? { done: answered, total: goal } : null" @again="start"
+    :best="best" :new-best="newBest" :stars="stars" :missed="missed" @again="start"
   >
     <div ref="sky" class="sky" :class="`sky--${phase}`">
       <div v-if="word" ref="drop" class="drop">

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { PX, loadArt, makeWorld, makeStage } from '@/lib/pixelWorld'
+import { sceneGround } from '@/lib/chrome'
 
 /**
  * The place behind the app: a pixel Kyoto in autumn (v8: painted layers and
@@ -51,35 +52,32 @@ const probe = ref(null)
 let eWorld = null; let eStage = null
 let raf = 0; let timer = 0; let running = false; let ready = false
 let last = 0; let T = 0; let frame = 0; let sky = null
-let w0 = 0; let h0 = 0; let ro = null
+let w0 = 0; let h0 = 0; let g0 = 0; let ro = null
 
-/**
- * v8.0: the ink of the home screen's date and title, by how light the sky is
- * behind them (relative luminance of pixelWorld's p.head): light lettering
- * under a night sky (and a dark dawn or late dusk), the full dark ink when
- * the sky is mid-grey (dusk) — where the date's softer grey would not read.
- */
-const lum = (c) => c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0)
-const skyInk = (p) => { if (p.night > 0.45) return 'night'; const L = lum(p.head || p.top); return L < 0.2 ? 'night' : L < 0.45 ? 'dusk' : '' }
 const reduce = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const hashHour = () => { const m = /[#&?]t=([\d.]+)/.exec(location.hash); return m ? Number(m[1]) : null }   // #t=18.2 pins the hour (for screenshots)
 const hour = () => { const f = hashHour(); if (f !== null) return f; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600 }
 const parallax = () => { const max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? Math.max(0, Math.min(1, scrollY / max)) : 0 }
 const safeTop = () => probe.value?.offsetHeight || 0
 /**
- * Where the scene starts (pt): under the status bar, and on a short screen up
- * to 60 pt higher — by the same amount the home screen's title area shrinks
- * (DashboardView .hero__sky), so the deer stay just above the first card.
+ * Where the scene starts (pt): under the status bar, and higher when the page's first card stands higher than the
+ * picture was made for — on a short screen, and v9 on a home page with five stations under its card, which says
+ * where that is (lib/chrome.js sceneGround). Then the deer stand just above the card's edge.
  */
-const sceneTop = (h) => safeTop() + Math.max(-60, Math.min(0, (h - 844) / 2))
+const DEER_FEET = 305                          // from the scene's own top
+const TITLE = 96                               // how far a page title on the picture reaches down, under the status bar
+const sceneTop = (h) => (sceneGround.value
+  ? Math.min(safeTop(), sceneGround.value - DEER_FEET - 9)
+  : safeTop() + Math.max(-60, Math.min(0, (h - 844) / 2)))
 
 function layout () {
   const el = root.value
   if (!el || !eWorld || !ready) return
   const w = el.clientWidth; const h = el.clientHeight
-  if (!w || !h || (w === w0 && Math.abs(h - h0) < 2)) return
-  w0 = w; h0 = h
-  eWorld.resize(w, h, sceneTop(h), safeTop())
+  if (!w || !h || (w === w0 && Math.abs(h - h0) < 2 && g0 === sceneGround.value)) return
+  w0 = w; h0 = h; g0 = sceneGround.value
+  // (0: a page whose title is on the picture; else there are no words on it, and its branches hang where they were painted)
+  eWorld.resize(w, h, sceneTop(h), safeTop(), sceneGround.value ? 0 : TITLE)
   worldEl.value.style.width = `${worldEl.value.width * PX}px`
   worldEl.value.style.height = `${worldEl.value.height * PX}px`
   eStage.resize(w)
@@ -88,23 +86,11 @@ function layout () {
   sky = null
 }
 
-/**
- * v8.0: what the stage's fog and the moss under it are now (they follow the
- * hour), and whether the sky behind the home screen's title is dark enough
- * for light lettering (:root[data-night], DashboardView).
- */
-let nightNow = null
+/** v8.0: what the stage's fog and the moss under it are now: they follow the hour. */
 function follow () {
-  if (dock.value) {
-    if (eStage.fog) dock.value.style.setProperty('--fog', eStage.fog)
-    if (eStage.moss) dock.value.style.setProperty('--moss', eStage.moss)
-  }
-  const k = sky ? skyInk(sky) : ''
-  if (k !== nightNow) {
-    nightNow = k; const d = document.documentElement.dataset
-    if (k === 'night') d.night = ''; else delete d.night
-    if (k === 'dusk') d.dusk = ''; else delete d.dusk
-  }
+  if (!dock.value) return
+  if (eStage.fog) dock.value.style.setProperty('--fog', eStage.fog)
+  if (eStage.moss) dock.value.style.setProperty('--moss', eStage.moss)
 }
 
 function paint (t) {
@@ -155,11 +141,13 @@ onMounted(() => {
   loadArt().then(() => { if (!eWorld) return; ready = true; layout(); start() })
 })
 onUnmounted(() => {
-  stop(); ro?.disconnect(); eWorld = null; delete document.documentElement.dataset.night; delete document.documentElement.dataset.dusk
+  stop(); ro?.disconnect(); eWorld = null
   document.removeEventListener('visibilitychange', onVis)
   window.removeEventListener('click', onClick)
 })
 watch(() => props.stage, start)
+// the page's card has moved: the picture with it, in the same frame
+watch(sceneGround, () => { if (!ready) return; layout(); paint(T || 2) }, { flush: 'sync' })
 // for checking the picture (screenshots): the stage, so its characters can be posed (makeStage › pose)
 defineExpose({ stage: () => eStage })
 watch(() => props.cheer, n => { if (n && props.stage && eStage) eStage.burst(eStage[props.who] || eStage.him) })
@@ -180,12 +168,14 @@ watch(() => props.cheer, n => { if (n && props.stage && eStage) eStage.burst(eSt
 .px__canvas { display: block; position: absolute; left: 0; top: 0; image-rendering: crisp-edges; image-rendering: pixelated; }
 /* the stage: over the content, under the tab bar. Above it the page fades into
    the paper (--fog), so content is gone before it reaches the characters;
-   under it, its own moss (--moss) carries on behind the tab bar */
-.px__dock { position: fixed; left: 0; right: 0; z-index: 150; height: 161px; pointer-events: none; bottom: calc(max(12px, env(safe-area-inset-bottom, 0px) - 10px) - 12px); transition: opacity 0.35s ease; }
+   under it, its own moss (--moss) carries on behind the tab bar.
+   (v9: it stands on the home indicator's inset like the bar does. It used to rise by only a third of it, and on
+   a phone without a home button the two learners stood behind the bar up to their knees) */
+.px__dock { position: fixed; left: 0; right: 0; z-index: 150; height: 161px; pointer-events: none; bottom: env(safe-area-inset-bottom, 0px); transition: opacity 0.35s ease; }
 .px__dock[data-on="false"] { opacity: 0; visibility: hidden; }
-.px__dock::before { content: ''; position: absolute; left: 0; right: 0; top: -60px; height: 124px; background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--fog, #F4F2EC) 86%, transparent) 30%, var(--fog, #F4F2EC) 46%); }
-/* a short screen: the fog starts lower and is shorter, so the card above the characters stays clear */
-@media (max-height: 700px) { .px__dock::before { top: -24px; height: 88px; } }
-.px__dock::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 2px); height: 60px; background: var(--moss, #8FA344); }
+/* (v9: as low and short on every screen as it was on a short one: the last of the five stations stands right above it) */
+.px__dock::before { content: ''; position: absolute; left: 0; right: 0; top: -14px; height: 78px; background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--fog, #F4F2EC) 86%, transparent) 30%, var(--fog, #F4F2EC) 46%); }
+/* (behind the picture, whose moss goes on for 60 pt under the strip: plain green only where even that ends) */
+.px__dock::after { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: calc(100% - 2px); height: 60px; background: var(--moss, #8FA344); }
 .px__dock canvas { top: 0; }
 </style>

@@ -39,11 +39,15 @@ const ids = new Set()
 for (const s of STORIES) {
   ok(!ids.has(s.id), `duplicate story id ${s.id}`); ids.add(s.id)
   ok(LEVEL_CAP[s.level], `${s.id} has a known level`)
-  ok(s.pages.length >= 4, `${s.id} has at least 4 pages (the sequencing game needs them)`)
-  ok(new Set(s.pages.map(p => p.scene)).size === s.pages.length, `${s.id} scenes are distinct (else sequencing is ambiguous)`)
+  ok(s.pages.length >= 4, `${s.id} has at least 4 blocks`)
   for (const p of s.pages) {
-    ok(p.scene && p.lines.length >= 1, `${s.id} page has a scene and lines`)
-    for (const l of p.lines) ok(l.en && l.zh, `${s.id} every line has English and Chinese`)
+    ok(p.lines.length >= 1, `${s.id} every block has lines`)
+    for (const [i, l] of p.lines.entries()) {
+      ok(l.en && l.zh, `${s.id} every line has English and Chinese`)
+      ok(!l.br || i > 0, `${s.id} a block's first line begins a paragraph anyway: no br (${l.en})`)
+      // the place inside the line is found by its words, in both languages, after its beginning
+      if (l.cut) ok(l.cut.length === 2 && l.en.indexOf(l.cut[0]) > 0 && l.zh.indexOf(l.cut[1]) > 0, `${s.id} cut: both texts are in the line, not at its start (${l.cut})`)
+    }
   }
   ok(s.quiz.length >= 3, `${s.id} has a quiz`)
   for (const q of s.quiz) {
@@ -70,11 +74,11 @@ for (const s of STORIES) {
   const coverage = 1 - hard / total
   ok(coverage >= 0.98, `${s.id} "${s.title}" level ${s.level}: coverage ${(coverage * 100).toFixed(1)}% < 98% — above-level: ${[...hardWords].join(', ')}`)
 
-  // the word-hunt targets must actually appear in the text and be NGSL words
+  // the five words listed at its end must actually appear in the text and be NGSL words
   for (const w of s.words) {
     const id = lookup(w)
-    ok(id || gloss.has(w), `${s.id} target "${w}" is an NGSL word or glossed`)
-    ok(tokens.some(t => lookup(t) === id || t.toLowerCase() === w), `${s.id} target "${w}" appears in the story`)
+    ok(id || gloss.has(w), `${s.id} word "${w}" is an NGSL word or glossed`)
+    ok(tokens.some(t => lookup(t) === id || t.toLowerCase() === w), `${s.id} word "${w}" appears in the story`)
   }
   // glossed words must really be needed (above the cap) and really used
   for (const g of gloss) {

@@ -5,7 +5,8 @@
  *
  * drill types
  *   choice   — TOEIC Part 5 shape: pick the grammatical option
- *   order    — reassemble a scrambled sentence (word-order intuition)
+ *   order    — reassemble a scrambled sentence (word-order intuition). `alt` lists the other orders
+ *              a teacher would accept: without them a learner is told that good English is wrong
  *   correct  — one sentence, one error, find the fix
  */
 
@@ -61,13 +62,13 @@ export default [
     pitfalls: [
       'be + 一般動詞混用：❌ `I am work at ITRI.` → ✅ `I work at ITRI.`',
       '形容詞前多加 be 以外的東西：❌ `The room is very much cold.` → ✅ `The room is very cold.`',
-      '中文「我很忙」的「很」不用翻：❌ `I am very busy.` 沒錯，但 `I am busy.` 就夠了。'
+      '中文「我很忙」的「很」常常不用翻：`I am busy.` 就夠了，`I am very busy.` 是「非常忙」。'
     ],
     drills: [
       { type: 'choice', q: 'The results _____ ready this afternoon.', options: ['is', 'are', 'be', 'am'], answer: 1, explain: 'results 是複數，配 are。' },
       { type: 'choice', q: 'My colleague and I _____ in the same team.', options: ['am', 'is', 'are', 'be'], answer: 2, explain: 'A and I 是複數主詞，用 are。' },
       { type: 'choice', q: 'She _____ not interested in the offer.', options: ['do', 'does', 'is', 'are'], answer: 2, explain: 'interested 是形容詞，要用 be 動詞否定，不是 does not。' },
-      { type: 'order', tokens: ['the', 'office', 'is', 'closed', 'on', 'Sunday'], answer: 'The office is closed on Sunday', zh: '辦公室週日不開。' },
+      { type: 'order', tokens: ['the', 'office', 'is', 'closed', 'on', 'Sunday'], answer: 'The office is closed on Sunday', alt: ['On Sunday the office is closed'], zh: '辦公室週日不開。' },
       { type: 'correct', wrong: 'I am agree with you.', answer: 'I agree with you.', explain: 'agree 本身就是動詞，不需要 be。這是中文「我是同意的」直譯造成的錯誤。' },
       { type: 'correct', wrong: 'He is work in Taipei.', answer: 'He works in Taipei.', explain: 'work 是一般動詞，第三人稱單數加 s，不要 be。' }
     ]
@@ -99,7 +100,7 @@ export default [
       { type: 'choice', q: 'My manager usually _____ the office at seven.', options: ['leave', 'leaves', 'leaving', 'is leave'], answer: 1, explain: 'usually 是頻率副詞，配現在簡單式；My manager 單數，動詞加 s。' },
       { type: 'choice', q: 'They _____ not accept credit cards here.', options: ['do', 'does', 'is', 'are'], answer: 0, explain: 'They 是複數，否定用 do not。' },
       { type: 'choice', q: '_____ this train go to the airport?', options: ['Do', 'Does', 'Is', 'Are'], answer: 1, explain: 'this train 第三人稱單數，疑問句用 Does，後面動詞保持原形 go。' },
-      { type: 'order', tokens: ['he', 'often', 'works', 'on', 'weekends'], answer: 'He often works on weekends', zh: '他常常週末工作。' },
+      { type: 'order', tokens: ['he', 'often', 'works', 'on', 'weekends'], answer: 'He often works on weekends', alt: ['On weekends he often works', 'Often he works on weekends', 'He works on weekends often', 'On weekends he works often', 'He works often on weekends'], zh: '他常常週末工作。' },
       { type: 'correct', wrong: 'She don\'t like spicy food.', answer: 'She doesn\'t like spicy food.', explain: 'She 是第三人稱單數，否定助動詞要用 doesn\'t。' },
       { type: 'correct', wrong: 'Does he has a car?', answer: 'Does he have a car?', explain: 'Does 已經帶了第三人稱資訊，主要動詞回到原形 have。' }
     ]
@@ -128,12 +129,12 @@ export default [
       'was / were 用錯：❌ `They was late.` → ✅ `They were late.`'
     ],
     drills: [
-      { type: 'choice', q: 'She _____ the report before the deadline.', options: ['finish', 'finishes', 'finished', 'finishing'], answer: 2, explain: 'before the deadline 指已發生的過去事件，用過去式 finished。' },
-      { type: 'choice', q: 'I _____ not know about the change.', options: ['do', 'did', 'am', 'was'], answer: 1, explain: '過去的否定用 did not + 原形 know。' },
+      { type: 'choice', q: 'She _____ the report before the deadline.', options: ['finish', 'was finish', 'finished', 'finishing'], answer: 2, explain: '過去式是動詞自己變：finish → finished，前面不加 was；主詞是 She，也不能直接用原形 finish。' },
+      { type: 'choice', q: 'I _____ not know about the change.', options: ['does', 'did', 'am', 'was'], answer: 1, explain: '主詞是 I，不能用 does；過去的否定用 did not + 原形 know。' },
       { type: 'choice', q: 'The flights _____ delayed because of the storm.', options: ['was', 'were', 'did', 'do'], answer: 1, explain: 'flights 複數，be 的過去式用 were。' },
       { type: 'order', tokens: ['we', 'stayed', 'at', 'a', 'small', 'hotel'], answer: 'We stayed at a small hotel', zh: '我們住在一間小旅館。' },
       { type: 'correct', wrong: 'Did she called you yesterday?', answer: 'Did she call you yesterday?', explain: 'Did 已經表示過去，call 要用原形。' },
-      { type: 'correct', wrong: 'Last week I am very busy.', answer: 'Last week I was very busy.', explain: 'Last week 是過去，be 動詞要用 was。' }
+      { type: 'correct', either: true, wrong: 'Last week I am very busy.', answer: 'Last week I was very busy.', explain: 'Last week 是過去，be 動詞要用 was。' }
     ]
   },
 
@@ -161,9 +162,9 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'He gave me some _____ about the project.', options: ['informations', 'information', 'an information', 'informationes'], answer: 1, explain: 'information 是不可數名詞，永遠沒有複數形，也不加 a。' },
-      { type: 'choice', q: 'There are three _____ in the meeting room.', options: ['person', 'persons', 'people', 'peoples'], answer: 2, explain: 'person 的常用複數是 people。persons 只用在法律等正式文件。' },
+      { type: 'choice', q: 'There are three _____ in the meeting room.', options: ['person', 'person\'s', 'people', 'peoples'], answer: 2, explain: 'person 的常用複數是 people，它本身就是複數，不再加 s。person\'s 是「那個人的」。' },
       { type: 'choice', q: 'We need to buy new _____ for the lab.', options: ['equipments', 'equipment', 'an equipment', 'equipment\'s'], answer: 1, explain: 'equipment 不可數。要強調數量說 pieces of equipment。' },
-      { type: 'order', tokens: ['I', 'bought', 'two', 'tickets', 'for', 'the', 'concert'], answer: 'I bought two tickets for the concert', zh: '我買了兩張演唱會的票。' },
+      { type: 'order', tokens: ['I', 'bought', 'two', 'tickets', 'for', 'the', 'concert'], answer: 'I bought two tickets for the concert', alt: ['For the concert I bought two tickets'], zh: '我買了兩張演唱會的票。' },
       { type: 'correct', wrong: 'She has long hairs.', answer: 'She has long hair.', explain: 'hair 指整頭頭髮時不可數。hairs 是「幾根毛髮」，語感很奇怪。' },
       { type: 'correct', wrong: 'I need umbrella.', answer: 'I need an umbrella.', explain: '單數可數名詞前面必須有限定詞，母音開頭用 an。' }
     ]
@@ -172,13 +173,13 @@ export default [
   {
     id: 'g06',
     band: 'B1',
-    title: '冠詞：a / an / the / 不放',
-    pattern: '第一次提到 → a/an　|　雙方都知道哪一個 → the　|　泛指複數/不可數 → 不放',
+    title: '冠詞：a / an / the / 不加',
+    pattern: '第一次提到 → a/an　|　雙方都知道哪一個 → the　|　泛指複數/不可數 → 不加',
     summary: '中文沒有冠詞，所以這是台灣學習者最持久的錯誤來源。抓住「聽的人知不知道我指哪一個」這個判準。',
     explain: [
       '**a / an**：第一次提到、聽的人還不知道是哪一個。`I bought a book.`（哪本？你還不知道）',
       '**the**：雙方都知道指哪一個——已經提過、現場只有一個、或用後面的資訊限定住了。`The book was expensive.`（剛剛講的那本）',
-      '**不放冠詞**：泛指一整類（用複數）或不可數名詞。`Engineers write code.`（工程師這種人都寫程式）',
+      '**不加冠詞**：泛指一整類（用複數）或不可數名詞。`Engineers write code.`（工程師這種人都寫程式）',
       'a 和 an 看**發音**不是拼字：`an hour`（h 不發音）、`a university`（發 /juː/ 像 y）。'
     ],
     examples: [
@@ -188,7 +189,7 @@ export default [
       { en: 'She is an engineer at the company.', zh: '她是那家公司的工程師。', note: 'an engineer 泛指身分；the company 特定那家' }
     ],
     pitfalls: [
-      '完全不放冠詞（中文直譯）：❌ `I am engineer.` → ✅ `I am an engineer.`',
+      '完全不加冠詞（中文直譯）：❌ `I am engineer.` → ✅ `I am an engineer.`',
       '泛指時多放 the：❌ `The dogs are loyal.`（想講「狗很忠誠」）→ ✅ `Dogs are loyal.`',
       'a/an 判斷看拼字而非發音：❌ `a hour` → ✅ `an hour`。'
     ],
@@ -229,7 +230,7 @@ export default [
       { type: 'choice', q: 'The store opens _____ 9 a.m.', options: ['in', 'on', 'at', 'to'], answer: 2, explain: '具體鐘點用 at。' },
       { type: 'choice', q: 'We have a holiday _____ January.', options: ['in', 'on', 'at', 'by'], answer: 0, explain: '月份用 in。' },
       { type: 'choice', q: 'The office is _____ the fifth floor.', options: ['in', 'on', 'at', 'over'], answer: 1, explain: '樓層固定用 on。' },
-      { type: 'order', tokens: ['I', 'will', 'call', 'you', 'on', 'Monday', 'morning'], answer: 'I will call you on Monday morning', zh: '我星期一早上打給你。' },
+      { type: 'order', tokens: ['I', 'will', 'call', 'you', 'on', 'Monday', 'morning'], answer: 'I will call you on Monday morning', alt: ['On Monday morning I will call you'], zh: '我星期一早上打給你。' },
       { type: 'correct', wrong: 'She arrived in the airport at 6.', answer: 'She arrived at the airport at 6.', explain: '機場當作一個地點用 at。用 in 會變成「在機場建築內部」，語感不自然。' },
       { type: 'correct', wrong: 'Please submit the form in Friday.', answer: 'Please submit the form on Friday.', explain: '星期幾用 on。' }
     ]
@@ -261,8 +262,8 @@ export default [
       { type: 'choice', q: '_____ any messages for me?', options: ['Is there', 'Are there', 'Have there', 'Do there'], answer: 1, explain: 'messages 是複數，用 Are there。' },
       { type: 'choice', q: 'There _____ a lot of traffic this morning.', options: ['is', 'are', 'have', 'has'], answer: 0, explain: 'traffic 是不可數名詞，用 is。' },
       { type: 'choice', q: 'There _____ no seats left when we arrived.', options: ['is', 'are', 'was', 'were'], answer: 3, explain: '過去的事 + seats 複數 → were。' },
-      { type: 'order', tokens: ['there', 'is', 'a', 'convenience', 'store', 'near', 'my', 'office'], answer: 'There is a convenience store near my office', zh: '我辦公室附近有一間便利商店。' },
-      { type: 'correct', wrong: 'My city has many parks and it has a river.', answer: 'There are many parks in my city, and there is a river.', explain: '描述某地存在什麼，自然的說法是 there is/are；用 have 會像在說城市「擁有」這些東西。' },
+      { type: 'order', tokens: ['there', 'is', 'a', 'convenience', 'store', 'near', 'my', 'office'], answer: 'There is a convenience store near my office', alt: ['Near my office there is a convenience store'], zh: '我辦公室附近有一間便利商店。' },
+      { type: 'correct', wrong: 'In my city have many parks, and there is a river.', answer: 'There are many parks in my city, and there is a river.', explain: '「某個地方有什麼」用 there is/are 開頭。In my city 是地點，不是主詞，後面不能直接接 have。' },
       { type: 'correct', wrong: 'There have three options.', answer: 'There are three options.', explain: 'there 後面接 be 動詞，不接 have。' }
     ]
   },
@@ -283,8 +284,8 @@ export default [
     examples: [
       { en: 'She gave him her number.', zh: '她給了他她的電話。', note: 'She 主格 / him 受格 / her 所有格' },
       { en: 'This laptop is mine.', zh: '這台筆電是我的。', note: 'mine 後面不接名詞' },
-      { en: 'Between you and me, the plan is risky.', zh: '你我之間說說，這計畫很冒險。', note: '介系詞 between 後面用受格' },
-      { en: "It's not working. Its battery is dead.", zh: '它壞了。它的電池沒電了。', note: "It's = it is；Its = 它的" }
+      { en: 'Between you and me, the plan is risky.', zh: '私下跟你說，這個計畫很冒險。', note: '介系詞 between 後面用受格' },
+      { en: "It's not working. Its battery is dead.", zh: '它不能用了。它的電池沒電了。', note: "It's = it is；Its = 它的" }
     ],
     pitfalls: [
       '介系詞後用主格：❌ `between you and I` → ✅ `between you and me`。',
@@ -294,7 +295,7 @@ export default [
     drills: [
       { type: 'choice', q: 'The manager asked _____ to lead the project.', options: ['I', 'me', 'my', 'mine'], answer: 1, explain: 'asked 是動詞，後面接受格 me。' },
       { type: 'choice', q: 'Is this bag _____?', options: ['your', 'yours', 'you', 'you\'re'], answer: 1, explain: '後面沒有名詞，用所有格代名詞 yours。' },
-      { type: 'choice', q: 'The company updated _____ website last month.', options: ['it\'s', 'its', 'their', 'they\'re'], answer: 1, explain: 'company 單數，所有格是 its（沒有撇號）。' },
+      { type: 'choice', q: 'The company updated _____ website last month.', options: ['it\'s', 'its', 'it', 'they\'re'], answer: 1, explain: 'company 單數，所有格是 its（沒有撇號）。' },
       { type: 'order', tokens: ['she', 'showed', 'us', 'her', 'new', 'design'], answer: 'She showed us her new design', zh: '她給我們看了她的新設計。' },
       { type: 'correct', wrong: 'Him and me went to the meeting.', answer: 'He and I went to the meeting.', explain: '動詞前面是主詞位置，要用主格 He and I。' },
       { type: 'correct', wrong: 'Please send the file to Tom and I.', answer: 'Please send the file to Tom and me.', explain: '介系詞 to 後面用受格 me。把 Tom 拿掉念念看就聽得出來。' }
@@ -324,10 +325,10 @@ export default [
       '形容詞放名詞後（中文式）：❌ `a problem difficult` → ✅ `a difficult problem`。'
     ],
     drills: [
-      { type: 'choice', q: 'He _____ forgets his password.', options: ['forgets always', 'always forgets', 'forget always', 'always forget'], answer: 1, explain: '頻率副詞放一般動詞前面，主詞第三人稱單數所以是 forgets。' },
+      { type: 'choice', q: 'He _____ his password.', options: ['forgets always', 'always forgets', 'forget always', 'always forget'], answer: 1, explain: '頻率副詞放一般動詞前面，主詞第三人稱單數所以是 forgets。' },
       { type: 'choice', q: 'The instructions were very _____.', options: ['confuse', 'confusing', 'confusion', 'confused'], answer: 1, explain: '說明書讓人困惑，用 -ing 形容詞 confusing。confused 是「人感到困惑」。' },
       { type: 'choice', q: 'She is _____ willing to help.', options: ['always', 'is always', 'always is', 'be always'], answer: 0, explain: 'be 動詞 is 已經在了，頻率副詞放它後面。' },
-      { type: 'order', tokens: ['we', 'rarely', 'have', 'problems', 'with', 'this', 'system'], answer: 'We rarely have problems with this system', zh: '這個系統我們很少出問題。' },
+      { type: 'order', tokens: ['we', 'rarely', 'have', 'problems', 'with', 'this', 'system'], answer: 'We rarely have problems with this system', alt: ['With this system we rarely have problems'], zh: '這個系統我們很少出問題。' },
       { type: 'correct', wrong: 'They have never a clear answer.', answer: 'They never have a clear answer.', explain: 'have 在這裡是一般動詞（擁有），頻率副詞要放它前面。' },
       { type: 'correct', wrong: 'I want a car red and fast.', answer: 'I want a fast red car.', explain: '形容詞放名詞前，且順序是「意見/大小 → 顏色」。' }
     ]

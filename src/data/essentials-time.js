@@ -48,7 +48,8 @@ export default [
       { type: 'choice', q: 'The meeting is _____ Friday afternoon.', options: ['at', 'on', 'in', 'by'], answer: 1, explain: '指定某一天的某個時段，整組用 on：on Friday afternoon。' },
       { type: 'correct', wrong: 'I will call you in Monday morning.', answer: 'I will call you on Monday morning.', explain: '有指定星期時用 on，即使後面接 morning。' },
       { type: 'correct', wrong: 'She was born on 1998.', answer: 'She was born in 1998.', explain: '年份用 in。' },
-      { type: 'order', tokens: ['the', 'flight', 'leaves', 'at', 'six', 'in', 'the', 'morning'], answer: 'The flight leaves at six in the morning', zh: '班機早上六點起飛。' }
+      { type: 'order', tokens: ['the', 'flight', 'leaves', 'at', 'six', 'in', 'the', 'morning'], answer: 'The flight leaves at six in the morning',
+        alt: ['The flight leaves in the morning at six', 'At six in the morning the flight leaves', 'In the morning at six the flight leaves', 'In the morning the flight leaves at six', 'The flight in the morning leaves at six'], zh: '班機早上六點起飛。' }
     ]
   },
 
@@ -88,7 +89,7 @@ export default [
       'Wednesday 的 d 不發音，唸 /ˈwenzdeɪ/。'
     ],
     drills: [
-      { type: 'choice', q: 'The conference is on _____ 12.', options: ['september', 'September', 'Septembre', 'Sept'], answer: 1, explain: '月份必須大寫，且拼字是 September。' },
+      { type: 'choice', q: 'The conference is on _____ 12.', options: ['september', 'September', 'Septembre', 'Setember'], answer: 1, explain: '月份必須大寫，且拼字是 September。' },
       { type: 'choice', q: 'How do you say "March 3"?', options: ['March three', 'March third', 'Third March', 'The March three'], answer: 1, explain: '日期唸序數：third。' },
       { type: 'choice', q: 'Which day comes right after Wednesday?', options: ['Tuesday', 'Thursday', 'Friday', 'Sunday'], answer: 1, explain: 'Monday → Tuesday → Wednesday → Thursday。' },
       { type: 'sort', prompt: '這些是月份還是星期？', buckets: ['月份 Month', '星期 Day'],
@@ -98,7 +99,8 @@ export default [
           { t: 'October', b: '月份 Month' }, { t: 'Sunday', b: '星期 Day' }
         ] },
       { type: 'correct', wrong: 'My flight is on june 21.', answer: 'My flight is on June 21.', explain: '月份開頭大寫。' },
-      { type: 'order', tokens: ['the', 'office', 'is', 'closed', 'on', 'Sunday', 'in', 'August'], answer: 'The office is closed on Sunday in August', zh: '辦公室八月的週日不開。' }
+      { type: 'order', tokens: ['the', 'office', 'is', 'closed', 'on', 'Sundays', 'in', 'August'], answer: 'The office is closed on Sundays in August',
+        alt: ['The office is closed in August on Sundays', 'On Sundays in August the office is closed', 'In August on Sundays the office is closed', 'In August the office is closed on Sundays', 'On Sundays the office is closed in August'], zh: '辦公室八月的週日不開。' }
     ]
   },
 
@@ -186,7 +188,8 @@ export default [
           { t: 'midnight', b: 'a.m.' }, { t: 'afternoon tea at 3', b: 'p.m.' }
         ] },
       { type: 'correct', wrong: 'The meeting starts at eight clock.', answer: "The meeting starts at eight o'clock.", explain: "整點要說 o'clock，不能省略 o'。" },
-      { type: 'order', tokens: ['the', 'last', 'bus', 'leaves', 'at', 'a', 'quarter', 'past', 'eleven'], answer: 'The last bus leaves at a quarter past eleven', zh: '末班車十一點十五分開。' }
+      { type: 'order', tokens: ['the', 'last', 'bus', 'leaves', 'at', 'a', 'quarter', 'past', 'eleven'], answer: 'The last bus leaves at a quarter past eleven',
+        alt: ['At a quarter past eleven the last bus leaves'], zh: '末班車十一點十五分開。' }
     ]
   }
 ]

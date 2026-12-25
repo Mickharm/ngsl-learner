@@ -59,11 +59,11 @@ export default {
       explain: 'was tired 是過去，開車發生在更早，用 had + 過去分詞；drive 的過去分詞是 driven。',
       why: ['drove 是過去式；had 後面要接過去分詞 driven。', 'has driven 連到現在；但主句 was tired 是過去。', '', 'had 後面不直接接 V-ing；要說 had been driving 才行。'] },
     { type: 'order', tokens: ['seen', 'I', 'that', 'knew', 'had', 'man', 'I', 'before'], answer: 'I knew I had seen that man before', zh: '我知道我以前見過那個男人。' },
-    { type: 'order', tokens: ['so', 'the', 'walked', 'last', 'had', 'bus', 'we', 'left', 'home'], answer: 'The last bus had left so we walked home', zh: '末班公車已經開走了，所以我們走路回家。' },
+    { type: 'order', tokens: ['so', 'the', 'walked', 'last', 'had', 'bus', 'we', 'left', 'home'], answer: 'The last bus had left so we walked home', alt: ['The last bus home had left so we walked'], zh: '末班公車已經開走了，所以我們走路回家。' },
     { type: 'order', tokens: ['but', 'gone', 'I', 'her', 'she', 'called', 'had', 'office', 'home'], answer: 'I called her office but she had gone home', zh: '我打電話到她辦公室，但她已經回家了。' },
     { type: 'correct', wrong: 'I was very hungry last night because I have not eaten all day.', answer: 'I was very hungry last night because I had not eaten all day.', explain: 'last night 的 was hungry 是過去，「沒吃東西」發生在那之前，要用 had not eaten；have 是連到現在。' },
     { type: 'correct', wrong: 'I had bought this phone a few years ago.', answer: 'I bought this phone a few years ago.', explain: '只有一件過去的事，又有明確時間 a few years ago，用過去簡單式，不需要 had。' },
-    { type: 'correct', wrong: 'They had already ate dinner when we arrived.', answer: 'They had already eaten dinner when we arrived.', explain: 'had 後面接過去分詞 eaten；ate 是過去式，不能放在 had 後面。' }
+    { type: 'correct', either: true, wrong: 'They had already ate dinner when we arrived.', answer: 'They had already eaten dinner when we arrived.', explain: 'had 後面接過去分詞 eaten；ate 是過去式，不能放在 had 後面。' }
   ],
 
   // ── g22 條件句 Type 0 與 Type 1 ───────────────────────────────────────
@@ -124,9 +124,9 @@ export default {
       zh: '如果價格再漲，我就去別家買。',
       explain: 'if 子句是現在式 goes，主句用 will + 原形動詞 shop。',
       why: ['', 'will 後面接原形，不接 V-ing。', 'will 是助動詞，後面直接接原形，不加 to。', '過去式講已經發生的事；這裡是之後才會做的決定。'] },
-    { type: 'order', tokens: ['I', 'if', 'tell', 'calls,', 'will', 'he', 'you'], answer: 'If he calls, I will tell you', zh: '如果他打來，我會告訴你。' },
-    { type: 'order', tokens: ['get', 'if', 'a', 'cash,', 'you', 'pay', 'discount', 'you'], answer: 'If you pay cash, you get a discount', zh: '付現的話就有折扣。' },
-    { type: 'order', tokens: ['buy', 'unless', 'not', 'the', 'drops,', 'will', 'price', 'I', 'it'], answer: 'Unless the price drops, I will not buy it', zh: '除非降價，否則我不會買。' },
+    { type: 'order', tokens: ['I', 'if', 'tell', 'calls,', 'will', 'he', 'you'], answer: 'If he calls, I will tell you', alt: ['I will tell you if he calls'], zh: '如果他打來，我會告訴你。' },
+    { type: 'order', tokens: ['get', 'if', 'a', 'cash,', 'you', 'pay', 'discount', 'you'], answer: 'If you pay cash, you get a discount', alt: ['You get a discount if you pay cash'], zh: '付現的話就有折扣。' },
+    { type: 'order', tokens: ['buy', 'unless', 'not', 'the', 'drops,', 'will', 'price', 'I', 'it'], answer: 'Unless the price drops, I will not buy it', alt: ['I will not buy it unless the price drops'], zh: '除非降價，否則我不會買。' },
     { type: 'correct', wrong: 'If you will need a bigger size, just ask the staff.', answer: 'If you need a bigger size, just ask the staff.', explain: 'if 子句裡不用 will；主句是祈使句（just ask）也一樣，if 後面用現在式。' },
     { type: 'correct', wrong: 'If she miss the last bus, she will take a taxi.', answer: 'If she misses the last bus, she will take a taxi.', explain: 'if 子句用現在式；主詞 she 是第三人稱單數，動詞要加 es。' },
     { type: 'correct', wrong: 'We cannot play outside unless the rain will stop.', answer: 'We cannot play outside unless the rain stops.', explain: 'unless 和 if 一樣，子句裡不用 will；用現在式 stops 就能表示未來。' }
@@ -190,11 +190,11 @@ export default {
       zh: '他沒有手機。如果他有的話，我現在就會打給他。',
       explain: '第一句說明事實是「沒有」；假設相反的情況用過去式 had。這個過去式不是在講過去（句尾還有 now）。',
       why: ['現在式表示真的可能有；但前一句已經說沒有，是假設。', '', 'if 子句裡不用 would。', '現在完成式不是假設的形式；Type 2 用過去簡單式。'] },
-    { type: 'order', tokens: ['would', 'if', 'a', 'I', 'there', 'car,', 'had', 'drive', 'I'], answer: 'If I had a car, I would drive there', zh: '如果我有車，我就會開車去。' },
-    { type: 'order', tokens: ['buy', 'it', 'I', 'cheaper,', 'were', 'if', 'one', 'would'], answer: 'If it were cheaper, I would buy one', zh: '如果便宜一點，我就會買一個。' },
-    { type: 'order', tokens: ['what', 'more', 'if', 'do', 'you', 'time,', 'would', 'had', 'you'], answer: 'If you had more time, what would you do', zh: '如果你有更多時間，你會做什麼？' },
+    { type: 'order', tokens: ['would', 'if', 'a', 'I', 'there', 'car,', 'had', 'drive', 'I'], answer: 'If I had a car, I would drive there', alt: ['I would drive there if I had a car'], zh: '如果我有車，我就會開車去。' },
+    { type: 'order', tokens: ['buy', 'it', 'I', 'cheaper,', 'were', 'if', 'one', 'would'], answer: 'If it were cheaper, I would buy one', alt: ['I would buy one if it were cheaper'], zh: '如果便宜一點，我就會買一個。' },
+    { type: 'order', tokens: ['what', 'more', 'if', 'do', 'you', 'time,', 'would', 'had', 'you'], answer: 'If you had more time, what would you do', alt: ['What would you do if you had more time'], zh: '如果你有更多時間，你會做什麼？' },
     { type: 'correct', wrong: 'If I had a bigger kitchen, I cook at home more often.', answer: 'If I had a bigger kitchen, I would cook at home more often.', explain: 'If + 過去式 had 是假設，主句一定要有 would + 原形，不能只用現在式 cook。' },
-    { type: 'correct', wrong: 'If I was you, I would talk to the manager first.', answer: 'If I were you, I would talk to the manager first.', explain: '假設語氣的 be 動詞一律用 were；If I were you 是給建議的固定句型。' },
+    { type: 'correct', wrong: 'If I am you, I would talk to the manager first.', answer: 'If I were you, I would talk to the manager first.', explain: '假設語氣的 be 動詞一律用 were；If I were you 是給建議的固定句型。' },
     { type: 'correct', wrong: 'If she would know the truth, she would be very angry.', answer: 'If she knew the truth, she would be very angry.', explain: 'if 子句裡不用 would；假設直接用過去式 knew，would 只留在主句。' }
   ],
 
@@ -230,11 +230,11 @@ export default {
       why: ['who 後面要直接接動詞；這裡後面是名詞 wife。', '', 'which 指事物，也不能表示「誰的」。', 'his 不能連接子句，會變成兩個句子沒有接起來。'] },
     { type: 'choice',
       q: 'The hotel _____ was clean and quiet.',
-      options: ['we stayed at', 'we stayed at it', 'which we stayed', 'where we stayed at'],
+      options: ['we stayed at', 'we stayed at it', 'who we stayed at', 'which we stayed at there'],
       answer: 0,
       zh: '我們住的那間飯店又乾淨又安靜。',
       explain: '關係代名詞當受詞可以省略：The hotel (that) we stayed at。stay 需要 at，但後面不能再多一個 it。',
-      why: ['', 'the hotel 已經是 at 的受詞，再放 it 就重複了。', 'stay 不能直接接受詞，少了 at 就接不上 the hotel。', 'where 已經包含 at 的意思，不能再加 at。'] },
+      why: ['', 'the hotel 已經是 at 的受詞，再放 it 就重複了。', 'who 指人；飯店是地方，要用 that 或 which，也可以省略。', 'which 已經代表 the hotel，後面不再加 there。'] },
     { type: 'choice',
       q: 'The people who _____ in this building are very friendly.',
       options: ['lives', 'living', 'live', 'is living'],
@@ -325,9 +325,9 @@ export default {
     { type: 'order', tokens: ['where', 'she', 'was', 'me', 'the', 'asked', 'bank'], answer: 'She asked me where the bank was', zh: '她問我銀行在哪裡。' },
     { type: 'order', tokens: ['that', 'go', 'the', 'told', 'could', 'me', 'doctor', 'I', 'home'], answer: 'The doctor told me that I could go home', zh: '醫生告訴我，我可以回家了。' },
     { type: 'order', tokens: ['if', 'a', 'the', 'had', 'asked', 'ticket', 'driver', 'me', 'I'], answer: 'The driver asked me if I had a ticket', zh: '司機問我有沒有票。' },
-    { type: 'correct', wrong: 'He told that the meeting would start late.', answer: 'He said that the meeting would start late.', explain: 'tell 後面一定要先接「人」；沒有說是告訴誰，就用 said。' },
+    { type: 'correct', either: true, wrong: 'He told that the meeting would start late.', answer: 'He said that the meeting would start late.', explain: 'tell 後面一定要先接「人」；沒有說是告訴誰，就用 said。' },
     { type: 'correct', wrong: 'He asked me where did I work.', answer: 'He asked me where I worked.', explain: '間接問句用直述語序，不用 did；did 帶的過去時態回到動詞上，變成 worked。' },
-    { type: 'correct', wrong: 'She wanted to know that I could help her.', answer: 'She wanted to know if I could help her.', explain: '她想知道的是一個 yes/no 問題（Can you help me?），轉述時用 if 或 whether，不用 that。' }
+    { type: 'correct', wrong: 'She wanted to know if could I help her.', answer: 'She wanted to know if I could help her.', explain: '她原本的問題是「Can you help me?」。轉述時用 if 或 whether 來接，後面回到「主詞 + 動詞」的語序：I could，不是 could I。' }
   ],
 
   // ── g26 使役動詞：make / let / have / get ─────────────────────────────
@@ -458,7 +458,7 @@ export default {
     { type: 'order', tokens: ['get', 'she', 'the', 'son', 'watched', 'bus', 'her', 'on'], answer: 'She watched her son get on the bus', zh: '她看著兒子上了公車。' },
     { type: 'order', tokens: ['talking', 'your', 'the', 'saw', 'to', 'I', 'brother', 'manager'], answer: 'I saw your brother talking to the manager', zh: '我看到你弟弟在跟經理講話。' },
     { type: 'correct', wrong: 'She heard someone to open the front door.', answer: 'She heard someone open the front door.', explain: '感官動詞 heard 後面的動作用原形，不加 to。' },
-    { type: 'correct', wrong: 'I saw her dropped her phone on the floor.', answer: 'I saw her drop her phone on the floor.', explain: 'saw 已經表示過去；受詞後面的動作用原形 drop，不再變成過去式。' },
+    { type: 'correct', either: true, wrong: 'I saw her dropped her phone on the floor.', answer: 'I saw her drop her phone on the floor.', explain: 'saw 已經表示過去；受詞後面的動作用原形 drop，不再變成過去式。' },
     { type: 'correct', wrong: 'I could hear them are talking in the next room.', answer: 'I could hear them talking in the next room.', explain: '感官動詞 + 受詞 + V-ing，受詞和 V-ing 中間不能再放 be 動詞。' }
   ],
 
@@ -588,7 +588,7 @@ export default {
       why: ['前兩項是名詞，第三項不能換成子句，還用了問句語序。', 'know 是動詞，不能和名詞 skills、experience 並列。', '', 'known 是過去分詞，不是名詞，不能當 tests 的受詞。'] },
     { type: 'order', tokens: ['sent', 'the', 'I', 'it', 'and', 'wrote', 'to', 'report', 'her'], answer: 'I wrote the report and sent it to her', zh: '我寫好報告，然後寄給她。' },
     { type: 'order', tokens: ['but', 'she', 'teaches', 'not', 'English', 'only', 'also', 'speaks', 'it'], answer: 'She not only speaks English but also teaches it', zh: '她不只會說英文，還教英文。' },
-    { type: 'order', tokens: ['playing', 'he', 'football', 'but', 'watching', 'hates', 'likes', 'it'], answer: 'He likes watching football but hates playing it', zh: '他喜歡看足球，但討厭自己下場踢。' },
+    { type: 'order', tokens: ['playing', 'he', 'football', 'but', 'watching', 'hates', 'likes', 'it'], answer: 'He likes watching football but hates playing it', alt: ['He hates playing football but likes watching it'], zh: '他喜歡看足球，但討厭自己下場踢。' },
     { type: 'correct', wrong: 'He is responsible for answering the phone and take messages.', answer: 'He is responsible for answering the phone and taking messages.', explain: 'and 連接的兩個動作都接在介系詞 for 後面，要一致用 V-ing：answering and taking。' },
     { type: 'correct', wrong: 'The hotel room was clean, quiet, and comfort.', answer: 'The hotel room was clean, quiet, and comfortable.', explain: '前兩項 clean、quiet 是形容詞，第三項也要用形容詞 comfortable；comfort 是名詞。' },
     { type: 'correct', wrong: 'The job needs both experience and to be confident.', answer: 'The job needs both experience and confidence.', explain: 'both A and B 兩邊詞性要一致：experience 是名詞，後面也用名詞 confidence。' }

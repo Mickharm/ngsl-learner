@@ -1,204 +1,254 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/stores/auth'
+import { useProgress, todayKey } from '@/stores/progress'
+import { useSession } from '@/stores/session'
+import { useSettings } from '@/stores/settings'
+import { useLessonKinds } from '@/composables/useLessonKinds'
+import { LEVELS, levelOf } from '@/lib/listenLadder'
+import { songOfWeek } from '@/lib/series'
+import { storyKeys } from '@/lib/storyPlan'
 import PART2 from '@/data/part2'
-import { useProgress } from '@/stores/progress'
-import { useGrammar } from '@/stores/grammar'
-import { useEssentials } from '@/stores/essentials'
-import { useParts } from '@/stores/parts'
-import { isMastered } from '@/lib/srs'
 import STORIES from '@/data/stories'
 import SERIES_INDEX from '@/data/series-index'
 import SONGS from '@/data/songs'
-import { useSession } from '@/stores/session'
-import { todayKey } from '@/stores/progress'
-import { songOfWeek } from '@/lib/series'
 import Cover from '@/components/ui/Cover.vue'
+import Phrases from '@/components/ui/Phrases.vue'
 import StarMarks from '@/components/ui/StarMarks.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
- * 課程 — every strand in one place, each with how far along it is. The day's
- * quest already picks today's piece of each; this is where the learner goes
- * back to something on purpose.
+ * 課程: everything the app has, in the order the day uses it, each with how far along it is. The day picks its own
+ * piece of each; this is where a learner opens something on purpose.
+ *
+ * A line with an arrow down opens its list in place, one at a time; one with an arrow to the right is a page. What
+ * carries 今天 is today's own and still to do: opened from here it counts for the day (?phase=1), so that the home
+ * page does not ask for it again. Everything else opened here is practice and ticks nothing.
  */
 const router = useRouter()
 const auth = useAuth()
 const progress = useProgress()
-const grammar = useGrammar()
-const essentials = useEssentials()
-const parts = useParts()
 const session = useSession()
+const settings = useSettings()
 
-const storyStars = computed(() => {
-  try { return JSON.parse(localStorage.getItem(`ngsl.stories.${auth.userId}`) || '{}') } catch { return {} }
-})
-const storiesDone = computed(() => Object.values(storyStars.value).filter(v => v >= 1).length)
+/* ---------------- lessons ---------------- */
 
-const showGrammar = ref(false)
-const points = computed(() => grammar.all.map((g, i) => {
-  const r = grammar.recOf(g.id)
-  const today = grammar.todayPoint?.id === g.id
+const kinds = useLessonKinds()
+const SAYS = { today: '今天', next: '下一課' }
+const lessons = computed(() => kinds.value.map(k => {
+  const today = k.units.find(u => u.state === 'today')
   return {
-    ...g, n: i + 1, today,
-    open: !!r || today,
-    status: today ? '今天' : !r ? '還沒學' : isMastered(r) ? '熟練' : r.dueAt <= Date.now() ? '該複習' : '學過'
+    key: k.type, title: k.title, done: k.started, total: k.total, unit: '課',
+    today: !!today && !today.done,
+    sub: today && !today.done ? today.title : k.next ? `接下來：${k.next.title}` : '全部上過了',
+    list: k.units.map(u => ({
+      id: u.id, n: u.n, title: u.title, to: u.to, near: u.state !== 'later', today: u.state === 'today' && !u.done,
+      says: u.done ? '今天上過了' : SAYS[u.state] || (u.state === 'later' ? (u.to ? '' : '還沒開放') : u.strong ? '熟練' : u.due ? '可以複習' : '學過')
+    }))
   }
 }))
 
+/* ---------------- listening ---------------- */
+
+// v9: the three levels of short conversations; under them what the day's listening was until v8
+const part2Done = computed(() => Object.values(progress.part2Log).filter(r => r.right > 0).length)
+const listening = computed(() => {
+  const lv = levelOf(settings.state.listen)
+  const due = !session.isDone('listen')
+  const nameOf = i => (i < 3 ? `${LEVELS[i].name}的對話` : LEVELS[i].name)
+  const levels = [1, 2, 3].map(i => {
+    const open = i < 3 || seriesDone.value > 0       // (a scene is one of an episode already watched)
+    return {
+      id: `lv${i}`, n: i, title: nameOf(i), today: i === lv && due,
+      to: !open ? '' : i === lv && due ? '/listen?phase=1' : `/listen?lv=${i}`,
+      says: !open ? '看過一集影集才有' : i !== lv ? '' : due ? '今天' : '現在這一級'
+    }
+  })
+  return {
+    key: 'listen', title: '聽力', today: due, sub: `現在聽${nameOf(lv)}`,
+    list: [
+      ...levels,
+      { id: 'round', title: '聽單字與句子', to: '/listen-round', says: '' },
+      // v6.1: the question–response shape of TOEIC Part 2; counted: answered right at least once
+      { id: 'part2', title: '應答聽力（多益 Part 2）', to: '/listen-round?part2=1', says: `${part2Done.value}/${PART2.length}` }
+    ]
+  }
+})
+
+/* ---------------- the series ---------------- */
+
 /*
- * v7.4 — 影集: the episodes in order. One watched is replayed from here (?ep=, no period ticked); the next
- * one opens too — as the day's period when it is today's and the period is still to do, so that watching
- * it here does not leave the period asking for another one; any further one waits its turn.
+ * v7.4 — 影集: the episodes in order. One watched is replayed from here (?ep=, nothing ticked); the next
+ * one opens too — as the day's 讀・看・說 when it is today's and still to do, so that watching it here does
+ * not leave the day asking for another one; any further one waits its turn.
  * v8.0: one NEW episode a calendar day — once one has been finished for the first time today, the next one
  * says 明天開放 (session.seriesNewOpen); the ones already watched stay open.
  */
-const showSeries = ref(false)
 const seriesStars = id => session.seriesLog[id]?.stars || 0
 const seriesDone = computed(() => SERIES_INDEX.filter(e => seriesStars(e.id) >= 1).length)
-const periodOpen = computed(() => session.runsToday('series') && !session.isDone('series'))
-function episodeRoute (e) {
-  if (periodOpen.value && session.seriesToday?.id === e.id) return '/series?phase=1'
-  return `/series?ep=${e.id}`
-}
-const episodes = computed(() => SERIES_INDEX.map(e => {
-  const stars = seriesStars(e.id)
-  const isNext = session.seriesEpisode?.id === e.id
-  const nextOpen = isNext && (session.seriesNewOpen || session.seriesToday?.id === e.id)
+const stillToday = computed(() => session.types.read?.type === 'series' && !session.isDone('read'))
+const isTodays = e => stillToday.value && session.seriesToday?.id === e.id
+const series = computed(() => {
+  const list = SERIES_INDEX.map(e => {
+    const stars = seriesStars(e.id)
+    const isNext = session.seriesEpisode?.id === e.id
+    const open = stars >= 1 || (isNext && (session.seriesNewOpen || session.seriesToday?.id === e.id))
+    return {
+      id: e.id, n: e.ep, en: e.title, zh: e.title_zh, stars, near: open, today: isTodays(e),
+      to: !open ? '' : isTodays(e) ? '/series?phase=1' : `/series?ep=${e.id}`,
+      says: isTodays(e) ? '今天' : open ? '下一集' : isNext ? '明天開放' : '還沒開放'
+    }
+  })
+  const next = list.find(e => e.today) || list.find(e => !e.stars)
   return {
-    ...e, stars,
-    open: stars >= 1 || nextOpen,
-    status: stars >= 1 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : nextOpen ? (session.seriesToday?.id === e.id && periodOpen.value ? '今天' : '下一集') : isNext ? '明天開放' : '還沒開放'
+    key: 'series', title: '影集', done: seriesDone.value, total: SERIES_INDEX.length, unit: '集', today: !!next?.today, list,
+    sub: !next ? '全部看完了，隨時可以再看' : next.today ? `第 ${next.n} 集：${next.zh}` : next.to ? `接下來：第 ${next.n} 集，${next.zh}` : '新的一集明天開放'
   }
-}))
-/**
- * The 影集 line itself: today's episode while its period is to do, else the next one, else the last watched.
- * v8.0: the next one only while a new one may still be begun today — otherwise the line opens the list.
- */
-const seriesTo = computed(() => {
-  const e = (periodOpen.value && session.seriesToday) || (session.seriesNewOpen && session.seriesEpisode) || (!session.seriesEpisode && SERIES_INDEX.at(-1))
-  return e ? episodeRoute(e) : ''
 })
+
+/* ---------------- the pages ---------------- */
+
+const storiesDone = computed(() => {
+  try { return Object.values(JSON.parse(localStorage.getItem(storyKeys(auth.userId).stars) || '{}')).filter(v => v >= 1).length } catch { return 0 }
+})
+const talkToday = computed(() => session.types.read?.type === 'talk' && !session.isDone('read'))
 const song = computed(() => songOfWeek(SONGS, todayKey()))
 
-const courses = computed(() => [
-  { key: 'parts', title: '字首字尾', sub: '15 個單元：合成字、字尾、字首、字根', to: '/parts', done: parts.stats.started, total: parts.stats.total },
-  { key: 'grammar', title: '文法', sub: '先看句子猜規則，再用時間軸和色塊理解', to: '/grammar', done: grammar.stats.started, total: grammar.stats.total },
-  { key: 'story', title: '故事屋', sub: '分級圖文故事，每個字都能點', to: '/story', done: storiesDone.value, total: STORIES.length },
-  { key: 'essentials', title: '基礎知識', sub: '日期、數字、詞性、多益 Part 5 必考', to: '/essentials', done: essentials.stats.started, total: essentials.stats.total },
-  // v6.1: the question–response shape of TOEIC Part 2; "done" = answered right at least once
-  { key: 'part2', title: '應答聽力', sub: '多益 Part 2：聽一個問題，從三個回應裡選接得上的', to: '/listen?part2=1', done: Object.values(progress.part2Log).filter(r => r.right > 0).length, total: PART2.length },
-  // v7.4: one episode a class day, in four voices
-  { key: 'series', title: '影集', sub: '一天一集：Kai 和美國團隊的日常對話，四個人四種聲音', to: seriesTo.value, done: seriesDone.value, total: SERIES_INDEX.length }
+const groups = computed(() => [
+  lessons.value,
+  [listening.value],
+  [series.value, { key: 'story', title: '故事屋', sub: '有圖的短故事，每個字都能點開看意思', to: '/story', done: storiesDone.value, total: STORIES.length }],
+  [
+    { key: 'talk', title: '主題對話', sub: '選一個情境，用英文聊幾句', to: talkToday.value ? '/talk?phase=1' : '/talk', today: talkToday.value },
+    { key: 'article', title: '今日閱讀', sub: '用你正在學的字，現寫一篇短文', to: '/article' },
+    { key: 'travel', title: '旅遊會話', sub: '20 個出國的情境', to: '/travel' },
+    // v7.4: the song of the week
+    ...(song.value ? [{ key: 'song', title: '本週一歌', sub: `${song.value.title}，${song.value.artist}`, to: '/song', en: true }] : [])
+  ]
 ])
 
-const practice = computed(() => [
-  { title: '聽力', sub: '只聽不看，再看答案', to: '/listen' },
-  { title: '主題對話', sub: '和 AI 角色用英文聊一個情境', to: '/talk' },
-  { title: '旅遊會話', sub: '20 個出國情境', to: '/travel' },
-  { title: '每日文章', sub: 'AI 用你今天的字寫一篇短文', to: '/article' },
-  // v7.4: the song of the week
-  ...(song.value ? [{ title: '本週一歌', sub: `${song.value.title} — ${song.value.artist}`, to: '/song' }] : [])
-])
+/* ---------------- one list open at a time ---------------- */
 
-function openCourse (c) {
-  if (!c.to && c.key === 'series') { showSeries.value = true; return }
-  router.push(c.to)
+const open = ref(kept.open)
+const all = ref(kept.all)
+/** Up to the one that comes next and two more; the rest of the list on demand. */
+function rowsOf (c) {
+  if (all.value || c.key === 'listen') return c.list
+  return c.list.slice(0, c.list.findLastIndex(r => r.near) + 3)
 }
+/** The line that was tapped stays under the finger when a list above it closes. */
+async function toggle (c, ev) {
+  const el = ev.currentTarget
+  const y = el.getBoundingClientRect().top
+  open.value = open.value === c.key ? '' : c.key
+  all.value = false
+  Object.assign(kept, { open: open.value, all: false })
+  await nextTick()
+  window.scrollBy(0, el.getBoundingClientRect().top - y)
+}
+function showAll () { all.value = kept.all = true }
+
+const root = ref(null)
+/** Back from something that was opened in a list: the list is open where it was. From anywhere else: all closed. */
+onMounted(() => {
+  if (!open.value) return
+  // gone back to (the page left is ahead in the history), or sent here by it (it is behind)
+  const from = [window.history.state?.forward, window.history.state?.back].map(p => String(p || '').split('?')[0])
+  const c = groups.value.flat().find(x => x.key === open.value)
+  if (!c?.list?.some(r => r.to && from.includes(r.to.split('?')[0]))) { open.value = kept.open = ''; all.value = kept.all = false; return }
+  // (after the router has put the page to its top)
+  setTimeout(() => root.value?.querySelector(`[data-course="${c.key}"]`)?.scrollIntoView({ block: 'start' }), 30)
+})
+</script>
+
+<script>
+/** Which list was left open (this visit of the app). */
+const kept = { open: '', all: false }
 </script>
 
 <template>
-  <main class="shell courses">
+  <main ref="root" class="shell courses">
     <header>
-      <h1 class="page-title">課本目錄</h1>
-      <p class="lead zh">每天的課表會自動排好每一科的進度；想回頭複習哪一課，從這裡翻過去。</p>
+      <h1 class="page-title zh">課程</h1>
+      <p class="lead zh">每天的五站從這裡輪流排。想自己挑，就從這裡翻。</p>
     </header>
 
-    <ol class="toc">
-      <li v-for="(c, i) in courses" :key="c.key" class="toc__item">
-        <button class="toc__row" @click="openCourse(c)">
-          <span class="toc__n">第{{ ['一', '二', '三', '四', '五', '六', '七'][i] }}冊</span>
-          <span class="toc__t kai">{{ c.title }}</span>
-          <span class="toc__dots" aria-hidden="true" />
-          <span class="toc__p num">{{ c.done }}<small>/{{ c.total }}</small></span>
-        </button>
-        <p class="toc__s zh">{{ c.sub }}</p>
-        <span class="toc__bar" aria-hidden="true"><span :style="{ width: (c.total ? c.done / c.total * 100 : 0) + '%' }" /></span>
+    <section v-for="(g, i) in groups" :key="i" class="card toc">
+      <div v-for="c in g" :key="c.key" class="toc__item" :data-course="c.key">
+        <component
+          :is="c.list ? 'button' : 'RouterLink'" class="toc__row"
+          v-bind="c.list ? { type: 'button', 'aria-expanded': open === c.key } : { to: c.to }"
+          @click="c.list && toggle(c, $event)"
+        >
+          <span class="toc__b">
+            <span class="toc__h">
+              <span class="toc__t zh">{{ c.title }}</span>
+              <span v-if="c.today" class="today zh">今天</span>
+              <span v-if="c.total" class="toc__dots" aria-hidden="true" />
+              <span v-if="c.total" class="toc__p num">{{ c.done }}<small>/{{ c.total }}</small></span>
+            </span>
+            <span class="toc__s" :class="{ zh: !c.en }"><Phrases :text="c.sub" /></span>
+          </span>
+          <span class="toc__a" :class="{ 'is-up': open === c.key }"><UiIcon :name="c.list ? 'chevD' : 'chevR'" tight /></span>
+        </component>
 
-        <ol v-if="c.key === 'grammar' && showGrammar" class="points">
-          <li v-for="p in points" :key="p.id">
-            <button class="point" :class="{ 'point--today': p.today }" :disabled="!p.open" @click="router.push(p.today ? '/grammar' : `/grammar?point=${p.id}`)">
-              <span class="point__n num">{{ p.n }}</span>
-              <span class="point__t zh">{{ p.title }}</span>
-              <span class="point__s zh">{{ p.status }}</span>
-            </button>
-          </li>
-        </ol>
-        <button v-if="c.key === 'grammar'" class="toc__more zh" @click="showGrammar = !showGrammar">{{ showGrammar ? '收起 30 個文法點' : '展開 30 個文法點' }}</button>
-
-        <ol v-if="c.key === 'series' && showSeries" class="points">
-          <li v-for="e in episodes" :key="e.id">
-            <button class="point point--ep" :class="{ 'point--today': e.status === '今天' }" :disabled="!e.open" @click="router.push(episodeRoute(e))">
-              <span class="point__n num">{{ e.ep }}</span>
-              <Cover :id="e.id" :size="44" />
-              <span class="point__t zh"><span class="ep__en">{{ e.title }}</span> <span class="ep__zh">{{ e.title_zh }}</span></span>
-              <StarMarks v-if="e.stars" class="point__s ep__stars" :n="e.stars" :size="13" />
-              <span v-else class="point__s zh">{{ e.status }}</span>
-            </button>
-          </li>
-        </ol>
-        <button v-if="c.key === 'series'" class="toc__more zh" @click="showSeries = !showSeries">{{ showSeries ? '收起' : `展開 ${SERIES_INDEX.length} 集` }}</button>
-      </li>
-    </ol>
-
-    <section>
-      <h2 class="sec kai">練習本</h2>
-      <ul class="plist">
-        <li v-for="p in practice" :key="p.to">
-          <RouterLink :to="p.to" class="prac">
-            <span class="prac__t">{{ p.title }}</span>
-            <span class="prac__s zh">{{ p.sub }}</span>
-          </RouterLink>
-        </li>
-      </ul>
+        <template v-if="c.list && open === c.key">
+          <ol class="points">
+            <li v-for="r in rowsOf(c)" :key="r.id">
+              <button class="point" :class="{ 'point--ep': r.en, 'point--now': r.today || r.says === '下一課' || r.says === '下一集' }" :disabled="!r.to" @click="router.push(r.to)">
+                <span class="point__n num">{{ r.n }}</span>
+                <Cover v-if="r.en" :id="r.id" :size="44" />
+                <span v-if="r.en" class="point__t zh"><span class="ep__en">{{ r.en }}</span> <span class="ep__zh">{{ r.zh }}</span></span>
+                <span v-else class="point__t zh"><Phrases :text="r.title" /></span>
+                <StarMarks v-if="r.stars" class="point__s" :n="r.stars" :size="13" />
+                <span v-else-if="r.today" class="today zh">今天</span>
+                <span v-else class="point__s zh">{{ r.says }}</span>
+              </button>
+            </li>
+          </ol>
+          <button v-if="rowsOf(c).length < c.list.length" class="toc__more zh" @click="showAll">看全部 {{ c.list.length }} {{ c.unit }}</button>
+        </template>
+      </div>
     </section>
   </main>
 </template>
 
 <style scoped>
-.courses { display: flex; flex-direction: column; gap: var(--sp-6); }
-.lead { color: var(--ink-2); font-size: var(--step--1); line-height: 1.6; margin-top: 6px; }
-.toc { display: flex; flex-direction: column; padding: 4px var(--sp-5); border-radius: var(--radius-xl); background: radial-gradient(130% 110px at var(--lx) 0, var(--sheen), transparent 70%), var(--surface); box-shadow: var(--rim), var(--shadow-1); -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); }
-.toc__item { padding: var(--sp-4) 0; }
-.toc__item + .toc__item { border-top: 0.5px solid var(--rule-strong); }
-.toc__row { width: 100%; display: flex; align-items: baseline; gap: var(--sp-2); text-align: left; }
-.toc__n { font-size: var(--step--1); color: var(--pen); font-weight: 600; flex-shrink: 0; }
-.toc__t { font-size: var(--step-2); font-weight: 700; }
-.toc__dots { flex: 1; border-bottom: 1.5px dotted var(--rule-strong); transform: translateY(-5px); min-width: 12px; }
-.toc__p { font-size: var(--step-2); font-family: var(--font-fig); font-variant-numeric: lining-nums; }
-.toc__p small { font-size: 0.7em; color: var(--ink-3); }
-.toc__s { font-size: var(--step--1); color: var(--ink-2); margin-top: 2px; }
-.toc__bar { display: block; height: 4px; background: var(--surface-3); margin-top: 10px; border-radius: 2px; overflow: hidden; }
-.toc__bar span { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--pen), var(--pen-hi)); }
-.toc__more { margin-top: 8px; font-size: var(--step--1); color: var(--pen); }
-.points { display: flex; flex-direction: column; margin-top: 8px; }
-.point { width: 100%; display: grid; grid-template-columns: 26px 1fr auto; gap: var(--sp-2); align-items: center; padding: 9px 2px; text-align: left; border-bottom: 0.5px solid var(--rule); }
-.point:disabled { opacity: 0.4; }
+.courses { display: flex; flex-direction: column; gap: var(--sp-4); }
+.lead { font-size: 0.875rem; line-height: 1.6; color: var(--ink-2); }
+
+.toc { padding: 2px 18px; }
+/* (the leaf would sit on the first line's number) */
+.toc::after { content: none; }
+.toc__item { scroll-margin-top: calc(env(safe-area-inset-top) + 10px); }
+.toc__item + .toc__item { box-shadow: inset 0 0.5px 0 var(--rule); }
+.toc__row { width: 100%; min-height: 62px; display: flex; align-items: center; gap: 14px; padding: 9px 0; text-align: left; }
+.toc__b { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.toc__h { display: flex; align-items: baseline; gap: 8px; }
+.toc__t { font-size: 1.125rem; font-weight: 700; line-height: 1.4; }
+/* a table of contents: dots from the name to the number */
+.toc__dots { flex: 1; min-width: 12px; border-bottom: 1.5px dotted var(--rule-strong); transform: translateY(-4px); }
+.toc__p { font-size: 1.0625rem; font-weight: 600; }
+.toc__p small { font-size: 0.8125rem; font-weight: 500; color: var(--ink-2); }
+.toc__s { font-size: 0.8125rem; line-height: 1.5; color: var(--ink-2); }
+/* (one box for both arrows, or the counts beside them do not line up) */
+.toc__a { flex: 0 0 16px; display: grid; justify-items: end; color: var(--ink-3); transition: transform 0.2s; }
+.toc__a.is-up { transform: rotate(180deg); }
+.today { flex-shrink: 0; align-self: center; padding: 1px 8px; border-radius: 999px; background: var(--jade-wash); font-size: 0.75rem; font-weight: 700; line-height: 1.6; color: var(--jade-ink); }
+
+.points { margin: 0 0 6px; padding: 2px 0; box-shadow: inset 0 0.5px 0 var(--rule); }
+.point { width: 100%; min-height: 46px; display: grid; grid-template-columns: 1.5em 1fr auto; align-items: center; gap: 10px; padding: 7px 0; text-align: left; font-size: 0.9375rem; }
 /* v8: each episode with its cover */
-.point--ep { grid-template-columns: 26px 44px 1fr auto; gap: var(--sp-3); }
-.point--today .point__t { background: linear-gradient(transparent 55%, var(--hl-yellow) 55%); }
-.point__n { color: var(--ink-3); font-size: var(--step--1); }
-.point__t { font-size: var(--step--1); font-weight: 600; line-height: 1.4; justify-self: start; }
-.point__s { font-size: var(--step--2); color: var(--ink-3); white-space: nowrap; }
+.point--ep { grid-template-columns: 1.5em 44px 1fr auto; min-height: 58px; }
+.point__n { font-size: 0.8125rem; color: var(--ink-2); }
+.point__t { min-width: 0; line-height: 1.45; text-wrap: balance; }
+.point__s { font-size: 0.8125rem; color: var(--ink-2); white-space: nowrap; }
+.point--now .point__t { font-weight: 700; }
+.point:disabled .point__n, .point:disabled .point__t, .point:disabled .ep__zh { color: var(--ink-3); }
+.point:disabled :deep(.cover) { opacity: 0.55; }
 /* each title stays whole: a long pair wraps between the English and the Chinese, never inside either */
-.ep__en { display: inline-block; font-family: var(--font-word); margin-right: 0.6em; }
-.ep__zh { display: inline-block; font-weight: 500; color: var(--ink-2); text-wrap: balance; }
-.ep__stars { flex-shrink: 0; }
-/* an odd item at the end of the two-column practice list takes the whole row */
-.plist li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.sec { margin-bottom: var(--sp-2); }
-.plist { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
-.prac { display: flex; flex-direction: column; gap: 3px; padding: var(--sp-3); min-height: 80px; }
-.prac__t { font-weight: 700; font-size: var(--step-1); }
-.prac__s { font-size: var(--step--2); color: var(--ink-2); line-height: 1.45; }
+.ep__en { display: inline-block; font-family: var(--font-word); margin-right: 0.5em; }
+.ep__zh { display: inline-block; font-size: 0.875rem; font-weight: 400; color: var(--ink-2); text-wrap: balance; }
+.toc__more { width: 100%; min-height: 46px; margin-bottom: 6px; font-size: 0.9375rem; font-weight: 600; color: var(--pen); }
 </style>

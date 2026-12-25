@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWords } from '@/stores/words'
 import { useProgress } from '@/stores/progress'
@@ -7,10 +7,12 @@ import { useAuth } from '@/stores/auth'
 import { scoped } from '@/lib/userScope'
 import { useSettings } from '@/stores/settings'
 import { useToast } from '@/stores/toast'
-import { testConnection, learnerMessage } from '@/lib/gemini'
 import { WORDS_PER_PHASE, TOTAL_WORDS } from '@/config'
+import { holdTaps, tapsHeld } from '@/lib/tapGuard'
 import AudioButton from '@/components/AudioButton.vue'
-import UiIcon from '@/components/ui/UiIcon.vue'
+import DataGate from '@/components/DataGate.vue'
+import SessionHeader from '@/components/SessionHeader.vue'
+import Phrases from '@/components/ui/Phrases.vue'
 
 /**
  * Placement test.
@@ -30,6 +32,10 @@ import UiIcon from '@/components/ui/UiIcon.vue'
  * nobody is forced to guess, and the round score is corrected for the guessing
  * that happens anyway. Everything after the answer — the meaning, the example,
  * the audio — stays: the test is also the first thing they learn from.
+ *
+ * v9: it asked for a Gemini key first, "to be able to show the Chinese"; every word has had its Chinese in the app
+ * since v7. Opened from 設定 it can be left again, before the first word and in the middle: nothing is written until
+ * one of the choices at the end is tapped.
  */
 
 const ROUNDS = 6
@@ -53,13 +59,6 @@ const answers = ref([])          // { id, known, attempted }
 const applying = ref(false)
 const revealed = ref(false)
 const picked = ref(null)         // index into choices, or -1 for 不知道
-const loadingRound = ref(false)
-const roundError = ref('')
-
-/* ---- Gemini key, collected here so the test can show meanings ---- */
-const keyInput = ref('')
-const keyBusy = ref(false)
-const keyError = ref('')
 
 const probe = computed(() => Math.round((lo.value + hi.value) / 2))
 const current = computed(() => queue.value[index.value] || null)
@@ -105,20 +104,6 @@ function buildChoices (w) {
 
 const wasRight = computed(() => picked.value === answerIndex.value)
 
-async function saveKey () {
-  keyBusy.value = true
-  keyError.value = ''
-  try {
-    const r = await testConnection({ key: keyInput.value.trim(), model: settings.state.geminiModel })
-    settings.set({ geminiKey: keyInput.value.trim(), geminiModel: r.model })
-    toast.info(`API Key 已儲存 · 模型 ${r.model}`)
-  } catch (e) {
-    keyError.value = e.message
-  } finally {
-    keyBusy.value = false
-  }
-}
-
 function sampleAround (center, n) {
   const span = 140
   const from = Math.max(1, center - span)
@@ -138,42 +123,41 @@ function sampleAround (center, n) {
   return out
 }
 
-/** Fetch translations for this round's words so the answer can be shown. */
-async function beginRound () {
-  loadingRound.value = true
-  roundError.value = ''
-  const picks = sampleAround(probe.value, PER_ROUND)
-  try {
-    if (settings.hasGeminiKey) {
-      await words.ensureEnriched(picks.map(w => w.id))
-    }
-  } catch (e) {
-    roundError.value = learnerMessage(e, '無法取得中文解釋，這一輪只能靠自我判斷。')
-  } finally {
-    // re-read so the enriched fields are attached
-    queue.value = picks.map(w => words.get(w.id))
-    index.value = 0
-    revealed.value = false
-    picked.value = null
-    buildChoices(queue.value[0])
-    loadingRound.value = false
-  }
+/**
+ * The next eight words. The first eight once their Chinese is there (DataGate): on a first start it may still be on
+ * its way. Without it a word had nothing to choose from but 不知道, and that, answered to the end, put everybody at
+ * the first word.
+ */
+function beginRound () {
+  holdTaps(HOLD)
+  queue.value = sampleAround(probe.value, PER_ROUND)
+  index.value = 0
+  revealed.value = false
+  picked.value = null
+  buildChoices(queue.value[0])
 }
 
-async function start () {
-  stage.value = 'testing'
+function start () {
   round.value = 0
   lo.value = 1
   hi.value = 2801
   answers.value = []
-  await beginRound()
+  queue.value = []
+  stage.value = 'testing'
 }
+
+/**
+ * Every tap here changes what is under the finger: the second of a double tap would answer a word nobody has read, or
+ * pick where to begin. Shorter than elsewhere (lib/tapGuard.js): 48 words go by quickly.
+ */
+const HOLD = 300
 
 /** Answer the probe. -1 means 不知道, which is not scored as a guess. */
 function answer (i) {
-  if (revealed.value) return
+  if (revealed.value || tapsHeld()) return
   picked.value = i
   revealed.value = true
+  holdTaps(HOLD)
 }
 
 /**
@@ -185,9 +169,10 @@ function answer (i) {
  * 不知道 is excluded from the correction — declining to guess is information,
  * not a wrong guess.
  */
-async function next () {
+function next () {
   const w = current.value
-  if (!w) return
+  if (!w || tapsHeld()) return
+  holdTaps(HOLD)
   answers.value.push({ id: w.id, known: wasRight.value, attempted: picked.value >= 0 })
 
   if (index.value + 1 < queue.value.length) {
@@ -208,35 +193,16 @@ async function next () {
 
   round.value++
   if (round.value >= ROUNDS || hi.value - lo.value < 60) stage.value = 'result'
-  else await beginRound()
+  else beginRound()
 }
 
 const frontier = computed(() => Math.max(50, Math.min(2600, lo.value)))
 const knownCount = computed(() => answers.value.filter(a => a.known).length)
-const skippedCount = computed(() => answers.value.filter(a => !a.attempted).length)
 
-const options = computed(() => [
-  {
-    key: 'safe',
-    title: '從第 1 個字開始',
-    desc: '完全不跳過。最紮實，但前兩週會複習到 be / and / the 這類你早就會的字。',
-    prefill: 0
-  },
-  {
-    key: 'balanced',
-    title: `從第 ${frontier.value} 個字開始，前面排入快速驗證`,
-    desc: `第 1-${frontier.value} 字直接標記為已學，會在未來 3-10 天內陸續出現一次做確認，忘記的自動掉回正常複習。`
-      + `接下來要學第 ${frontier.value + 1}-${target.value} 名，每個上課日 ${pace.value} 個字，學完再開下一階段。`,
-    prefill: frontier.value,
-    recommended: true
-  },
-  {
-    key: 'fast',
-    title: `完全跳過前 ${frontier.value} 個字`,
-    desc: '前面的字排到 30 天後才驗證。省時間，但如果測驗高估了你的程度，這些洞要更久才會被發現。',
-    prefill: frontier.value,
-    interval: 30
-  }
+const best = computed(() => ({ prefill: frontier.value, label: `從第 ${frontier.value + 1} 個字開始` }))
+const others = computed(() => [
+  { key: 'safe', prefill: 0, title: '從第 1 個字開始', desc: '一個都不跳過，前兩週會遇到很多早就會的字。' },
+  { key: 'fast', prefill: frontier.value, interval: 30, title: `前 ${frontier.value} 個字先不問`, desc: '一個月後才問，忘記的字也晚一點才知道。' }
 ])
 
 /**
@@ -260,6 +226,7 @@ const pace = computed(() =>
 )
 
 async function apply (opt) {
+  if (tapsHeld()) return
   applying.value = true
   try {
     // Re-taking the test must be able to move the frontier DOWN as well as up.
@@ -292,231 +259,106 @@ async function apply (opt) {
     })
     localStorage.setItem(scoped('ngsl.placed', auth.userId), '1')
     await progress.flush()
-    toast.info(`分級完成 · 這一階段的目標是第 ${opt.prefill > 0 ? target.value : TOTAL_WORDS} 名以內`)
+    toast.info(`好了，新單字從第 ${opt.prefill + 1} 個字開始`)
     router.push('/')
   } finally {
     applying.value = false
   }
 }
 
+/** Opened from 設定 by somebody who is learning already. */
+const again = computed(() => progress.stats.seen > 0)
 function skip () {
+  if (again.value) return void router.push('/settings')
   localStorage.setItem(scoped('ngsl.placed', auth.userId), '1')
   router.push('/')
 }
-
-onMounted(() => {
-  if (!words.enriched.size) words.hydrate()
-  keyInput.value = settings.state.geminiKey || ''
-})
 
 watch(() => current.value?.id, () => { revealed.value = false; picked.value = null })
 </script>
 
 <template>
-  <main class="place">
+  <div class="view" data-screen="setup" :data-step="stage">
+    <SessionHeader v-if="stage === 'testing'" title="分級測驗" :current="totalAsked + 1" :total="totalPlanned" :exit-action="() => { stage = 'intro' }" />
+
     <!-- ---------------- intro ---------------- -->
-    <section v-if="stage === 'intro'" class="pane">
+    <main v-if="stage === 'intro'" class="shell place">
       <h1 class="page-title zh">先測一下你的起點</h1>
-      <p class="lead zh">
-        NGSL 的第 1 到 100 個字是 <em>be</em>、<em>and</em>、<em>of</em>、<em>to</em> 這類你早就會的字。
-        直接從第 1 個開始複習，等於前兩週都在浪費時間。
-      </p>
-      <p class="lead zh">
-        接下來會出現 <strong>48 個字</strong>，每個字從四個中文意思裡選一個，
-        <strong>選完立刻顯示正確答案與例句</strong>。大約 5 分鐘。
-      </p>
-
-      <div class="rule-note card card--pad zh">
-        <strong>不要猜</strong>：每題都有「不知道」，按它不會扣分，而且比猜對更有用——
-        猜對會讓系統以為你會，然後跳過你其實需要的字。
-        這個測驗不問你覺得自己會不會，它直接考你。
-      </div>
-
-      <!-- key setup, inline so the flow is not interrupted -->
-      <div v-if="!settings.hasGeminiKey" class="keybox card card--pad">
-        <div class="keybox__head zh">
-          <UiIcon name="bang" tight />
-          需要 Gemini API Key 才能顯示中文答案
-        </div>
-        <p class="keybox__desc zh">
-          中文翻譯與例句是即時產生的。現在貼上 Key，測驗就能核對答案；
-          先跳過的話，測驗只能靠你自己判斷。
-        </p>
-        <input
-          v-model="keyInput" class="input input--mono" type="password"
-          autocomplete="off" autocapitalize="none" spellcheck="false"
-          placeholder="貼上你的 Gemini API Key"
-        >
-        <p v-if="keyError" class="keybox__err zh">{{ keyError }}</p>
-        <button
-          class="btn btn--primary btn--block zh"
-          :disabled="!keyInput.trim() || keyBusy"
-          @click="saveKey"
-        >{{ keyBusy ? '測試中…' : '儲存並測試連線' }}</button>
-      </div>
-
-      <div class="pane__actions">
+      <p class="lead zh"><Phrases clauses text="一共 48 個字，選出中文意思，大約 5 分鐘。會的字，之後就不用從頭學。" /></p>
+      <p class="lead zh"><Phrases clauses text="不會就按「不知道」，不要用猜的。猜對了，反而會跳過你需要學的字。" /></p>
+      <div class="place__do">
         <button class="btn btn--primary btn--block zh" @click="start">開始測驗</button>
-        <button class="btn btn--quiet btn--block zh" @click="skip">跳過，從第 1 個字開始</button>
+        <button class="btn btn--quiet btn--block zh" @click="skip">{{ again ? '先不測，回設定' : '先不測，從第 1 個字開始' }}</button>
       </div>
-    </section>
+    </main>
 
     <!-- ---------------- testing ---------------- -->
-    <section v-else-if="stage === 'testing'" class="pane pane--test">
-      <div class="probe">
-        <div class="probe__track">
-          <div class="probe__fill" :style="{ width: (totalAsked / totalPlanned * 100) + '%' }" />
-        </div>
-        <div class="probe__meta">
-          <span class="num">{{ totalAsked }} / {{ totalPlanned }}</span>
-          <span class="dim zh">目前推估：第 {{ probe }} 名附近</span>
-        </div>
-      </div>
+    <DataGate v-else-if="stage === 'testing' && !current" @ready="beginRound" />
+    <main v-else-if="stage === 'testing'" class="shell place">
+      <div class="probe__card">
+        <h2 class="probe__word">{{ current.headword }}</h2>
+        <AudioButton :text="current.headword" size="md" />
 
-      <div v-if="loadingRound" class="probe__card probe__card--loading">
-        <div class="spinner"><span /><span /><span /></div>
-        <p class="dim zh">準備下一組單字…</p>
-      </div>
-
-      <template v-else-if="current">
-        <div class="probe__card" :class="revealed ? (wasRight ? 'probe__card--claimed' : 'probe__card--unknown') : ''">
-          <span class="chip chip--plain">#{{ current.id }}</span>
-          <h2 class="probe__word">{{ current.headword }}</h2>
-          <AudioButton :text="current.headword" size="md" />
-
-          <Transition name="slide-up">
-            <div v-if="revealed" class="answer">
-              <div class="hr" />
-              <p v-if="meaning" class="answer__zh zh">{{ meaning }}</p>
-              <p v-else class="answer__none zh">這個字的中文還沒產生出來</p>
-              <p v-if="current.ipa" class="answer__ipa num">{{ current.ipa }}</p>
-              <div v-if="example" class="answer__ex">
-                <p class="answer__en">{{ example.en }}</p>
-                <p class="answer__exzh zh">{{ example.zh }}</p>
-              </div>
+        <Transition name="slide-up">
+          <div v-if="revealed" class="answer">
+            <div class="hr" />
+            <p class="answer__zh zh">{{ meaning }}</p>
+            <p v-if="current.ipa" class="answer__ipa num">{{ current.ipa }}</p>
+            <div v-if="example" class="answer__ex">
+              <p class="answer__en">{{ example.en }}</p>
+              <p class="answer__exzh zh">{{ example.zh }}</p>
             </div>
-          </Transition>
-        </div>
+          </div>
+        </Transition>
+      </div>
 
-        <!-- the question -->
-        <div v-if="!revealed" class="quiz">
-          <p class="quiz__q zh">這個字是什麼意思？</p>
-          <button
-            v-for="(c, i) in choices" :key="i"
-            class="quiz__opt zh" @click="answer(i)"
-          >
-            <span class="quiz__k num">{{ 'ABCD'[i] }}</span>
-            <span class="quiz__t">{{ c }}</span>
-          </button>
-          <button class="btn btn--quiet btn--sm btn--block zh" @click="answer(-1)">
-            不知道 — 不要猜
-          </button>
-        </div>
+      <!-- the question -->
+      <div v-if="!revealed" class="quiz">
+        <p class="quiz__q zh">這個字是什麼意思？</p>
+        <button
+          v-for="(c, i) in choices" :key="i"
+          class="quiz__opt zh" @click="answer(i)"
+        >
+          <span class="quiz__k num">{{ 'ABCD'[i] }}</span>
+          <span class="quiz__t">{{ c }}</span>
+        </button>
+        <button class="btn btn--quiet btn--block zh" @click="answer(-1)">不知道</button>
+      </div>
 
-        <!-- the verdict -->
-        <div v-else class="probe__confirm">
-          <p class="probe__verdict zh" :class="wasRight ? 'probe__verdict--yes' : 'probe__verdict--no'">
-            <template v-if="wasRight">答對了 — 這個字算你會</template>
-            <template v-else-if="picked === -1">沒關係 — 這個字會排進學習清單</template>
-            <template v-else>選錯了 — 這個字會排進學習清單</template>
-          </p>
-          <button class="btn btn--primary btn--block zh" @click="next()">下一個</button>
-        </div>
-
-        <p v-if="roundError" class="probe__warn zh">{{ roundError }}</p>
-      </template>
-    </section>
+      <!-- the verdict -->
+      <div v-else class="probe__confirm">
+        <p class="probe__verdict zh" :class="{ 'probe__verdict--yes': wasRight }">{{ wasRight ? '答對了' : picked === -1 ? '沒關係，之後會學到' : '選錯了，之後會學到' }}</p>
+        <button class="btn btn--primary btn--block zh" @click="next()">下一個</button>
+      </div>
+    </main>
 
     <!-- ---------------- result ---------------- -->
-    <section v-else class="pane">
-      <h1 class="page-title zh">你的字彙邊界大約在第 {{ frontier }} 名</h1>
-      <p class="lead zh">
-        48 題中認得 <strong class="num">{{ knownCount }}</strong> 個。
-        以 NGSL 的頻率排序來看，第 {{ frontier }} 名之後的字對你來說開始變得陌生。
-      </p>
-      <p v-if="skippedCount" class="lead zh dim">
-        其中 <strong class="num">{{ skippedCount }}</strong> 題你選了「不知道」——
-        這正是這個測驗要抓的東西。
-      </p>
+    <main v-else class="shell place">
+      <h1 class="page-title zh">{{ frontier > 50 ? `前 ${frontier} 個字，你大概都會了` : '從最常用的字開始' }}</h1>
+      <p class="lead zh"><Phrases clauses :text="`${answers.length} 題答對 ${knownCount} 題。單字照常用的程度排，越後面越少見。`" /></p>
+      <p class="lead zh"><Phrases clauses :text="`建議從第 ${frontier + 1} 個字學起，每天 ${pace} 個。前面的字之後會各問一次，忘了的再排進來學。`" /></p>
 
-      <div class="opts">
-        <button
-          v-for="o in options" :key="o.key"
-          class="opt-card"
-          :class="{ 'opt-card--rec': o.recommended }"
-          :disabled="applying"
-          @click="apply(o)"
-        >
-          <div class="opt-card__top">
-            <span class="opt-card__title zh">{{ o.title }}</span>
-            <span v-if="o.recommended" class="chip chip--jade">建議</span>
-          </div>
-          <p class="opt-card__desc zh">{{ o.desc }}</p>
-        </button>
-      </div>
+      <button class="btn btn--primary btn--block zh" :disabled="applying" @click="apply(best)">{{ best.label }}</button>
 
+      <p class="other zh">也可以</p>
+      <button v-for="o in others" :key="o.key" class="opt-card" :disabled="applying" @click="apply(o)">
+        <span class="opt-card__title zh">{{ o.title }}</span>
+        <span class="opt-card__desc zh">{{ o.desc }}</span>
+      </button>
       <button class="btn btn--quiet btn--block zh" :disabled="applying" @click="start">重測一次</button>
-    </section>
-  </main>
+    </main>
+  </div>
 </template>
 
 <style scoped>
-.place {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: calc(env(safe-area-inset-top) + var(--sp-5)) var(--sp-4) calc(env(safe-area-inset-bottom) + var(--sp-5));
-}
-.pane {
-  width: 100%;
-  max-width: 460px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
-.pane--test { gap: var(--sp-4); }
-
+.view { min-height: 100dvh; }
+.place { display: flex; flex-direction: column; gap: var(--sp-4); padding-bottom: calc(env(safe-area-inset-bottom) + var(--sp-6)); }
+.view:not([data-step="testing"]) .place { padding-top: calc(env(safe-area-inset-top) + 48px); }
 .lead { font-size: var(--step-0); color: var(--ink-2); line-height: 1.7; }
-.lead em { font-family: var(--font-word); font-style: normal; font-weight: 600; color: var(--ink); }
-.lead strong { color: var(--ink); font-weight: 700; }
-
-.rule-note {
-  font-size: var(--step--1);
-  color: var(--ink-2);
-  line-height: 1.75;
-  background: var(--amber-wash);
-  border-radius: var(--radius);
-}
-.rule-note strong { color: var(--amber); display: block; margin-bottom: 4px; }
-
-/* key setup */
-.keybox { display: flex; flex-direction: column; gap: var(--sp-3); border-color: var(--jade-edge); }
-.keybox__head {
-  display: flex; align-items: center; gap: 6px;
-  font-size: var(--step--1); font-weight: 700; color: var(--jade);
-}
-.keybox__desc { font-size: var(--step--2); color: var(--ink-2); line-height: 1.7; }
-.keybox__err {
-  font-size: var(--step--2); color: var(--rose);
-  background: var(--rose-wash); border-radius: var(--radius-sm);
-  padding: var(--sp-2); line-height: 1.6;
-}
-
-.pane__actions { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
+.place__do { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
 
 /* --- testing --- */
-.probe { display: flex; flex-direction: column; gap: var(--sp-2); }
-.probe__track { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
-.probe__fill { height: 100%; background: var(--jade); transition: width 0.3s ease; }
-.probe__meta {
-  display: flex; justify-content: space-between; align-items: baseline;
-  font-size: var(--step--2); color: var(--ink-3);
-}
-
-.probe__card { padding: var(--sp-6) var(--sp-4) var(--sp-5); display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); min-height: 220px; justify-content: center; transition: border-top-color 0.25s ease; }
-.probe__card--claimed { border-top-color: var(--jade); }
-.probe__card--unknown { border-top-color: var(--amber); }
-.probe__card--loading { gap: var(--sp-4); }
+.probe__card { padding: var(--sp-6) var(--sp-4) var(--sp-5); display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); min-height: 200px; justify-content: center; }
 
 .probe__word {
   font-family: var(--font-word);
@@ -531,7 +373,6 @@ watch(() => current.value?.id, () => { revealed.value = false; picked.value = nu
 .answer { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
 .answer .hr { width: 100%; margin-bottom: var(--sp-1); }
 .answer__zh { font-size: var(--step-2); font-weight: 600; text-align: center; line-height: 1.45; }
-.answer__none { font-size: var(--step--1); color: var(--ink-3); text-align: center; }
 .answer__ipa { font-size: var(--step--1); color: var(--ink-2); }
 .answer__ex {
   width: 100%;
@@ -556,33 +397,12 @@ watch(() => current.value?.id, () => { revealed.value = false; picked.value = nu
 .quiz__t { font-size: var(--step-0); line-height: 1.5; }
 
 .probe__confirm { display: flex; flex-direction: column; gap: var(--sp-2); }
-.probe__verdict { font-size: var(--step--1); text-align: center; line-height: 1.6; }
-.probe__verdict--yes { color: var(--jade); }
-.probe__verdict--no { color: var(--amber); }
-
-.probe__warn {
-  font-size: var(--step--2); color: var(--amber);
-  background: var(--amber-wash); border-radius: var(--radius-sm);
-  padding: var(--sp-2); text-align: center; line-height: 1.6;
-}
-
-.spinner { display: flex; gap: 6px; }
-.spinner span {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--jade); animation: bounce 1.1s ease-in-out infinite;
-}
-.spinner span:nth-child(2) { animation-delay: 0.14s; }
-.spinner span:nth-child(3) { animation-delay: 0.28s; }
-@keyframes bounce {
-  0%, 70%, 100% { transform: translateY(0); opacity: 0.4; }
-  35% { transform: translateY(-7px); opacity: 1; }
-}
+.probe__verdict { font-size: var(--step-0); text-align: center; line-height: 1.6; color: var(--ink-2); }
+.probe__verdict--yes { color: var(--jade); font-weight: 700; }
 
 /* --- result --- */
-.opts { display: flex; flex-direction: column; gap: var(--sp-3); }
-.opt-card { text-align: left; padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
-
-.opt-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.opt-card__title { font-size: var(--step-0); font-weight: 700; line-height: 1.35; }
-.opt-card__desc { font-size: var(--step--1); color: var(--ink-2); line-height: 1.65; }
+.other { font-size: 0.9375rem; color: var(--ink-2); margin-top: var(--sp-2); }
+.opt-card { text-align: left; padding: 14px 18px; display: flex; flex-direction: column; gap: 2px; }
+.opt-card__title { font-size: var(--step-0); font-weight: 700; line-height: 1.4; }
+.opt-card__desc { font-size: 0.875rem; color: var(--ink-2); line-height: 1.6; }
 </style>

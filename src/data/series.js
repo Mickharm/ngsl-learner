@@ -76,7 +76,7 @@ export default [
     quiz: [
       { q: 'What does Lin ask right after Kai says it is an American team?', q_zh: 'Kai 說是美國的團隊之後，Lin 馬上問了什麼？', options: ['If he applied for it', 'If he has to move there', 'If his English is good enough'], answer: 0, explain_zh: 'Lin 說「Wow. Did you apply for it?」，問他是不是自己申請的。對白裡沒有提到要不要搬去美國；英文是後來 Kai 自己擔心的事，Lin 並沒有問他英文夠不夠好。' },
       { q: 'How did Emma first contact Kai?', q_zh: 'Emma 第一次是怎麼聯絡 Kai 的？', options: ['With a voice message', 'With an email', 'Through his manager'], answer: 0, explain_zh: 'Kai 說「I just got a voice message from Emma.」，是語音訊息，所以他才能一直按暫停。主管只是把 Kai 調到新團隊的人，沒有替 Emma 傳話；對白裡也沒有提到電子郵件。' },
-      { q: 'What does Lin say Kai now has one night to do?', q_zh: 'Lin 說 Kai 現在只剩一個晚上可以做什麼？', options: ['Worry', 'Practice', 'Sleep'], answer: 0, explain_zh: '聽到會議就在明天早上，Lin 說「Now you only have one night to worry.」，她是在開玩笑：這樣只需要擔心一個晚上。她沒有叫他練習，也沒有提到睡覺。' }
+      { q: 'Lin says Kai only has one night now. One night to do what?', q_zh: 'Lin 說 Kai 現在只剩一個晚上可以做什麼？', options: ['Worry', 'Practice', 'Sleep'], answer: 0, explain_zh: '聽到會議就在明天早上，Lin 說「Now you only have one night to worry.」，她是在開玩笑：這樣只需要擔心一個晚上。她沒有叫他練習，也沒有提到睡覺。' }
     ],
     replies: [
       { kind: 'yesno', q: 'Did you apply for the new job?', zh: '新工作是你自己申請的嗎？', right: ['No, my manager picked me.', '不是，是主管挑我的。'],
@@ -1049,7 +1049,7 @@ export default [
       ] }
     ],
     quiz: [
-      { q: 'Why does Kai pack four extra shirts?', q_zh: 'Kai 為什麼多帶四件襯衫？', options: ['He often gets coffee on them.', 'His bag might not arrive.', 'He wants to look nice every day.'], answer: 0, explain_zh: 'Kai 說「I always get coffee on my shirts.」，他的襯衫老是沾到咖啡，還說證據就在那件白襯衫上。他沒有擔心行李到不了，也沒有說想每天都穿得很體面。' },
+      { q: 'Why does Kai pack four extra shirts?', q_zh: 'Kai 為什麼多帶四件襯衫？', options: ['He often gets coffee on his shirts.', 'His bag might not arrive.', 'He wants to look nice every day.'], answer: 0, explain_zh: 'Kai 說「I always get coffee on my shirts.」，他的襯衫老是沾到咖啡，還說證據就在那件白襯衫上。他沒有擔心行李到不了，也沒有說想每天都穿得很體面。' },
       { q: 'How cold does Lin say it is there at night?', q_zh: 'Lin 說那邊晚上有多冷？', options: ['Eight degrees', 'Ten degrees', 'Twelve degrees'], answer: 0, explain_zh: 'Lin 說「It\'s eight degrees at night.」，所以叫 Kai 帶大衣。對白裡沒有人說十度或十二度。' },
       { q: 'During the practice dinner, what does Kai ask Lin to do?', q_zh: '練習吃飯的時候，Kai 請 Lin 做什麼？', options: ['Put some food on his plate', 'Cut the fish for him', 'Fill his cup with tea'], answer: 0, explain_zh: 'Kai 說「Can you put some on my plate?」，想請 Lin 幫他夾菜。Lin 說 help yourself 就是自己拿，煮飯的人不會幫你夾。對白裡沒有提到切魚或倒茶。' }
     ],
@@ -1236,7 +1236,7 @@ export default [
     quiz: [
       { q: 'How many people asked Kai about his flight?', q_zh: '有幾個人問 Kai 飛機坐得怎麼樣？', options: ['Eleven', 'Nine', 'Seventeen'], answer: 0, explain_zh: 'Ray 問有幾個人問過，Kai 說「Eleven.」，還說他的回答一次比一次短。對白裡沒有人說九或十七。' },
       { q: 'Where does Ray say most people eat lunch?', q_zh: 'Ray 說大部分的人午餐在哪裡吃？', options: ['At their desks', 'In the office kitchen', 'At a place across the road'], answer: 0, explain_zh: 'Ray 說「Most of us eat at our desks.」，大部分人都在自己的座位上吃。對白裡沒有提到茶水間或對面的店。' },
-      { q: 'At the end, what does Ray say will happen after half an hour?', q_zh: '最後 Ray 說睡半個小時之後會怎樣？', options: ['He\'ll get much more done.', 'He\'ll show Kai the test room.', 'He\'ll stop feeling so tired.'], answer: 0, explain_zh: 'Ray 說「Half an hour, and I\'ll work twice as hard.」，睡一下會做更多事。Emma 剛剛請他帶 Kai 去看測試室，但他沒有說睡完要去；也沒有說他就不會累了。' }
+      { q: 'At the end, what does Ray say will happen after half an hour?', q_zh: '最後 Ray 說睡半個小時之後會怎樣？', options: ['He\'ll work much harder.', 'He\'ll show Kai the test room.', 'He\'ll stop feeling so tired.'], answer: 0, explain_zh: 'Ray 說「Half an hour, and I\'ll work twice as hard.」，睡一下就會加倍努力工作。Emma 剛剛請他帶 Kai 去看測試室，但他沒有說睡完要去；也沒有說他就不會累了。' }
     ],
     replies: [
       { kind: 'why', q: 'Why do you turn off the lights at twelve thirty?', zh: '你們為什麼十二點半要關燈？', right: ['So everyone can sleep a little after lunch.', '讓大家吃完午餐可以睡一下。'],
@@ -1357,7 +1357,7 @@ export default [
       ] }
     ],
     quiz: [
-      { q: 'How many times did Kai try his slides that morning?', q_zh: '那天早上 Kai 試了幾次投影片？', options: ['Twice', 'Once', 'Five times'], answer: 0, explain_zh: 'Emma 問預演順不順利，Kai 說「I tried it twice this morning.」。對白裡沒有說一次或五次。' },
+      { q: 'How many times did Kai do the trial run that morning?', q_zh: '那天早上 Kai 預演了幾次？', options: ['Twice', 'Once', 'Five times'], answer: 0, explain_zh: 'Emma 問預演順不順利，Kai 說「I tried it twice this morning.」。對白裡沒有說一次或五次。' },
       { q: 'Which team does Ray say wants Kai\'s notes?', q_zh: 'Ray 說哪一個團隊想要 Kai 的講稿？', options: ['The financial planning team', 'The customer support team', 'The product design team'], answer: 0, explain_zh: 'Ray 說「Even the financial planning team wants your notes. And they never want anything.」，是財務規劃團隊。對白裡沒有提到客服團隊或產品設計團隊。' },
       { q: 'Why did the screen go black?', q_zh: '螢幕為什麼會突然黑掉？', options: ['Ray took its cable to charge his phone.', 'Ray took its cable to play music in the kitchen.', 'Ray tried to fix it and broke it.'], answer: 0, explain_zh: 'Ray 說「My phone was dying. So I took the screen\'s cable to charge it.」，他把螢幕的線拿去給手機充電了。對白裡沒有說他拿線去廚房放音樂；Ray 說要修是螢幕黑掉之後的事，不是他修壞的。' }
     ],
@@ -1418,7 +1418,7 @@ export default [
       ] }
     ],
     quiz: [
-      { q: 'Why is Ray the cook tonight?', q_zh: '為什麼今天晚上是 Ray 下廚？', options: ['His wife works nights this week.', 'His wife is away for work this week.', 'His wife is visiting her mother this week.'], answer: 0, explain_zh: 'Ray 說「At work. She\'s a nurse, Kai. She works nights this week. So tonight, I\'m the cook.」，太太是護理師，這星期上夜班。她沒有出差，對白裡也沒有說她回娘家。' },
+      { q: 'Why is Ray the cook tonight?', q_zh: '為什麼今天晚上是 Ray 下廚？', options: ['His wife works nights this week.', 'His wife is sick this week.', 'His wife is visiting her mother this week.'], answer: 0, explain_zh: 'Ray 說「At work. She\'s a nurse, Kai. She works nights this week. So tonight, I\'m the cook.」，太太是護理師，這星期上夜班。她沒有生病，對白裡也沒有說她回娘家。' },
       { q: 'Besides the fish, what does Ray say is on the table?', q_zh: '除了魚，Ray 說桌上還有什麼？', options: ['Some rolls', 'Some chips', 'Some greens'], answer: 0, explain_zh: 'Ray 說「Fill your plates. There are rolls on the table too.」，桌上還有小餐包。對白裡沒有提到洋芋片或青菜。' },
       { q: 'How did Lin teach Ray to make the fish?', q_zh: 'Lin 是怎麼教 Ray 做這道魚的？', options: ['On a video call', 'In a long voice message', 'In a note she sent with Kai'], answer: 0, explain_zh: 'Ray 說「She walked me through it on a video call.」，還說是他的星期一晚上、Lin 的星期二早上。Kai 帶來的是 Lin 送的茶，沒有紙條；對白裡也沒有提到語音訊息。' }
     ],

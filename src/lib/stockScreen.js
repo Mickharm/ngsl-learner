@@ -40,6 +40,7 @@
  * was left, with the answers already given marked where they were.
  */
 import { posOf, shuffle, hashSeed } from './game.js'
+import { means } from './alike.js'
 import { fullGloss } from './tasks.js'
 
 /** Words on a screen. */
@@ -58,6 +59,9 @@ export function chipOf (w) {
   return chips.get(w)
 }
 
+/** The meanings on it, each with its mark, for a line of its own where one is not enough: 其他的；/ 其他的人或物, not 物 alone. */
+export const chipParts = zh => String(zh).match(/[^；]+；?/g) || []
+
 const shownOf = w => chipOf(w).split('；').filter(Boolean)
 /** Every sense the word has, shown or not. */
 const sensesOf = w => (w?.meanings || []).map(m => firstGloss(m.zh)).filter(Boolean)
@@ -69,7 +73,7 @@ const touch = (xs, ys) => xs.some(x => ys.some(y => x === y || x.includes(y) || 
  * other would find two meanings that fit.
  */
 export function clash (a, b) {
-  return touch(shownOf(a), sensesOf(b)) || touch(shownOf(b), sensesOf(a))
+  return touch(shownOf(a), sensesOf(b)) || touch(shownOf(b), sensesOf(a)) || means(a, chipOf(b)) || means(b, chipOf(a))
 }
 
 /**
@@ -132,17 +136,18 @@ export function stockGroups (words, size = GROUP_SIZE) {
  * @param {(a:string, b:string) => boolean} [o.related]  forms.related: a relative's gloss is the word's own in another part of speech
  * @param {number} [o.spare]
  * @param {boolean} [o.ready]  `pool` is already the deck in id order, every word with a meaning (stockScreens)
+ * @param {(a:object, b:object) => boolean} [o.same]  two words that may not share a screen; the review's rule is stricter (reviewSet.js)
  * @returns {{ words: Array<{ id:number, headword:string, chip:number }>, chips: Array<{ id:number, zh:string, own:boolean }> }}
  *   `chip`: where the word's own meaning is among `chips`; a chip's `id` is the word whose meaning it is
  */
-export function stockScreen (group, { pool = [], seed = 1, related = () => false, spare = SPARE, ready = false } = {}) {
+export function stockScreen (group, { pool = [], seed = 1, related = () => false, spare = SPARE, ready = false, same = clash } = {}) {
   const on = new Set(group.map(w => w.id))
   const pos = new Set(group.map(posOf).filter(Boolean))
   // the deck in id order, so that the order the cards were read in decides nothing; then a seeded order
   const order = shuffle(ready ? pool : deckOf(pool), seed)
   const extra = []
   const fit = c => !on.has(c.id) && !group.some(g => related(g.headword, c.headword)) &&
-    !group.some(w => clash(w, c)) && !extra.some(e => clash(e, c))
+    !group.some(w => same(w, c)) && !extra.some(e => same(e, c))
   // a part of speech of the screen first, then anything — each in the seeded order
   for (const c of order) { if (extra.length >= spare) break; if (pos.has(posOf(c)) && fit(c)) extra.push(c) }
   for (const c of order) { if (extra.length >= spare) break; if (!pos.has(posOf(c)) && fit(c)) extra.push(c) }

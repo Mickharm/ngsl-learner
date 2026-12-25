@@ -3,8 +3,10 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/stores/auth'
 import { useSettings } from '@/stores/settings'
 import { useGamePool } from '@/composables/useGamePool'
+import { useWords } from '@/stores/words'
 import { wordOptions, glossOf } from '@/lib/game'
-import { readBest, saveBest, dealDeck, QUEST_GOAL } from '@/lib/arcade'
+import { sameSound } from '@/lib/alike'
+import { readBest, saveBest, dealDeck } from '@/lib/arcade'
 import { speak } from '@/lib/tts'
 import { sfx, buzz } from '@/lib/sfx'
 import GameShell from './GameShell.vue'
@@ -22,7 +24,8 @@ import UiIcon from '@/components/ui/UiIcon.vue'
  */
 const auth = useAuth()
 const settings = useSettings()
-const { pool, todayIds, inPhase } = useGamePool(12)
+const words = useWords()
+const { pool } = useGamePool(12)
 // the pool as it was when the round started: the choices must not change under a rising bubble (v7.0.5)
 const roundPool = ref([])
 
@@ -37,17 +40,17 @@ const over = ref(false)
 const newBest = ref(false)
 const best = ref(readBest(auth.userId).bubbles ?? null)
 const missed = ref([])
-const answered = ref(0)
 const tank = ref(null)
 const rise = ref(500)
 const dur = ref(7000)
 let t0 = 0, timer = 0
 
-const goal = computed(() => inPhase.value ? QUEST_GOAL.bubbles : null)
 const word = computed(() => deck.value[n.value % Math.max(1, deck.value.length)] || null)
 const bubbles = computed(() => {
   if (!word.value) return []
-  const opts = wordOptions(word.value, roundPool.value.length ? roundPool.value : pool.value, n.value * 7 + 3)
+  // meat beside meet: only the ear is asked, and it cannot tell
+  const skip = text => sameSound(words.find(text), word.value)
+  const opts = wordOptions(word.value, roundPool.value.length ? roundPool.value : pool.value, n.value * 7 + 3, 4, { skip })
   const lags = [0, 0.16, 0.07, 0.24]
   return opts.map((o, i) => ({ ...o, lane: i, lag: lags[i % 4], sway: i % 2 ? 'r' : 'l' }))
 })
@@ -70,7 +73,7 @@ function escaped (b) {
 }
 
 function miss () {
-  state.value = 'miss'; combo.value = 0; lives.value--; answered.value++
+  state.value = 'miss'; combo.value = 0; lives.value--
   sfx('bad'); buzz(60)
   if (word.value && !missed.value.some(w => w.id === word.value.id)) missed.value.push(word.value)
   say()
@@ -80,7 +83,7 @@ function pop (b) {
   if (state.value !== 'play' || popped.value.has(b.text)) return
   popped.value = new Set([...popped.value, b.text])
   if (b.correct) {
-    state.value = 'hit'; combo.value++; answered.value++
+    state.value = 'hit'; combo.value++
     const speed = Math.max(0, 1 - (performance.now() - t0) / dur.value)
     score.value += Math.round((10 + 20 * speed) * (combo.value >= 5 ? 2 : 1))
     sfx(combo.value % 5 === 0 ? 'combo' : 'pop')
@@ -91,7 +94,7 @@ function pop (b) {
 }
 
 function advance () {
-  if (lives.value <= 0 || (goal.value && answered.value >= goal.value)) return finish()
+  if (lives.value <= 0) return finish()
   n.value++; spawn()
 }
 function finish () {
@@ -105,8 +108,8 @@ const stars = computed(() => score.value >= 350 ? 3 : score.value >= 150 ? 2 : s
 function start () {
   clearTimeout(timer)
   roundPool.value = pool.value.slice()
-  deck.value = dealDeck(roundPool.value, inPhase.value ? todayIds.value : null)
-  n.value = 0; lives.value = 3; score.value = 0; combo.value = 0; answered.value = 0
+  deck.value = dealDeck(roundPool.value)
+  n.value = 0; lives.value = 3; score.value = 0; combo.value = 0
   missed.value = []; over.value = false; newBest.value = false
   spawn()
 }
@@ -117,8 +120,7 @@ onUnmounted(() => clearTimeout(timer))
 <template>
   <GameShell
     title="泡泡聽力" :over="over" :score="score" :lives="lives" :combo="combo"
-    :best="best" :new-best="newBest" :stars="stars" :missed="missed"
-    :goal="goal ? { done: answered, total: goal } : null" @again="start"
+    :best="best" :new-best="newBest" :stars="stars" :missed="missed" @again="start"
   >
     <div ref="tank" class="tank" :style="{ '--rise': `-${rise}px`, '--dur': `${dur}ms` }">
       <template v-if="state !== 'miss'">

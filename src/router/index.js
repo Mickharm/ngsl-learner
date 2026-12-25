@@ -12,24 +12,29 @@ const routes = [
   { path: '/setup', name: 'setup', component: () => import('@/views/PlacementView.vue'), meta: { chrome: false } },
   { path: '/', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { scene: 'open' } },
   { path: '/learn', name: 'learn', component: () => import('@/views/LearnView.vue'), meta: { chrome: false } },
-  // v7.3.1: taking stock of the old pile, the first period of a class day while there is one
+  // v7.3.1: taking stock of the old pile in one go; since v9 大掃除, from the games tab while there is one
   { path: '/stock', name: 'stock', component: () => import('@/views/StockView.vue'), meta: { chrome: false } },
   { path: '/review', name: 'review', component: () => import('@/views/ReviewView.vue'), meta: { chrome: false } },
   { path: '/grammar', name: 'grammar', component: () => import('@/views/GrammarView.vue'), meta: { chrome: false } },
   { path: '/essentials', name: 'essentials', component: () => import('@/views/EssentialsView.vue'), meta: { chrome: false } },
   // v5: 造句 became 主題對話; /write stays as an alias for old links
   { path: '/talk', alias: '/write', name: 'write', component: () => import('@/views/TalkView.vue'), meta: { chrome: false } },
-  // v7: the week's one paper (Friday to Sunday from v7.1)
+  // v9: the paper at the end of a round (until v8, one a week)
   { path: '/exam', name: 'exam', component: () => import('@/views/ExamView.vue'), meta: { chrome: false } },
+  // v9: short conversations, a ladder of them; ?phase=1 the day's station, ?lv=1–3 a level chosen by hand (課程)
   { path: '/listen', name: 'listen', component: () => import('@/views/ListenView.vue'), meta: { chrome: false } },
+  // … and what the day's listening was until v8: words and sentences, and 應答聽力 (?part2=1)
+  { path: '/listen-round', name: 'listen-round', component: () => import('@/views/ListenRoundView.vue'), meta: { chrome: false } },
   { path: '/article', name: 'article', component: () => import('@/views/ArticleView.vue'), meta: { chrome: false } },
   { path: '/story', name: 'story', component: () => import('@/views/StoryView.vue'), meta: { chrome: false } },
-  // v7.4: an episode of the graded series (a class day's period, or a replay from 課本目錄), and the song of the week
+  // v7.4: an episode of the graded series (today's 讀・看・說, or a replay from 課本目錄), and the song of the week
   { path: '/series', name: 'series', component: () => import('@/views/SeriesView.vue'), meta: { chrome: false } },
   { path: '/song', name: 'song', component: () => import('@/views/SongView.vue'), meta: { chrome: false } },
   // v7.5: 本期觀察 — the coach's note, all of it (opened from its card on the home screen)
   { path: '/coach', name: 'coach', component: () => import('@/views/CoachView.vue'), meta: { chrome: false } },
   { path: '/parts', name: 'parts', component: () => import('@/views/PartsView.vue'), meta: { chrome: false } },
+  // v9: which letters write a sound
+  { path: '/spelling', name: 'spelling', component: () => import('@/views/SpellingView.vue'), meta: { chrome: false } },
   { path: '/courses', name: 'courses', component: () => import('@/views/CoursesView.vue') },
   { path: '/games', name: 'games', component: () => import('@/views/GamesView.vue') },
   { path: '/games/:id', name: 'game', component: () => import('@/views/GameView.vue'), meta: { chrome: false } },
@@ -38,9 +43,11 @@ const routes = [
   // emoji sticker book went with the emoji.
   { path: '/arcade', redirect: '/games' },
   { path: '/collection', redirect: '/me' },
-  { path: '/summary', name: 'summary', component: () => import('@/views/SummaryView.vue'), meta: { chrome: false, scene: 'open' } },
+  // v9: the end of the day (until v8 今日結算, /summary)
+  { path: '/done', name: 'done', component: () => import('@/views/SummaryView.vue'), meta: { chrome: false, scene: 'open' } },
+  { path: '/summary', redirect: '/done' },
   { path: '/errors', name: 'errors', component: () => import('@/views/ErrorsView.vue') },
-  { path: '/travel', name: 'travel', component: () => import('@/views/TravelView.vue') },
+  { path: '/travel', name: 'travel', component: () => import('@/views/TravelView.vue'), meta: { chrome: false } },
   { path: '/stats', name: 'stats', component: () => import('@/views/StatsView.vue') },
   { path: '/browse', name: 'browse', component: () => import('@/views/BrowseView.vue') },
   { path: '/settings', name: 'settings', component: () => import('@/views/SettingsView.vue') },
@@ -64,6 +71,7 @@ router.beforeEach(async to => {
     return { name: 'login', query: { next: to.fullPath } }
   }
   if (to.name === 'login' && auth.signedIn) return { name: 'dashboard' }
+  if (to.name === 'listen' && to.query.part2) return { name: 'listen-round', query: to.query, replace: true }   // its address until v8
   return true
 })
 

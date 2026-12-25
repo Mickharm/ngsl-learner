@@ -1,0 +1,16 @@
+/* the teaching pages behind 更多說明 (TeachGrammar, TeachEssential, TeachParts, TeachSpelling) */
+.tch { display: flex; flex-direction: column; gap: var(--sp-4); }
+.tch__title { font-size: var(--step-2); font-weight: 800; line-height: 1.35; text-wrap: balance; line-break: strict; }
+.tch__card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); }
+.tch__p { font-size: var(--step-0); line-height: 1.75; color: var(--ink-2); }
+.tch__p strong { color: var(--ink); font-weight: 700; }
+.tch__p code { font-family: var(--font-word); color: var(--ink); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.tch__q { font-size: var(--step-0); font-weight: 700; line-height: 1.5; }
+.tch__row { display: flex; align-items: center; gap: var(--sp-2); }
+.tch__en { flex: 1; font-family: var(--font-word); font-size: var(--step-1); line-height: 1.45; }
+.tch__zh { font-size: var(--step--1); line-height: 1.6; color: var(--ink-2); }
+.tch__item { display: flex; flex-direction: column; gap: 3px; }
+.tch__item + .tch__item { padding-top: var(--sp-3); border-top: 1px solid var(--rule); }
+.tch__pit { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius); background: var(--rose-wash); box-shadow: inset 0 0 0 1px var(--rose-edge); }
+.tch__pit .tch__p code { background: rgba(255, 252, 247, 0.84); }
+.tch__pithead { font-size: var(--step--1); font-weight: 700; color: var(--rose); }

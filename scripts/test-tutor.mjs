@@ -1,42 +1,19 @@
 #!/usr/bin/env node
 /**
- * The teacher's note (v7.3): which misses are asked about at once, under what
- * name a note is kept, and what the request says. Nothing here makes a
- * request — the tutor is given a stand-in for fetch and no key unless a test
- * sets one.
+ * The teacher's note (v7.3): under what name it is kept, and what the request
+ * says. Nothing here makes a request — the tutor is given a stand-in for fetch
+ * and no key unless a test sets one.
  *
  *   node scripts/test-tutor.mjs
  */
-import { noteKey, tutorTriage, missHistory, acceptNote, teacherNote, setTutorKey, AGAIN_AT } from '../src/lib/tutor.js'
+import { noteKey, missHistory, acceptNote, teacherNote, setTutorKey } from '../src/lib/tutor.js'
 import { explainMissPrompt } from '../src/lib/gemini.js'
-import { CAUSES } from '../src/lib/explain.js'
 
 let n = 0
 function ok (cond, name, detail = '') {
   n++
   if (!cond) { console.error(`✗ ${name}${detail ? ' — ' + detail : ''}`); process.exit(1) }
 }
-
-/* ---- which misses are asked about at once ---- */
-const first = { recent: 1, lapses: 0 }
-ok(tutorTriage({ ...first, cause: 'family' }) === 'now', 'the wrong part of speech is put right at once')
-ok(tutorTriage({ ...first, cause: 'form' }) === 'now', '… and the wrong form')
-ok(tutorTriage({ ...first, cause: 'meaning' }) === 'now', '… and the wrong meaning, taken with confidence')
-ok(tutorTriage({ ...first, cause: 'lookalike', hasOther: true }) === 'now', '… and one known word taken for another')
-ok(tutorTriage({ ...first, cause: 'lookalike' }) === 'ask', 'a look-alike that is no word the app knows is a slip')
-for (const c of ['spelling', 'listening', 'recall']) ok(tutorTriage({ ...first, cause: c }) === 'ask', `${c}: the sheet explains, the tutor waits to be asked`)
-ok(tutorTriage({ ...first, cause: 'unknown', unknown: true }) === 'ask', '不知道 is something to learn, not something to put right')
-ok(tutorTriage({ ...first, cause: 'meaning', guessed: true }) === 'ask', 'a marked guess believed nothing')
-ok(tutorTriage({ ...first, cause: 'family', fresh: true }) === 'ask', "a new word's first answer is not a wrong idea yet")
-ok(AGAIN_AT === 2, 'the second miss inside the window is "again"')
-for (const c of Object.keys(CAUSES)) {
-  ok(tutorTriage({ cause: c, recent: 2, unknown: c === 'unknown' }) === 'now', `${c}: missed again → asked at once`)
-  ok(tutorTriage({ cause: c, recent: 1, lapses: 3, unknown: c === 'unknown' }) === 'now', `${c}: a leech → asked at once`)
-}
-ok(tutorTriage({ cause: 'spelling', recent: 2, fresh: true, guessed: true }) === 'now', 'again wins over guessed and fresh')
-ok(tutorTriage() === 'ask' && tutorTriage({ cause: 'nonsense' }) === 'ask', 'nothing known about the miss: never asked unprompted')
-// every cause the app can name is decided one way or the other
-for (const c of Object.keys(CAUSES)) ok(['now', 'ask'].includes(tutorTriage({ cause: c, recent: 1 })), `${c} is decided`)
 
 /* ---- the name a note is kept under ---- */
 const q = { wordId: 12, kind: 'pick', given: 'Affect', sent: 'abc123def456' }

@@ -101,7 +101,7 @@ async function submit () {
       <section class="brand">
         <p class="brand__kicker zh">每天一點點的</p>
         <h1 class="brand__title"><span class="staff brand__staff">English</span></h1>
-        <p v-if="!picked" class="brand__sub zh">高頻 2801 字・文法・聽力・一到四上課・五到日考卷</p>
+        <p v-if="!picked" class="brand__sub zh">高頻 2801 字・文法・聽力・閱讀</p>
       </section>
 
       <!-- ---------- who is it ---------- -->
@@ -126,7 +126,7 @@ async function submit () {
           <button type="button" class="btn btn--quiet btn--sm zh" @click="back">換人</button>
         </header>
 
-        <p v-if="mode === 'signup'" class="first zh">第一次使用：自己設定一組密碼（至少 6 個字），之後就用它登入。建立後會先做一個 5 分鐘的程度測驗。</p>
+        <p v-if="mode === 'signup'" class="first zh">第一次使用：自己設定一組密碼（至少 6 個字），之後就用它登入。建立後會先做一個 5 分鐘的分級測驗。</p>
 
         <div class="field">
           <label class="label" for="pw">密碼</label>
@@ -167,7 +167,7 @@ async function submit () {
         </button>
       </form>
 
-      <p class="hint zh">進度存在雲端，換手機、換瀏覽器都接得上。每個人的進度完全獨立。</p>
+      <p class="hint zh">進度存在雲端，換手機、換瀏覽器都接得上。<br>每個人的進度完全獨立。</p>
     </div>
   </main>
 </template>

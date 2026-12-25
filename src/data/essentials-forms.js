@@ -1,10 +1,7 @@
 /**
  * Essentials — word forms.
  *
- * Closed grammatical sets. The teaching layer here is fixed and offline on
- * purpose: explanations and tables have to be right every time. Practice on
- * top of them is generated (see lib/gemini.js generateDrills), so a unit never
- * runs out of questions.
+ * Closed grammatical sets, fixed and offline on purpose: explanations and tables have to be right every time.
  */
 
 export default [
@@ -48,7 +45,7 @@ export default [
       { type: 'sort', prompt: '把這些字放進正確的欄位', buckets: ['主格', '受格', '所有格'],
         items: [
           { t: 'they', b: '主格' }, { t: 'them', b: '受格' }, { t: 'their', b: '所有格' },
-          { t: 'she', b: '主格' }, { t: 'her', b: '受格' }, { t: 'our', b: '所有格' }
+          { t: 'she', b: '主格' }, { t: 'him', b: '受格' }, { t: 'our', b: '所有格' }
         ] },
       { type: 'correct', wrong: 'Please send the file to Tom and I.', answer: 'Please send the file to Tom and me.', explain: '介系詞 to 後面用受格。把 Tom 拿掉就聽得出來。' },
       { type: 'correct', wrong: 'The company updated it\'s website.', answer: 'The company updated its website.', explain: "its 是所有格（沒有撇號）；it's 是 it is。" }
@@ -125,8 +122,8 @@ export default [
       { type: 'choice', q: 'I _____ my keys yesterday.', options: ['lose', 'lost', 'losed', 'have lost'], answer: 1, explain: 'yesterday 是明確過去時間，用過去式 lost。' },
       { type: 'choice', q: 'The report was _____ by the intern.', options: ['write', 'wrote', 'written', 'writed'], answer: 2, explain: '被動語態 be + 過去分詞，write 的分詞是 written。' },
       { type: 'choice', q: 'How much did it _____?', options: ['cost', 'costed', 'costs', 'cost of'], answer: 0, explain: 'did 後面接原形；cost 三態同形。' },
-      { type: 'correct', wrong: 'He has drove to work every day this week.', answer: 'He has driven to work every day this week.', explain: 'drive 的過去分詞是 driven，不是過去式 drove。' },
-      { type: 'correct', wrong: 'We have ate lunch already.', answer: 'We have eaten lunch already.', explain: 'eat → ate → eaten，完成式用 eaten。' }
+      { type: 'correct', either: true, wrong: 'He has drove to work every day this week.', answer: 'He has driven to work every day this week.', explain: 'drive 的過去分詞是 driven，不是過去式 drove。' },
+      { type: 'correct', either: true, wrong: 'We have ate lunch already.', answer: 'We have eaten lunch already.', explain: 'eat → ate → eaten，完成式用 eaten。' }
     ]
   },
 
@@ -137,7 +134,7 @@ export default [
     summary: '聽力聽不懂常常不是單字不會，而是縮寫沒聽出來。寫作則要知道什麼場合不能用。',
     intro: [
       '縮寫在**口語和 email** 都很自然，正式書面文件（合約、論文）才避免。',
-      "最容易聽混的：`he's` 可能是 he is **或** he has。`I'd` 可能是 I would **或** I had。要靠後面接什麼判斷：後接過去分詞就是 has/had。",
+      "最容易聽混的：`he's` 可能是 he is **或** he has。`I'd` 可能是 I would **或** I had。要看後面接什麼：`He's finished it.` 說的是做了什麼，是 has；`He's tired.` 說的是怎麼樣，是 is。`I'd` 後面是原形就是 would，是過去分詞就是 had。",
       "`let's` = let us（提議一起做）。`it's` = it is / it has。`its` 沒有撇號，是所有格。",
       "`gonna` = going to、`wanna` = want to、`gotta` = got to：聽得懂就好，**不要寫出來**。"
     ],

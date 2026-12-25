@@ -63,7 +63,7 @@ defineExpose({ play })
     :title="ttsSupported ? '播放發音' : '此瀏覽器不支援語音'"
     @click.stop="play"
   >
-    <UiIcon name="speakerWaves" :tight="size === 'sm'" :class="{ wave: playing }" />
+    <UiIcon name="speakerWaves" :tight="size === 'sm'" :class="{ wave: playing }" /><i class="audio__air" />
   </button>
 </template>
 
@@ -91,9 +91,11 @@ defineExpose({ play })
 .audio:disabled { opacity: 0.35; }
 .audio--on { color: var(--pen); background: rgba(235, 240, 247, 0.85); }
 
-.audio--sm { width: 30px; height: 30px; }
-.audio--md { width: 42px; height: 42px; }
+.audio--sm { --air: 7px; width: 30px; height: 30px; }
+.audio--md { --air: 1px; width: 42px; height: 42px; }
 .audio--lg { width: 54px; height: 54px; }
+/* v9: 44 pt for the finger, whatever its size to the eye */
+.audio__air { position: absolute; inset: calc(-1 * var(--air, 0px)); }
 
 .wave { animation: pulse 0.9s ease-in-out infinite; }
 @keyframes pulse {

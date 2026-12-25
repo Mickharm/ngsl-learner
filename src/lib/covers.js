@@ -1,8 +1,8 @@
 /**
  * v8: the covers of the stories (s01…) and the series' episodes (d01…), by
  * id — painted pixel scenes, 450 px square (v8.0: shown up to 144 pt, 3 device px each). An id without a
- * picture (an episode added before its cover is) has none: the page shows its
- * emoji instead.
+ * picture (written before its cover was painted) has none, and gets it by
+ * itself once the file is here: s33.webp for s33.
  */
 const FILES = import.meta.glob('@/assets/art/covers/*.webp', { eager: true, import: 'default' })
 const BY_ID = Object.fromEntries(Object.entries(FILES).map(([path, url]) => [/([a-z]\d+)\.webp$/.exec(path)[1], url]))

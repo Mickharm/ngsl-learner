@@ -2,7 +2,7 @@
  * Pacing (src/lib/pacing.js): measured retention and the new-word governor.
  *   node scripts/test-pacing.mjs
  */
-import { measuredRetention, paceToday, PACE, PACE_VERSION, reopensLesson } from '../src/lib/pacing.js'
+import { measuredRetention, paceToday, PACE } from '../src/lib/pacing.js'
 
 let pass = 0, fail = 0
 const ok = (c, label, detail = '') => { if (c) pass++; else { fail++; console.log(`FAIL ${label}${detail ? '  → ' + detail : ''}`) } }
@@ -110,19 +110,6 @@ const row = (daysAgo, grade, mode = 'meaning') => ({ grade, mode, reviewed_at: n
     }
   }
   ok(PACE.RETENTION_HALF < 0.9, 'the slump threshold is below the scheduler target (a harder task each time lowers measured recall)')
-}
-
-/* ---- the day the rules change (v7.3) ---- */
-{
-  const old72 = { count: 0, base: 10, reason: 'backlog', auto: true }                 // stored by 7.2: no `v`
-  const now73 = { count: 3, base: 10, reason: 'backlog', auto: true, v: PACE_VERSION }
-  ok(reopensLesson(old72, now73, { learnedToday: 0, learnDone: true }), 'an empty lesson ticked off under the old rules is open again when the new ones give words')
-  ok(!reopensLesson(old72, now73, { learnedToday: 0, learnDone: false }), 'a lesson that was never ticked off needs nothing')
-  ok(!reopensLesson(old72, now73, { learnedToday: 4, learnDone: true }), 'a lesson that was really done stays done')
-  ok(!reopensLesson(old72, { ...now73, count: 0 }, { learnedToday: 0, learnDone: true }), 'still no new words under the new rules: nothing to reopen')
-  ok(!reopensLesson({ ...old72, v: PACE_VERSION }, now73, { learnedToday: 0, learnDone: true }), 'the same rules (the setting was changed mid-day): the day is as it was left')
-  ok(!reopensLesson(null, now73, { learnedToday: 0, learnDone: true }) && !reopensLesson(undefined, now73, { learnDone: true }), 'no pace stored yet: the day has not begun')
-  ok(reopensLesson({ ...old72, v: 1 }, now73, { learnDone: true }), 'any older version counts')
 }
 
 console.log(`pacing: ${pass} passed, ${fail} failed`)

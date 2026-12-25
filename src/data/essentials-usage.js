@@ -91,10 +91,11 @@ export default [
       { type: 'sort', prompt: '這些地點配哪個介系詞？', buckets: ['in', 'on', 'at'],
         items: [
           { t: 'Taipei', b: 'in' }, { t: 'the fifth floor', b: 'on' }, { t: 'the bus stop', b: 'at' },
-          { t: 'the room', b: 'in' }, { t: 'the wall', b: 'on' }, { t: 'the airport', b: 'at' }
+          { t: 'the room', b: 'in' }, { t: 'the wall', b: 'on' }, { t: 'the end of the street', b: 'at' }
         ] },
       { type: 'correct', wrong: 'The restroom is in the end of the hallway.', answer: 'The restroom is at the end of the hallway.', explain: '「盡頭」是一個點，用 at the end of。' },
-      { type: 'order', tokens: ['the', 'hotel', 'is', 'across', 'from', 'the', 'train', 'station'], answer: 'The hotel is across from the train station', zh: '飯店在火車站對面。' }
+      { type: 'order', tokens: ['the', 'hotel', 'is', 'across', 'from', 'the', 'train', 'station'], answer: 'The hotel is across from the train station',
+        alt: ['Across from the train station is the hotel'], zh: '飯店在火車站對面。' }
     ]
   },
 
@@ -186,8 +187,9 @@ export default [
       { type: 'choice', q: '台灣說「打八折」，英文是：', options: ['80% off', '20% off', '8% off', 'eighty percent price'], answer: 1, explain: '英文說的是「減掉多少」，打八折＝付 80%＝減 20%＝20% off。' },
       { type: 'choice', q: 'You want to try on a shirt. You say:', options: ['Can I try it?', 'Can I try it on?', 'Can I wear it?', 'Can I test it?'], answer: 1, explain: '試穿固定說 try it on。' },
       { type: 'choice', q: 'The cashier asks "Cash or card?" You want to pay by card:', options: ['Card, please.', 'I pay card.', 'By the card.', 'Card money.'], answer: 0, explain: '簡短自然就好：Card, please.' },
-      { type: 'correct', wrong: 'How much money does this shirt?', answer: 'How much does this shirt cost?', explain: '問價格用 How much + does + 主詞 + cost，或直接 How much is this shirt?' },
-      { type: 'order', tokens: ['do', 'you', 'have', 'this', 'in', 'a', 'larger', 'size'], answer: 'Do you have this in a larger size', zh: '這個有大一號的嗎？' }
+      { type: 'correct', wrong: 'How many is this shirt?', answer: 'How much is this shirt?', explain: '問價錢用 How much，不用 How many。' },
+      { type: 'order', tokens: ['do', 'you', 'have', 'this', 'in', 'a', 'larger', 'size'], answer: 'Do you have this in a larger size',
+        alt: ['Do you have this in a size larger', 'Do you have a larger size in this', 'Do you have a size larger in this'], zh: '這個有大一號的嗎？' }
     ]
   }
 ]

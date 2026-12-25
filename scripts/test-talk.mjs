@@ -1,17 +1,23 @@
 /**
- * 主題對話: the authored scenarios and the two model calls' guard rails.
+ * 主題對話: the authored scenarios, the two model calls' guard rails, and (v9) the learner's own sentences that come
+ * back to be put in order (src/lib/talk.js).
  *
  * What must hold whatever the model returns:
  *  - the hint is a starter, never a full sentence (v4's complete example was
  *    copied verbatim — the reason this phase was rebuilt);
  *  - goals_done always has one value per goal, and stays boolean;
  *  - a "fix" identical to what the learner wrote is not shown as a fix;
- *  - rubric scores are integers 0-4, and a "fix" that changes nothing is dropped.
+ *  - of the report at most three fixes, none that changes nothing; every sentence to put in order can be put in
+ *    order, its reason fits one line, and the talk never ends without anything to say.
  *
- *   npm run test:talk
+ *   node scripts/test-talk.mjs
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { TALK_TOPICS, TALK_BY_ID, TALK_TURNS, TALK_MIN_TURNS, TALK_MAX_CHARS, planTalk, upgradeHistory } from '../src/data/talk-topics.js'
+import { fixesFrom, goodOf, rightReplies, toOrder, ordersOf, piecesOf, reasonOf, sentencesOf, inOrder, plain, FIXES } from '../src/lib/talk.js'
+import { makeLookup } from '../src/lib/lexicon.js'
+import { simplifiedIn } from '../src/lib/hant.js'
 
 let pass = 0
 const ok = (c, m) => { assert.ok(c, m); pass++ }
@@ -26,7 +32,7 @@ for (const t of TALK_TOPICS) {
   ok(t.goals.length === 3 && t.goals.every(g => g.zh && g.en), `${t.id} has three goals`)
   ok(t.opener.en && t.opener.zh, `${t.id} opener`)
   ok(t.frames.length >= 3 && t.frames.every(f => f.includes('…') && f.split(/\s+/).length <= 6), `${t.id} frames are partial starters`)
-  ok(t.script.length >= TALK_MIN_TURNS && t.script.length <= TALK_TURNS, `${t.id} script length`)
+  ok(t.script.length === TALK_TURNS, `${t.id} the script answers every reply, and closes with the last`)
   ok(t.samples.length >= t.script.length, `${t.id} one sample per learner reply`)
   ok(t.samples.every(s => s.length <= TALK_MAX_CHARS), `${t.id} samples fit the reply cap`)
   ok(t.partner.name && t.partner.role_en && t.partner.role_zh, `${t.id} partner`)
@@ -49,7 +55,7 @@ const seen = []
 for (let d = 0; d < 120; d += 2) {
   const day = new Date(Date.UTC(2026, 10, 1) + d * 864e5).toISOString().slice(0, 10)
   const p = planTalk({ day, user: 'xin@ngsl.app', areas: AREAS, history: hist })
-  hist.push({ id: p.topic.id, day, twist: p.twist, total: 8, repeat: !!p.repeatOf, of: p.repeatOf?.day })
+  hist.push({ id: p.topic.id, day, twist: p.twist, well: false, repeat: !!p.repeatOf, of: p.repeatOf?.day })
   seen.push(p)
 }
 const firsts = seen.filter(p => !p.repeatOf).map(p => p.topic.id)
@@ -68,15 +74,15 @@ ok([...repeatCount.values()].every(n => n === 1), 'each meeting is repeated at m
 ok(new Set(seen.map(p => p.topic.id + ':' + p.twist)).size >= 40, `variety over four months (${new Set(seen.map(p => p.topic.id + ':' + p.twist)).size} distinct talks)`)
 
 // the repeat is skipped when the learner asks for another scenario
-const one = [{ id: 'cafe', day: '2026-10-27', twist: -1, total: 6 }]
+const one = [{ id: 'cafe', day: '2026-10-27', twist: -1, well: false }]
 const due = planTalk({ day: '2026-11-03', user: 'u', areas: AREAS, history: one })
 ok(due.topic.id === 'cafe' && due.repeatOf?.day === '2026-10-27', 'a scenario met 7 days ago comes back')
 ok(planTalk({ day: '2026-11-03', user: 'u', areas: AREAS, history: one, shift: 1 }).repeatOf === null, '換一個情境 skips the repeat')
 ok(planTalk({ day: '2026-11-20', user: 'u', areas: AREAS, history: one }).repeatOf === null, 'too late (24 days) is a new scenario instead')
 eq(upgradeHistory(['cafe', 'hotel']).map(e => e.id), ['cafe', 'hotel'], 'v5.0 id lists still count as met')
 ok(TALK_BY_ID.airport.twists.length === 2, 'twists attached by id')
-ok(planTalk({ day: '2026-11-03', user: 'u', areas: AREAS, history: [{ ...one[0], total: 14 }] }).repeatOf === null, 'a talk that went well is not repeated')
-ok(planTalk({ day: '2026-11-03', user: 'u', areas: AREAS, history: [{ ...one[0], total: null }] }).repeatOf?.day === '2026-10-27', 'an unscored (offline) talk is repeated')
+const back = e => !!planTalk({ day: '2026-11-03', user: 'u', areas: AREAS, history: [{ id: 'cafe', day: '2026-10-27', twist: -1, ...e }] }).repeatOf
+eq([{ well: true }, { well: false }, { well: null }, { total: 14 }, { total: 6 }, { total: null }].map(back), [false, true, true, false, true, true], 'one that went well is not repeated; one nobody judged is; scores of v8 still count')
 
 /* model calls, through a stubbed fetch */
 let next = null
@@ -103,17 +109,15 @@ eq(r.goals_done, [false, false, false], 'malformed goals become all false')
 ok(r.end === true && r.understood === false, 'flags pass through')
 
 next = {
-  task: 5, vocabulary: -1, accuracy: 2.6, interaction: '3', level: 'C2', summary_zh: '很好',
-  strengths: [{ quote: 'A medium, please.', why_zh: '有禮貌' }, { quote: 'x', why_zh: 'y' }, { quote: 'z', why_zh: 'w' }],
-  fixes: [{ said: 'I want big latte', better: "I'd like a large latte.", why_zh: '點餐用 I\'d like' }, { said: 'Thanks.', better: 'thanks', why_zh: '一樣' }],
-  upgrade: { en: 'Could I get it to go?', zh: '可以外帶嗎？', when_zh: '點完餐時' }
+  good: { quote: 'A medium, please.', why_zh: '有禮貌' },
+  fixes: [{ said: 'I want big latte', better: "I'd like a large latte.", why_zh: '點餐用 I\'d like' }, { said: 'Thanks.', better: 'thanks', why_zh: '一樣' }, { said: 'a', better: '' }, { said: 'I go', better: 'I went.', why_zh: '過去' }, { said: 'He go', better: 'He goes.', why_zh: 's' }, { said: 'She go', better: 'She goes.', why_zh: 's' }],
+  next: { en: 'Could I get it to go?', zh: '可以外帶嗎？' }
 }
 const rep = await talkReport({ topic, history: [], key: 'k', model: 'gemini-x' })
-eq(rep.scores, { task: 4, vocabulary: 0, accuracy: 3, interaction: 3 }, 'scores clamped to integers 0-4')
-eq(rep.level, '', 'an unknown CEFR label is dropped rather than shown')
-eq(rep.strengths.length, 2, 'at most two strengths')
-eq(rep.fixes.length, 1, 'a fix that changes nothing is dropped')
-ok(rep.upgrade?.en, 'upgrade kept')
+eq(rep.fixes.map(f => f.better), ["I'd like a large latte.", 'I went.', 'He goes.'], 'three fixes at most, none that changes nothing')
+eq([rep.good.why_zh, rep.next.en], ['有禮貌', 'Could I get it to go?'], 'what was good, and one more thing to say')
+next = { fixes: null }
+eq(await talkReport({ topic, history: [], key: 'k', model: 'gemini-x' }), { good: null, fixes: [], next: null }, 'a report with nothing in it is still a report')
 
 /* question starters survive; full sentences do not */
 r = await call({ reply_en: 'Sure.', reply_zh: '好。', understood: true, fix: '', note_zh: '', goals_done: [true, true, false], hint_en: 'Do you have …?', end: false })
@@ -130,5 +134,84 @@ const built = normalizeTalkTopic({
 ok(built.custom && built.goals.length === 3 && built.partner.name === 'Yuki', 'a custom scenario is shaped like an authored one')
 eq(built.frames, ['Where is …?', 'Can I …?'], 'custom frames that are full sentences are dropped')
 assert.throws(() => normalizeTalkTopic({ goals: [{ zh: 'a', en: 'b' }], opener_en: 'Hi', partner_name: 'A' }), /沒有產生成功/); pass++
+
+/* ---------- v9: the sentences that come back ---------- */
+
+const base = JSON.parse(readFileSync(new URL('../src/data/words.base.json', import.meta.url), 'utf8'))
+const lookup = makeLookup(base)
+const headOf = new Map(base.map(w => [w.id, w.h]))
+const nameOf = w => headOf.get(lookup(w)) || ''
+const size = t => [...t.replace(/`[^`]*`/g, '').replace(/\s/g, '')].length
+/** Whatever it was made from: it can be put in order, and does not lie in order. */
+function whole (q, at) {
+  ok(q.tiles.length >= 3 && q.tiles.length <= 7, `${at}: three to seven pieces (${q.tiles.join(' / ')})`)
+  const words = t => plain(t).split(' ').sort()
+  eq(words(q.tiles.join(' ')), words(q.better), `${at}: every word of it, no other`)
+  ok(!inOrder(q, q.tiles) && q.orders[0] === plain(q.better), `${at}: mixed, and the better sentence is right`)
+  ok(q.first === (q.tiles.length < 5 ? -1 : q.first) && (q.first < 0 ? q.tiles.length < 5 : plain(q.better).startsWith(plain(q.tiles[q.first]))), `${at}: the first piece of a longer one is given (${q.tiles[q.first]})`)
+  ok(q.why && size(q.why) <= 26 && (q.why.match(/`/g) || []).length % 2 === 0 && !simplifiedIn(q.why), `${at}: a reason that fits its line — ${q.why}`)
+}
+
+for (const t of TALK_TOPICS) {
+  const asks = [t.opener, ...t.script].map(l => l.en)
+  const written = t.samples.map((better, i) => ({ ask: asks[i], better }))
+  const f = fixesFrom({ replies: [0, 1, 2, 3].map(() => ({ en: 'I think so' })), written }, { seed: 3, nameOf })
+  ok(f.length === FIXES, `${t.id}: without a key three of the written answers can be put in order (${f.length})`)
+  f.forEach((q, i) => whole(q, `${t.id} ${i}`))
+  // somebody who says just that has nothing to put in order
+  eq(fixesFrom({ replies: t.samples.slice(0, 4).map(en => ({ en })), written }, { nameOf }), [], `${t.id}: the written answers themselves need no second look`)
+}
+
+const said = ['I want big latte', 'Yes. Yesterday I go to the office with my friend and we have lunch there', 'How long time it take', 'I am 上班 on friday']
+const report = {
+  fixes: [
+    { said: 'I want a big latte', better: "I'd like a large latte.", why_zh: '點餐用 I\'d like，比 I want 客氣' },
+    { said: 'Yesterday I go to the office with my friend and we have lunch there', better: 'Yesterday I went to the office with my friend and we had lunch there.', why_zh: 'yesterday 是過去的事，所以動詞 go 要改成過去式 went，後面的 have 也要一起改成過去式 had 才對' },
+    { said: 'I am 上班 on friday', better: 'I work on Friday.', why_zh: '' }
+  ]
+}
+const replies = said.map(en => ({ en, understood: true }))
+const list = fixesFrom({ replies, report }, { seed: 2, nameOf })
+list.forEach((q, i) => whole(q, `report ${i}`))
+eq(list.map(q => q.said), [said[0], 'Yesterday I go to the office with my friend and we have lunch there', said[3]], 'what was said stands there as it was said, not as the report quotes it')
+ok(list[0].tiles.includes("I'd") && !list[0].tiles.some(t => /[.!?]$/.test(t)), 'I stays a capital, the full stop gives nothing away')
+ok(list[1].tiles.includes('went') && list[1].tiles.includes('had') && list[1].tiles.some(t => t === 'to the office'), `what was changed stays in the hand, what was right goes together (${list[1].tiles.join(' / ')})`)
+ok(list[1].tiles.some(t => t.startsWith('yesterday')) && list[2].tiles.includes('Friday'), 'the first word gives itself away no more, a name keeps its capital')
+eq(list[1].why, '`yesterday` 是過去的事，所以動詞 `go` 要改成過去式 `went`', 'of a long reason as many clauses as fit')
+ok(size(list[2].why) > 5, 'no reason given: a line all the same')
+eq(rightReplies({ replies, report }), 1, 'a reply the report does not name was right')
+eq(rightReplies({ replies: [{ en: 'Hi', fix: '' }, { en: 'I go', fix: 'I went' }, { en: '???', understood: false }] }), 1, 'without a report, by the notes')
+eq(rightReplies({ replies: replies.map((r, i) => ({ ...r, fix: i === 2 ? 'How long does it take?' : '' })), report }), 0, 'a report names three: the fourth has a note')
+
+const notes = fixesFrom({ replies: [{ en: 'How long time it take', fix: 'How long does it take?', note: '' }, { en: 'Good', fix: '' }, { en: 'Thanks', fix: 'Thank you.', note: 'x' }] }, { nameOf })
+eq(notes.map(q => q.better), ['How long does it take?'], 'no report: the notes on the replies; two words are nothing to put in order')
+eq(toOrder({ said: 'x', better: 'I want 三明治 now please', why: 'x' }), null, 'nor is a sentence that is half Chinese')
+const please = toOrder({ said: 'give me bill', better: 'Can I have the bill, please?', why: '客氣一點' }, { nameOf })
+ok(inOrder(please, 'please can I have the bill,'.split(' ')) && inOrder(please, 'can I have the bill, please'.split(' ')) && !inOrder(please, 'I can have the bill, please'.split(' ')), 'please is right at either end')
+// what says when may stand first or last: the learner's sentence is right, whichever they were shown
+for (const [better, ...others] of [
+  ["I'm free on Monday afternoon.", "On Monday afternoon I'm free"], ["I'm free on Friday.", "On Friday I'm free"],
+  ['I usually go hiking on weekends.', 'On weekends I usually go hiking', 'Usually I go hiking on weekends'],
+  ['Usually I cook at home.', 'I usually cook at home'], ['By Friday, if possible.', 'If possible, by Friday'],
+  ['I went to the beach with my family.', 'I went with my family to the beach'],
+  ['It is a system that reads meters with a camera.', 'It is a system with a camera that reads meters'],
+  ['I drink coffee in the morning.', 'In the morning I drink coffee'], ['I have a meeting at three.', 'At three I have a meeting'],
+  ['I will call you after work.', 'After work I will call you'], ['I went to the museum last Saturday.', 'Last Saturday I went to the museum'],
+  ['I bought it two days ago.', 'Two days ago I bought it'], ['Last week we moved to a new office.', 'We moved to a new office last week']
+]) {
+  const q = toOrder({ said: 'I no know', better, why: '小地方' }, { seed: 5, nameOf })
+  whole(q, better)
+  for (const o of [better, ...others]) ok(inOrder(q, o.split(' ')), `${o}: as right as 「${better}」`)
+  ok(!inOrder(q, better.split(' ').reverse()), `${better}: not backwards`)
+}
+eq([ordersOf('What do you do at the bank?').length, ordersOf('I want to go with you.').length, ordersOf('He is on the bus.').length], [1, 1, 1], 'nothing else is moved about')
+eq(piecesOf('We met last night.', 'We meet last night', nameOf), ['we', 'met', 'last night'], 'last night is one piece')
+eq(piecesOf('How about 2 p.m.?', '', nameOf), ['how', 'about', '2', 'p.m.'], 'p.m. keeps its point')
+eq(sentencesOf('Hi, Mr. Chen. How are you? Fine!'), ['Hi, Mr Chen.', 'How are you?', 'Fine!'], 'sentences')
+eq([reasonOf('好', 'z'), reasonOf('great', 'z'), reasonOf('用 `any` 才對。', 'z')], ['好', 'z', '用 `any` 才對'], 'a reason is Chinese, its English set apart')
+
+eq(goodOf({ replies, report: { good: { quote: 'i want BIG latte', why_zh: '說得清楚' }, fixes: [] } }), { quote: 'i want BIG latte', text: '說得清楚' }, 'what was good, with what was said')
+eq(goodOf({ replies, report: { good: { quote: 'A coffee, please', why_zh: '有禮貌' }, fixes: [] } }).quote, '', '… but not what nobody said')
+ok(goodOf({ replies }).text && goodOf({ replies, goals: 3, met: 0 }).text && /3.*2/.test(goodOf({ replies, goals: 3, met: 2 }).text), 'and without a report there is still something to say')
 
 console.log(`talk: ${pass} checks passed · ${TALK_TOPICS.length} scenarios`)

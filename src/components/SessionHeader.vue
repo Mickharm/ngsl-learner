@@ -58,13 +58,14 @@ const pct = computed(() => props.total ? Math.min(100, (props.current / props.to
 @media (prefers-reduced-transparency: reduce) { .shead__bar { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 .shead__exit {
-  width: 40px; height: 40px;
+  position: relative; isolation: isolate;
+  /* the finger gets the whole end of the bar, the eye a circle of 40 (v9) */
+  width: 52px; height: 52px; margin-left: -6px;
   display: grid; place-items: center;
-  border-radius: 50%;
   color: var(--ink);
-  background: var(--surface-2);
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
+.shead__exit::before { content: ''; position: absolute; z-index: -1; inset: 6px; border-radius: 50%; background: var(--surface-2); }
 .shead__exit:active { transform: scale(0.9); }
 
 .shead__title {

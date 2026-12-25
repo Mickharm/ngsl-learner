@@ -13,18 +13,17 @@
  *               { kind: 'timeline', tense: 'habit'|'past'|'now'|'past-ongoing'|'future'|'past-now'|'past-past' }
  *
  *   items     Structured-input tasks (VanPatten): the learner has to process
- *             the FORM to get the MEANING right — which picture matches, where
+ *             the FORM to get the MEANING right — which sentence says it, where
  *             on the timeline is this action, did she finish or not. Types:
- *               picture   { scene, q, options, answer, explain }
+ *               picture   { q, options, answer, explain }   q: what happens, in Chinese; the options are English
  *               timeline  { s, zh, answer: <tense>, explain }
  *               meaning   { s, q, options, answer, explain }
  *               blocks    { zh, blocks: [[text, role]], explain }  roles: S V O C P T X
  *
- * These items are mixed with the point's original drills and, in the 混合挑戰
- * round, with items from every point learned before — interleaving forces the
- * learner to decide WHICH rule applies, which blocked practice never asks
- * (Nakata & Suzuki 2019, "Mixing grammar exercises facilitates long-term
- * retention"; Pan et al. 2019 for the study-blocked / practice-mixed split).
+ * lib/lesson.js mixes these items with the point's drills, and brings back the sub-rules missed in earlier points
+ * among them — interleaving forces the learner to decide WHICH rule applies, which blocked practice never asks
+ * (Nakata & Suzuki 2019, "Mixing grammar exercises facilitates long-term retention"; Pan et al. 2019 for the
+ * study-blocked / practice-mixed split). 更多說明 shows `shown`, `q` and `why` of discover, and the model.
  */
 
 /** Timeline zones the timeline items and diagrams share. */
@@ -59,7 +58,7 @@ export default {
     },
     model: { kind: 'slots', slots: [['S', '誰'], ['V', '做什麼'], ['O', '對誰/什麼']] },
     items: [
-      { type: 'picture', scene: '🐕 ➡️ 🧑', q: '圖：狗咬人。哪一句對？', options: ['The dog bit the man.', 'The man bit the dog.'], answer: 0, explain: '做動作的狗要站在動詞 bit 前面。' },
+      { type: 'picture', q: '狗咬了人。', options: ['The dog bit the man.', 'The man bit the dog.'], answer: 0, explain: '做動作的狗要站在動詞 bit 前面。' },
       { type: 'blocks', zh: '我姊姊昨天買了一支新手機。', blocks: [['My sister', 'S'], ['bought', 'V'], ['a new phone', 'O'], ['yesterday', 'T']], explain: '骨架是 S + V + O，時間放最後。' },
       { type: 'blocks', zh: '工程師修好了機器。', blocks: [['The engineer', 'S'], ['fixed', 'V'], ['the machine', 'O']], explain: '修東西的人是主詞，被修的機器是受詞。' }
     ]
@@ -74,7 +73,7 @@ export default {
     },
     model: { kind: 'slots', slots: [['S', '誰'], ['V', 'am/is/are'], ['C', '身分/狀態/地點']] },
     items: [
-      { type: 'picture', scene: '🥶', q: '圖中的人怎麼了？', options: ['He is cold.', 'He cold.', 'He is cold it.'], answer: 0, explain: '形容詞 cold 前面需要 be 動詞 is。' },
+      { type: 'picture', q: '他很冷。', options: ['He is cold.', 'He cold.', 'He is cold it.'], answer: 0, explain: '形容詞 cold 前面需要 be 動詞 is。' },
       { type: 'meaning', s: 'The keys are on the table.', q: '這句在說鑰匙的什麼？', options: ['位置', '身分', '動作'], answer: 0, explain: 'be + 地點 = 在哪裡。' },
       { type: 'blocks', zh: '我的同事很忙。', blocks: [['My colleague', 'S'], ['is', 'V'], ['busy', 'C']], explain: 'busy 是狀態（補語），不需要再加別的動詞。' }
     ]
@@ -91,7 +90,7 @@ export default {
     items: [
       { type: 'timeline', s: 'He checks his email every morning.', zh: '他每天早上收信。', answer: 'habit', explain: 'every morning = 一再發生的習慣。' },
       { type: 'meaning', s: 'Water boils at 100 degrees.', q: '這句在說什麼？', options: ['一個永遠成立的事實', '水現在正在滾', '水昨天滾了'], answer: 0, explain: '現在簡單式也用來講不變的事實。' },
-      { type: 'picture', scene: '☕ 🌅 ×7', q: '他每天早上喝咖啡。哪一句對？', options: ['He drinks coffee every morning.', 'He is drinking coffee every morning.', 'He drink coffee every morning.'], answer: 0, explain: '習慣用現在簡單式，he 後動詞加 -s。' }
+      { type: 'picture', q: '他每天早上喝咖啡。', options: ['He drinks coffee every morning.', 'He is drinking coffee every morning.', 'He drink coffee every morning.'], answer: 0, explain: '習慣用現在簡單式，he 後動詞加 -s。' }
     ]
   },
   g04: {
@@ -106,7 +105,7 @@ export default {
     items: [
       { type: 'timeline', s: 'We missed the train yesterday.', zh: '我們昨天錯過火車。', answer: 'past', explain: 'yesterday 是過去的一個時間點。' },
       { type: 'meaning', s: 'I lived in Tainan for five years.', q: '他現在還住在台南嗎？', options: ['不住了', '還住著', '看不出來'], answer: 0, explain: '過去簡單式 = 那段時間已經結束。若還住著要用 have lived。' },
-      { type: 'picture', scene: '✈️ 🛬 ⬅️📅', q: '飛機昨天降落了。', options: ['The plane landed yesterday.', 'The plane lands yesterday.', 'The plane is landing yesterday.'], answer: 0, explain: 'yesterday → 過去式 landed。' }
+      { type: 'picture', q: '飛機昨天降落了。', options: ['The plane landed yesterday.', 'The plane lands yesterday.', 'The plane is landing yesterday.'], answer: 0, explain: 'yesterday → 過去式 landed。' }
     ]
   },
   g05: {
@@ -119,8 +118,8 @@ export default {
     },
     model: null,
     items: [
-      { type: 'picture', scene: '🍎🍎🍎', q: '圖裡有什麼？', options: ['three apples', 'three apple', 'a three apples'], answer: 0, explain: '超過一個 → 名詞加 -s。' },
-      { type: 'picture', scene: '💧', q: '請給我一些水。', options: ['Please give me some water.', 'Please give me a water.', 'Please give me some waters.'], answer: 0, explain: 'water 不可數：不加 a、不加 -s。' },
+      { type: 'picture', q: '三顆蘋果', options: ['three apples', 'three apple', 'a three apples'], answer: 0, explain: '超過一個 → 名詞加 -s。' },
+      { type: 'picture', q: '請給我一些水。', options: ['Please give me some water.', 'Please give me a few water.', 'Please give me many water.'], answer: 0, explain: 'water 不可數：用 some 或 a little，不能配 a few、many。' },
       { type: 'meaning', s: 'She gave me some useful information.', q: 'information 為什麼沒有 -s？', options: ['它是不可數名詞', '因為只有一個', '打錯了'], answer: 0, explain: 'information 永遠不加 -s。' }
     ]
   },
@@ -135,7 +134,7 @@ export default {
     model: null,
     items: [
       { type: 'meaning', s: 'Please close the door.', q: '說話的人指的是哪扇門？', options: ['雙方都知道的那一扇', '隨便一扇門', '世界上所有的門'], answer: 0, explain: 'the = 你我都知道是哪一個。' },
-      { type: 'picture', scene: '🧑‍🔧', q: '她是一位工程師。', options: ['She is an engineer.', 'She is engineer.', 'She is a engineer.'], answer: 0, explain: '職業要加冠詞；engineer 母音開頭用 an。' },
+      { type: 'picture', q: '她是一位工程師。', options: ['She is an engineer.', 'She is engineer.', 'She is a engineer.'], answer: 0, explain: '職業要加冠詞；engineer 母音開頭用 an。' },
       { type: 'meaning', s: 'Cars are expensive in Taiwan.', q: '這句在說哪些車？', options: ['泛指所有車', '某幾台特定的車', '說話者自己的車'], answer: 0, explain: '泛指一整類 → 複數不加 the。' }
     ]
   },
@@ -149,8 +148,8 @@ export default {
     },
     model: null,
     items: [
-      { type: 'picture', scene: '📦 ⬇️ 🐈', q: '貓在箱子裡面。', options: ['The cat is in the box.', 'The cat is on the box.', 'The cat is at the box.'], answer: 0, explain: '在容器裡面 → in。' },
-      { type: 'picture', scene: '🪑 ⬆️ 👜', q: '包包在椅子上。', options: ['The bag is on the chair.', 'The bag is in the chair.', 'The bag is at the chair.'], answer: 0, explain: '放在表面上 → on。' },
+      { type: 'picture', q: '貓在箱子裡面。', options: ['The cat is in the box.', 'The cat is on the box.', 'The cat is at the box.'], answer: 0, explain: '在容器裡面 → in。' },
+      { type: 'picture', q: '包包在椅子上。', options: ['The bag is on the chair.', 'The bag is in the chair.', 'The bag is at the chair.'], answer: 0, explain: '放在表面上 → on。' },
       { type: 'meaning', s: 'The meeting is at 3 p.m. on Friday.', q: 'at 和 on 各接什麼？', options: ['at 接時間點，on 接某一天', 'at 接某一天，on 接時間點', '兩個可以互換'], answer: 0, explain: '點用 at，一天用 on。' }
     ]
   },
@@ -164,7 +163,7 @@ export default {
     },
     model: { kind: 'slots', slots: [['X', 'There'], ['V', 'is / are'], ['S', '什麼東西'], ['P', '在哪裡']] },
     items: [
-      { type: 'picture', scene: '🏨🏨🏨', q: '這附近有三家飯店。', options: ['There are three hotels near here.', 'There is three hotels near here.', 'It has three hotels near here.'], answer: 0, explain: '複數 hotels → There are。「有」不能直譯成 It has。' },
+      { type: 'picture', q: '這附近有三家飯店。', options: ['There are three hotels near here.', 'There is three hotels near here.', 'It has three hotels near here.'], answer: 0, explain: '複數 hotels → There are。「有」不能直譯成 It has。' },
       { type: 'blocks', zh: '冰箱裡有一些牛奶。', blocks: [['There', 'X'], ['is', 'V'], ['some milk', 'S'], ['in the fridge', 'P']], explain: 'milk 不可數 → There is。' },
       { type: 'meaning', s: 'There is no time left.', q: '這句的意思是？', options: ['沒有時間了', '時間在那裡', '有很多時間'], answer: 0, explain: 'There is no + 名詞 = 沒有…。' }
     ]
@@ -179,7 +178,7 @@ export default {
     },
     model: { kind: 'slots', slots: [['S', 'I / he / she'], ['V', '動詞'], ['O', 'me / him / her']] },
     items: [
-      { type: 'picture', scene: '👩 📞 👨', q: '她打電話給他。', options: ['She called him.', 'Her called him.', 'She called he.'], answer: 0, explain: '動詞前用主格 She，動詞後用受格 him。' },
+      { type: 'picture', q: '她打電話給他。', options: ['She called him.', 'Her called him.', 'She called he.'], answer: 0, explain: '動詞前用主格 She，動詞後用受格 him。' },
       { type: 'meaning', s: 'The manager gave us his number.', q: 'his 指的是誰的號碼？', options: ['經理的', '我們的', '看不出來'], answer: 0, explain: 'his = 他的，指前面的 manager。' },
       { type: 'blocks', zh: '他們邀請我們。', blocks: [['They', 'S'], ['invited', 'V'], ['us', 'O']], explain: 'we 在動詞後要變受格 us。' }
     ]
@@ -195,7 +194,7 @@ export default {
     model: { kind: 'slots', slots: [['S', '誰'], ['X', 'always / often'], ['V', '動詞'], ['O', '…']] },
     items: [
       { type: 'blocks', zh: '他通常走路上班。', blocks: [['He', 'S'], ['usually', 'X'], ['walks', 'V'], ['to work', 'P']], explain: 'usually 放在一般動詞 walks 前面。' },
-      { type: 'picture', scene: '😴 ⏰ 🚫', q: '他從不遲到。', options: ['He is never late.', 'He never is late.', 'He is late never.'], answer: 0, explain: 'be 動詞後放頻率副詞：is never。' },
+      { type: 'picture', q: '他從不遲到。', options: ['He is never late.', 'He never late.', 'He is late never.'], answer: 0, explain: 'late 是形容詞，前面要有 be 動詞；never 放在 be 動詞後面：is never。' },
       { type: 'meaning', s: 'She rarely eats meat.', q: '她多常吃肉？', options: ['很少', '常常', '每天'], answer: 0, explain: 'rarely = 很少。' }
     ]
   },
@@ -210,7 +209,7 @@ export default {
     model: { kind: 'timeline', tense: 'now' },
     items: [
       { type: 'timeline', s: 'Look! It is raining.', zh: '你看！在下雨。', answer: 'now', explain: 'Look! 提醒是此刻正在發生。' },
-      { type: 'picture', scene: '🏊 👀', q: '（你正看著）她在游泳。', options: ['She is swimming.', 'She swims.', 'She swimming.'], answer: 0, explain: '此刻正在 → is + swimming；不能漏掉 is。' },
+      { type: 'picture', q: '（你正看著她）她在游泳。', options: ['She is swimming.', 'She swims.', 'She swimming.'], answer: 0, explain: '此刻正在 → is + swimming；不能漏掉 is。' },
       { type: 'meaning', s: 'He works in Taipei, but this week he is working in Tainan.', q: '他平常在哪裡工作？', options: ['台北', '台南', '兩邊輪流'], answer: 0, explain: 'works = 平常；is working = 這段期間暫時。' }
     ]
   },
@@ -226,7 +225,7 @@ export default {
     items: [
       { type: 'timeline', s: 'At 8 p.m. last night, we were watching a movie.', zh: '昨晚八點我們正在看電影。', answer: 'past-ongoing', explain: '過去某一刻（8 p.m.）正在進行。' },
       { type: 'meaning', s: 'She was sleeping when I called.', q: '我打電話時她在做什麼？', options: ['正在睡覺', '剛睡醒', '還沒睡'], answer: 0, explain: 'was sleeping = 那一刻正在睡。' },
-      { type: 'picture', scene: '🚿 + 🔔', q: '門鈴響的時候我正在洗澡。', options: ['I was taking a shower when the doorbell rang.', 'I took a shower when the doorbell was ringing.', 'I am taking a shower when the doorbell rang.'], answer: 0, explain: '長動作用過去進行式，打斷它的短動作用過去簡單式。' }
+      { type: 'picture', q: '門鈴響的時候我正在洗澡。', options: ['I was taking a shower when the doorbell rang.', 'I took a shower when the doorbell was ringing.', 'I am taking a shower when the doorbell rang.'], answer: 0, explain: '長動作用過去進行式，打斷它的短動作用過去簡單式。' }
     ]
   },
   g13: {
@@ -241,7 +240,7 @@ export default {
     items: [
       { type: 'timeline', s: 'I will call you tomorrow.', zh: '我明天打給你。', answer: 'future', explain: 'tomorrow，還沒發生。' },
       { type: 'meaning', s: "Look at those clouds. It's going to rain.", q: '為什麼用 going to？', options: ['看到跡象（烏雲）做的預測', '當下突然決定', '下雨是習慣'], answer: 0, explain: '有證據的預測 → be going to。' },
-      { type: 'picture', scene: '📞 ❗', q: '電話響了。「我來接！」', options: ["I'll get it!", "I'm going to get it!", 'I get it yesterday!'], answer: 0, explain: '當下決定 → will。' }
+      { type: 'picture', q: '電話響了。「我來接！」', options: ["I'll get it!", "I'm going to get it!", 'I get it yesterday!'], answer: 0, explain: '當下決定 → will。' }
     ]
   },
   g14: {
@@ -269,8 +268,8 @@ export default {
     },
     model: null,
     items: [
-      { type: 'picture', scene: '🐘 ＞ 🐕', q: '大象比狗大。', options: ['The elephant is bigger than the dog.', 'The elephant is more big than the dog.', 'The elephant is biggest than the dog.'], answer: 0, explain: 'big 是短字 → bigger（子音重複）+ than。' },
-      { type: 'picture', scene: '💎 💰💰💰', q: '這是最貴的一個。', options: ['This is the most expensive one.', 'This is the expensivest one.', 'This is more expensive one.'], answer: 0, explain: '長字 expensive → the most expensive。' },
+      { type: 'picture', q: '大象比狗大。', options: ['The elephant is bigger than the dog.', 'The elephant is more big than the dog.', 'The elephant is biggest than the dog.'], answer: 0, explain: 'big 是短字 → bigger（子音重複）+ than。' },
+      { type: 'picture', q: '這是最貴的一個。', options: ['This is the most expensive one.', 'This is the expensivest one.', 'This is more expensive one.'], answer: 0, explain: '長字 expensive → the most expensive。' },
       { type: 'meaning', s: 'Taipei is busier than Tainan.', q: '哪個城市比較繁忙？', options: ['台北', '台南', '一樣'], answer: 0, explain: 'A is busier than B = A 比 B 忙。' }
     ]
   },
@@ -285,7 +284,7 @@ export default {
     model: null,
     items: [
       { type: 'meaning', s: "You don't have to come to the meeting.", q: '這句的意思是？', options: ['你可以不用來', '你絕對不准來', '你一定要來'], answer: 0, explain: "don't have to = 不必；mustn't 才是「不准」。" },
-      { type: 'picture', scene: '🚭', q: '這個標誌的意思是？', options: ['You must not smoke here.', "You don't have to smoke here.", 'You should to smoke here.'], answer: 0, explain: 'must not = 禁止。' },
+      { type: 'picture', q: '這裡禁止吸菸。', options: ['You must not smoke here.', "You don't have to smoke here.", 'You should to smoke here.'], answer: 0, explain: 'must not = 禁止。' },
       { type: 'meaning', s: 'It may rain this afternoon.', q: '會不會下雨？', options: ['有可能', '一定會', '一定不會'], answer: 0, explain: 'may = 可能（不確定）。' }
     ]
   },
@@ -301,7 +300,7 @@ export default {
     items: [
       { type: 'meaning', s: 'The window was broken by the kids.', q: '誰打破了窗戶？', options: ['小孩', '窗戶', '看不出來'], answer: 0, explain: 'by the kids = 執行者是小孩。' },
       { type: 'blocks', zh: '這封信昨天寄出了。', blocks: [['The letter', 'S'], ['was sent', 'V'], ['yesterday', 'T']], explain: '信是被寄的 → was sent。' },
-      { type: 'picture', scene: '🍰 ← 👩‍🍳', q: '這個蛋糕是我媽做的。', options: ['This cake was made by my mom.', 'This cake made by my mom.', 'This cake was make by my mom.'], answer: 0, explain: 'be 不能少，make 要用過去分詞 made。' }
+      { type: 'picture', q: '這個蛋糕是我媽做的。', options: ['This cake was made by my mom.', 'This cake made by my mom.', 'This cake was make by my mom.'], answer: 0, explain: 'be 不能少，make 要用過去分詞 made。' }
     ]
   },
   g18: {
@@ -316,7 +315,7 @@ export default {
     items: [
       { type: 'meaning', s: 'He stopped smoking.', q: '他現在還抽菸嗎？', options: ['不抽了', '停下來去抽菸', '還在抽'], answer: 0, explain: 'stop + V-ing = 停止那件事；stop to V = 停下來去做。' },
       { type: 'meaning', s: 'He stopped to smoke.', q: '這句的意思是？', options: ['他停下手邊的事去抽菸', '他戒菸了', '他不想抽'], answer: 0, explain: 'stop to V = 停下來是為了去做 V。' },
-      { type: 'picture', scene: '😋 🍳', q: '我喜歡下廚。', options: ['I enjoy cooking.', 'I enjoy to cook.', 'I enjoy cook.'], answer: 0, explain: 'enjoy 後面只能接 V-ing。' }
+      { type: 'picture', q: '我喜歡下廚。', options: ['I enjoy cooking.', 'I enjoy to cook.', 'I enjoy cook.'], answer: 0, explain: 'enjoy 後面只能接 V-ing。' }
     ]
   },
   g19: {
@@ -330,7 +329,7 @@ export default {
     model: null,
     items: [
       { type: 'meaning', s: 'Although it rained, we went hiking.', q: '他們有去爬山嗎？', options: ['有', '沒有', '看不出來'], answer: 0, explain: 'although = 雖然…（但還是做了）。' },
-      { type: 'picture', scene: '🌧️ ➡️ ☂️', q: '下雨了，所以我帶傘。', options: ['It was raining, so I took an umbrella.', 'It was raining, because I took an umbrella.', 'Because it was raining, so I took an umbrella.'], answer: 0, explain: 'so 接結果；because 和 so 不能同時用。' },
+      { type: 'picture', q: '下雨了，所以我帶傘。', options: ['It was raining, so I took an umbrella.', 'It was raining, because I took an umbrella.', 'Because it was raining, so I took an umbrella.'], answer: 0, explain: 'so 接結果；because 和 so 不能同時用。' },
       { type: 'meaning', s: 'The design is simple but effective.', q: 'but 前後的關係是？', options: ['轉折：簡單，卻有效', '因果：因為簡單所以有效', '並列：簡單而且漂亮'], answer: 0, explain: 'but 表示兩件事有對比。' }
     ]
   },
@@ -346,7 +345,7 @@ export default {
     items: [
       { type: 'meaning', s: 'After she left, the room felt empty.', q: '哪件事先發生？', options: ['她離開', '房間變空', '同時'], answer: 0, explain: 'after A, B = A 先，B 後。' },
       { type: 'meaning', s: 'Before you submit, check the format.', q: '要先做什麼？', options: ['檢查格式', '送出', '都可以'], answer: 0, explain: 'before A, B = 先做 B，再做 A。' },
-      { type: 'picture', scene: '🛬 ➡️ 📱', q: '我一降落就傳訊息給你。', options: ["I'll text you as soon as I land.", "I'll text you as soon as I will land.", 'I text you as soon as I landed.'], answer: 0, explain: '時間子句用現在式 land，主要子句才用 will。' }
+      { type: 'picture', q: '我一降落就傳訊息給你。', options: ["I'll text you as soon as I land.", "I'll text you as soon as I will land.", 'I text you as soon as I landed.'], answer: 0, explain: '時間子句用現在式 land，主要子句才用 will。' }
     ]
   },
   g21: {
@@ -361,7 +360,7 @@ export default {
     items: [
       { type: 'timeline', s: 'She had finished dinner before I called.', zh: '我打電話之前她就吃完晚餐了。', answer: 'past-past', explain: '吃完晚餐比打電話更早。' },
       { type: 'meaning', s: 'When I got to the store, it had closed.', q: '我有買到東西嗎？', options: ['沒有，店早就關了', '有', '店剛好開門'], answer: 0, explain: 'had closed = 我到之前就關了。' },
-      { type: 'meaning', s: 'When I got to the store, it closed.', q: '和上一句比，店什麼時候關？', options: ['我一到就關（幾乎同時）', '我到之前早就關了', '沒關'], answer: 0, explain: '兩個過去簡單式 → 依序發生，幾乎同時。' }
+      { type: 'meaning', s: 'When I got to the store, it closed.', q: '店是什麼時候關的？', options: ['我一到就關了（幾乎同時）', '我到之前早就關了', '沒有關'], answer: 0, explain: '兩個過去簡單式 → 依序發生，幾乎同時。早就關了要說 it had closed。' }
     ]
   },
   g22: {
@@ -375,7 +374,7 @@ export default {
     model: null,
     items: [
       { type: 'meaning', s: 'If the test fails, we will roll back.', q: '這件事可能發生嗎？', options: ['可能，這是實際的計畫', '不可能，純假設', '已經發生了'], answer: 0, explain: 'Type 1 = 真實可能。' },
-      { type: 'picture', scene: '🧊 + 🔥 = 💧', q: '冰加熱就會融化。', options: ['If you heat ice, it melts.', 'If you will heat ice, it melts.', 'If you heated ice, it will melt.'], answer: 0, explain: '永遠成立的事實 → Type 0，兩邊都現在式。' },
+      { type: 'picture', q: '冰加熱就會融化。', options: ['If you heat ice, it melts.', 'If you will heat ice, it melts.', 'If you heated ice, it will melt.'], answer: 0, explain: '永遠成立的事實 → Type 0，兩邊都現在式。' },
       { type: 'meaning', s: 'Unless we get approval, the project cannot start.', q: 'unless 的意思是？', options: ['除非', '因為', '雖然'], answer: 0, explain: 'unless = if not。' }
     ]
   },
@@ -390,8 +389,8 @@ export default {
     model: null,
     items: [
       { type: 'meaning', s: 'If I had more time, I would learn Japanese.', q: '他現在有很多時間嗎？', options: ['沒有', '有', '以後會有'], answer: 0, explain: 'Type 2 的過去式表示「現實不是這樣」。' },
-      { type: 'meaning', s: 'If I have time, I will learn Japanese.', q: '和上一句比，這句？', options: ['真的有可能有時間', '一定沒時間', '已經學了'], answer: 0, explain: 'Type 1 = 可能發生；Type 2 = 與現實相反。' },
-      { type: 'picture', scene: '🦅 ✈️', q: '如果我是一隻鳥，我會飛到日本。', options: ['If I were a bird, I would fly to Japan.', 'If I am a bird, I will fly to Japan.', 'If I was a bird, I will fly to Japan.'], answer: 0, explain: '不可能的假設 → were ... would。' }
+      { type: 'meaning', s: 'If I have time, I will learn Japanese.', q: '他可能會有時間嗎？', options: ['有可能', '不可能，這只是想像', '他已經學完了'], answer: 0, explain: 'If + 現在式、will = 真的有可能。If + 過去式、would 才是和現實相反的想像。' },
+      { type: 'picture', q: '如果我是一隻鳥，我會飛到日本。', options: ['If I were a bird, I would fly to Japan.', 'If I am a bird, I will fly to Japan.', 'If I was a bird, I will fly to Japan.'], answer: 0, explain: '不可能的假設 → were ... would。' }
     ]
   },
   g24: {
@@ -406,7 +405,7 @@ export default {
     items: [
       { type: 'meaning', s: 'The man who lives next door is a pilot.', q: '誰是飛行員？', options: ['住隔壁的那個男人', '說話的人', '隔壁的房子'], answer: 0, explain: 'who lives next door 在說明 the man。' },
       { type: 'blocks', zh: '你寄來的檔案打不開。', blocks: [['The file', 'S'], ['that you sent', 'X'], ["doesn't open", 'V']], explain: 'that you sent 夾在主詞和動詞中間，說明是哪個檔案。' },
-      { type: 'picture', scene: '🐕 🦴', q: '那隻在吃骨頭的狗是我的。', options: ['The dog that is eating a bone is mine.', 'The dog who is eat a bone is mine.', 'The dog is eating a bone is mine.'], answer: 0, explain: '物 / 動物用 that 或 which 引導說明。' }
+      { type: 'picture', q: '那隻在吃骨頭的狗是我的。', options: ['The dog that is eating a bone is mine.', 'The dog who is eat a bone is mine.', 'The dog is eating a bone is mine.'], answer: 0, explain: '物 / 動物用 that 或 which 引導說明。' }
     ]
   },
   g25: {
@@ -421,7 +420,7 @@ export default {
     items: [
       { type: 'meaning', s: 'He told me that he would call back.', q: '他原本說的話是？', options: ['"I will call back."', '"I called back."', '"You will call back."'], answer: 0, explain: 'would ← will；he ← I。' },
       { type: 'meaning', s: 'The manager asked if I had finished.', q: '經理原本問的是？', options: ['"Have you finished?"', '"I have finished."', '"Will you finish?"'], answer: 0, explain: 'yes/no 問題轉述用 if，時態後退一格。' },
-      { type: 'picture', scene: '🗣️ "I\'m tired."', q: '她說她累了。', options: ['She said she was tired.', 'She said she is tired yesterday.', 'She told she was tired.'], answer: 0, explain: 'said + 子句；tell 後面要接人（told me）。' }
+      { type: 'picture', q: '她說她累了。', options: ['She said she was tired.', 'She said she is tired yesterday.', 'She told she was tired.'], answer: 0, explain: 'said + 子句；tell 後面要接人（told me）。' }
     ]
   },
   g26: {
@@ -436,7 +435,7 @@ export default {
     items: [
       { type: 'meaning', s: 'I had my hair cut.', q: '誰剪的頭髮？', options: ['別人（理髮師）幫我剪', '我自己剪', '頭髮自己斷了'], answer: 0, explain: 'have + 物 + 過去分詞 = 請別人處理。' },
       { type: 'meaning', s: 'My parents let me travel alone.', q: '爸媽的態度是？', options: ['允許', '強迫', '禁止'], answer: 0, explain: 'let = 讓、允許；make = 強迫。' },
-      { type: 'picture', scene: '👔 ➡️ 🧑‍💻🌙', q: '老闆要我們加班。', options: ['The boss made us work late.', 'The boss made us to work late.', 'The boss made us working late.'], answer: 0, explain: 'make + 人 + 原形 work。' }
+      { type: 'picture', q: '老闆要我們加班。', options: ['The boss made us work late.', 'The boss made us to work late.', 'The boss made us working late.'], answer: 0, explain: 'make + 人 + 原形 work。' }
     ]
   },
   g27: {
@@ -450,8 +449,8 @@ export default {
     model: null,
     items: [
       { type: 'meaning', s: 'I heard someone knock on the door.', q: '敲門聲你聽完整了嗎？', options: ['聽到完整的敲門', '只聽到一部分', '沒聽到'], answer: 0, explain: '原形 knock = 完整動作。' },
-      { type: 'meaning', s: 'I felt the floor shaking.', q: '地板的晃動？', options: ['當時正在晃', '晃完了才感覺到', '沒晃'], answer: 0, explain: 'V-ing = 正在進行。' },
-      { type: 'picture', scene: '👀 🏃‍♂️', q: '我看見他跑過馬路。', options: ['I saw him run across the street.', 'I saw him to run across the street.', 'I saw he run across the street.'], answer: 0, explain: '感官動詞 + 受格 him + 原形 run，不加 to。' }
+      { type: 'meaning', s: 'I felt the floor shaking.', q: '他感覺到的時候，地板怎麼樣？', options: ['正在晃', '已經晃完了', '沒有晃'], answer: 0, explain: 'V-ing = 正在進行。' },
+      { type: 'picture', q: '我看見他跑過馬路。', options: ['I saw him run across the street.', 'I saw him to run across the street.', 'I saw he run across the street.'], answer: 0, explain: '感官動詞 + 受格 him + 原形 run，不加 to。' }
     ]
   },
   g28: {
@@ -464,8 +463,8 @@ export default {
     },
     model: null,
     items: [
-      { type: 'picture', scene: '🥱 📺', q: '這個節目很無聊。', options: ['The show is boring.', 'The show is bored.', 'The show is bore.'], answer: 0, explain: '節目造成無聊 → boring。' },
-      { type: 'picture', scene: '🤩 ✈️', q: '大家對這趟旅行很興奮。', options: ['Everyone was excited about the trip.', 'Everyone was exciting about the trip.', 'Everyone was excite about the trip.'], answer: 0, explain: '人感到興奮 → excited。' },
+      { type: 'picture', q: '這個節目很無聊。', options: ['The show is boring.', 'The show is bored.', 'The show is bore.'], answer: 0, explain: '節目造成無聊 → boring。' },
+      { type: 'picture', q: '大家對這趟旅行很興奮。', options: ['Everyone was excited about the trip.', 'Everyone was exciting about the trip.', 'Everyone was excite about the trip.'], answer: 0, explain: '人感到興奮 → excited。' },
       { type: 'meaning', s: 'He is a confusing teacher.', q: '這句在說老師怎樣？', options: ['他讓學生搞不懂', '他自己很困惑', '他很有趣'], answer: 0, explain: 'confusing = 讓人困惑。' }
     ]
   },
@@ -480,7 +479,7 @@ export default {
     model: null,
     items: [
       { type: 'meaning', s: 'The job requires patience, focus, and creativity.', q: '三個被列出的東西是什麼詞性？', options: ['都是名詞', '名詞、形容詞、動詞', '都是形容詞'], answer: 0, explain: '平行：三個都是名詞。' },
-      { type: 'picture', scene: '🏃 + 🏊', q: '她喜歡跑步和游泳。', options: ['She likes running and swimming.', 'She likes running and to swim.', 'She likes run and swimming.'], answer: 0, explain: 'and 兩邊都用 V-ing。' },
+      { type: 'picture', q: '她喜歡跑步和游泳。', options: ['She likes running and swimming.', 'She likes running and to swim.', 'She likes run and swimming.'], answer: 0, explain: 'and 兩邊都用 V-ing。' },
       { type: 'meaning', s: 'She is not only smart but also reliable.', q: 'smart 和 reliable 的關係？', options: ['兩個都是形容詞，平行', '一個名詞一個動詞', '前後矛盾'], answer: 0, explain: 'not only A but also B，A、B 形式一致。' }
     ]
   },
@@ -496,7 +495,7 @@ export default {
     items: [
       { type: 'meaning', s: 'He is old enough to drive.', q: '他可以開車嗎？', options: ['可以', '不可以', '看不出來'], answer: 0, explain: 'adj + enough to V = 夠…可以。' },
       { type: 'meaning', s: 'I used to work night shifts.', q: '他現在還上夜班嗎？', options: ['不上了', '還在上', '明天開始上'], answer: 0, explain: 'used to V = 以前常常（現在不了）。' },
-      { type: 'picture', scene: '☕ 🔥', q: '咖啡太燙了，不能喝。', options: ['The coffee is too hot to drink.', 'The coffee is very hot to drink.', 'The coffee is too hot to drink it.'], answer: 0, explain: 'too ... to V，後面不再加受詞 it。' }
+      { type: 'picture', q: '咖啡太燙了，不能喝。', options: ['The coffee is too hot to drink.', 'The coffee is very hot to drink.', 'The coffee is too hot to drink it.'], answer: 0, explain: 'too ... to V，後面不再加受詞 it。' }
     ]
   }
 }

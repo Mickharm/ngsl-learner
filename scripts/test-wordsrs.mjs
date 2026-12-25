@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict'
 import {
-  scheduleWord, migrateLegacy, ladderOf, isV2, isMasteredV2, retrievabilityV2,
+  scheduleWord, migrateLegacy, ladderOf, isV2, isMasteredV2, retrievabilityV2, worthOf, spellHow, WORTH, CHUNK_CAP_DAYS,
   gradeFromAnswer, modeFor, clozeSentence, easeToDifficulty, LADDER_CAP_DAYS, LAPSE_CAP_DAYS, V2_BASE
 } from '../src/lib/wordsrs.js'
 import { GRADE, STATE, newCard } from '../src/lib/srs.js'
@@ -134,6 +134,91 @@ eq(gradeFromAnswer({ correct: true, elapsedMs: 20000, mode: 'spell' }), GRADE.GO
 eq(gradeFromAnswer({ correct: true, hinted: true }), GRADE.HARD, 'a hint caps at HARD')
 for (const mode of ['meaning', 'listen', 'recall', 'spell', 'cloze']) {
   ok(gradeFromAnswer({ correct: true, elapsedMs: 0, mode }) !== GRADE.EASY, `games never award EASY (${mode})`)
+}
+
+/* ---- v9: what an answer is worth, screen by screen (the whole table, written out) ---- */
+{
+  const { AGAIN, HARD, GOOD } = GRADE
+  const on = rung => ({ ...newCard(1, T0 - 40 * DAY), state: STATE.REVIEW, ease: 5, intervalDays: 40, stepIndex: V2_BASE + rung, reps: 6, streak: 3, lastReviewedAt: T0 - 30 * DAY, introducedAt: T0 - 200 * DAY, dueAt: T0 })
+  const right = { correct: true, elapsedMs: 4000 }; const slow = { correct: true, elapsedMs: 60000 }; const helped = { correct: true, hinted: true, elapsedMs: 4000 }
+  const wrong = { correct: false, elapsedMs: 4000 }; const idk = { correct: false, unknown: true, elapsedMs: 4000 }
+  const table = [
+    // screen   rung  answer          mode       grade  → rung  due within
+    ['group', 0, right, 'meaning', GOOD, 1, LADDER_CAP_DAYS[1]],
+    ['group', 0, slow, 'meaning', GOOD, 1, LADDER_CAP_DAYS[1]],          // no slow grade where several words are on a screen
+    ['group', 0, wrong, 'meaning', AGAIN, 0, LAPSE_CAP_DAYS],
+    ['group', 0, idk, 'meaning', AGAIN, 0, LAPSE_CAP_DAYS],
+    ['group', 1, right, 'listen', GOOD, 2, LADDER_CAP_DAYS[2]],
+    ['group', 1, wrong, 'listen', AGAIN, 0, LAPSE_CAP_DAYS],
+    ['group', 1, idk, 'listen', AGAIN, 1, LAPSE_CAP_DAYS],
+    ['group', 2, right, 'recall', GOOD, 3, LADDER_CAP_DAYS[3]],
+    ['group', 2, slow, 'recall', GOOD, 3, LADDER_CAP_DAYS[3]],
+    ['group', 2, wrong, 'recall', AGAIN, 1, LAPSE_CAP_DAYS],
+    ['group', 2, idk, 'recall', AGAIN, 2, LAPSE_CAP_DAYS],
+    ['one', 0, right, 'meaning', GOOD, 1, LADDER_CAP_DAYS[1]],
+    ['one', 2, slow, 'recall', HARD, 3, LADDER_CAP_DAYS[3]],
+    ['one', 1, wrong, 'listen', AGAIN, 0, LAPSE_CAP_DAYS],
+    ['chunk', 3, right, 'chunk', HARD, 3, CHUNK_CAP_DAYS],               // level A: the rung is kept, back in three days
+    ['chunk', 3, slow, 'chunk', HARD, 3, CHUNK_CAP_DAYS],
+    ['chunk', 3, wrong, 'chunk', AGAIN, 2, LAPSE_CAP_DAYS],
+    ['chunk', 3, idk, 'chunk', AGAIN, 3, LAPSE_CAP_DAYS],
+    ['spell', 3, right, 'spell', GOOD, 4, LADDER_CAP_DAYS[4]],           // level B: climbs
+    ['spell', 3, slow, 'spell', GOOD, 4, LADDER_CAP_DAYS[4]],
+    ['spell', 3, wrong, 'spell', AGAIN, 2, LAPSE_CAP_DAYS],
+    ['spell', 3, idk, 'spell', AGAIN, 3, LAPSE_CAP_DAYS],
+    ['one', 4, right, 'cloze', GOOD, 4, LADDER_CAP_DAYS[4]],
+    ['one', 4, slow, 'cloze', HARD, 4, LADDER_CAP_DAYS[4]],
+    ['one', 4, helped, 'cloze', HARD, 4, LADDER_CAP_DAYS[4]],
+    ['one', 4, wrong, 'cloze', AGAIN, 3, LAPSE_CAP_DAYS],
+    ['one', 4, idk, 'cloze', AGAIN, 4, LAPSE_CAP_DAYS],
+    // the paper asks below where the word stands: its interval grows, its rung stays; wrong, one rung down
+    ['paper', 3, { ...right, mode: 'recall' }, 'recall', GOOD, 3, LADDER_CAP_DAYS[3]],
+    ['paper', 3, { ...wrong, mode: 'recall' }, 'recall', AGAIN, 2, LAPSE_CAP_DAYS],
+    ['paper', 3, { ...idk, mode: 'recall' }, 'recall', AGAIN, 3, LAPSE_CAP_DAYS],
+    ['paper', 4, { ...right, mode: 'cloze' }, 'cloze', GOOD, 4, LADDER_CAP_DAYS[4]]
+  ]
+  for (const [how, rung, a, mode, grade, to, days] of table) {
+    const tag = `${how}, rung ${rung}, ${a.unknown ? '不認得' : a.correct ? (a.hinted ? 'helped' : a.elapsedMs > 9000 ? 'slow' : 'right') : 'wrong'}`
+    const card = on(rung)
+    const w = worthOf(how, card, a)
+    eq(w.grade, grade, `${tag}: the grade`)
+    eq(w.opts.mode, mode, `${tag}: what the review log is told`)
+    const next = scheduleWord(card, w.grade, T0, w.opts)
+    eq(ladderOf(next), to, `${tag}: rung ${rung} → ${to}`)
+    ok(next.dueAt - T0 <= days * DAY + 1 && next.dueAt - T0 >= 0.9 * DAY, `${tag}: due within ${days} days, never today (${((next.dueAt - T0) / DAY).toFixed(1)})`)
+    ok(a.correct ? next.intervalDays > card.intervalDays : next.intervalDays < card.intervalDays, `${tag}: the memory grows on a right answer and shrinks on a wrong one`)
+  }
+  // the first review of a new word: level 0 whatever screen it was, no hold
+  for (const [a, grade, to] of [[right, GOOD, 1], [wrong, AGAIN, 0], [idk, AGAIN, 0]]) {
+    const w = worthOf('learn', newCard(5, T0), a)
+    eq([w.grade, w.opts.mode, w.opts.level, w.opts.hold].join(), [grade, 'learn', 0, false].join(), 'a new word built from its chunks')
+    const c = scheduleWord(newCard(5, T0), w.grade, T0, w.opts)
+    eq(ladderOf(c), to, 'a new word starts on rung 0, right on rung 1')
+    ok(c.dueAt - T0 <= LADDER_CAP_DAYS[1] * DAY + 1, '… and is back within four days')
+  }
+  eq(Object.keys(WORTH).sort().join(), 'chunk,group,learn,one,paper,spell', 'every way a word is asked is in the table above')
+  // spelled right from its chunks: back in three days at the latest, however strong the memory
+  const strong = scheduleWord({ ...on(3), intervalDays: 300 }, HARD, T0, worthOf('chunk', on(3), right).opts)
+  ok(strong.dueAt - T0 <= CHUNK_CAP_DAYS * DAY && ladderOf(strong) === 3, 'three days, on the same rung')
+}
+
+/* ---- v9: from its chunks, or from its letters? ---- */
+{
+  const c = { wordId: 7, state: STATE.REVIEW, stepIndex: V2_BASE + 3 }
+  const row = (mode, grade, word_id = 7) => ({ word_id, mode, grade })
+  eq(spellHow(c, []), 'chunk', 'never spelled: from its chunks')
+  eq(spellHow(c, [row('spell', GRADE.AGAIN), row('chunk', GRADE.AGAIN), row('learn', GRADE.GOOD), row('recall', GRADE.GOOD), row('spell', GRADE.GOOD, 8)]), 'chunk', 'wrong, or right at something else, or another word: still from its chunks')
+  eq(spellHow(c, [row('chunk', GRADE.HARD)]), 'spell', 'built once from its chunks: now from its letters')
+  eq(spellHow(c, [row('spell', GRADE.GOOD)]), 'spell', 'spelled under v8 already')
+  eq(spellHow({ ...c, stepIndex: V2_BASE + 4 }, []), 'spell', 'on the top rung it has been spelled')
+}
+
+/* ---- v9: 熟練 is the top rung ---- */
+{
+  const c = rung => ({ state: STATE.REVIEW, intervalDays: 30, stepIndex: V2_BASE + rung })
+  eq([0, 1, 2, 3, 4].map(r => isMasteredV2(c(r))).join(), 'false,false,false,false,true', 'three weeks and the top rung; not on the spelling rung, which it reaches by being recognised')
+  ok(!isMasteredV2({ ...c(4), intervalDays: 20.9 }) && isMasteredV2({ ...c(4), intervalDays: 21 }), 'three weeks')
+  ok(!isMasteredV2({ state: STATE.REVIEW, intervalDays: 100, stepIndex: 0 }), 'an old card that lasted long was never spelled')
 }
 
 /* ---- task selection falls back on missing data ---- */

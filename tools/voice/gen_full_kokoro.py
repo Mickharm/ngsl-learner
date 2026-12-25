@@ -36,7 +36,19 @@ CARRIERS = ("Okay", "Ten")
 QUIET = -50.0          # dBFS: a 10 ms stretch below this is a real pause
 SR = 24000
 def needs_carrier(say): return not ENDED.search(say)
+GAP = 0.38             # seconds between two sentences recorded one by one (v9)
+def voiced(audio, keep=0.03, th=-45.0, w=240):
+    """Without the silence before and after it."""
+    db = [10 * np.log10(float(np.mean(audio[i:i + w] ** 2)) + 1e-10) for i in range(0, len(audio) - w + 1, w)]
+    on = [i for i, d in enumerate(db) if d > th]
+    return audio[max(0, on[0] * w - int(keep * SR)): (on[-1] + 1) * w + int(keep * SR)] if on else audio
 def plain(say, voice):
+    """A line break in `say`: the sentences are spoken one by one with a clear pause between them. In one breath Kokoro
+    leaves 0.03-0.3 s there; for a beginner "It does. Did you open the window?" was one word too many (v9, the clips)."""
+    if "\n" in say:
+        parts = [plain(x, voice) for x in say.split("\n")]
+        gap = np.zeros(int(GAP * SR), dtype=np.float32)
+        return np.concatenate([x for a, _ in parts for x in (voiced(a), gap)][:-1] + [gap]), " ".join(ph for _, ph in parts)
     rs = list(pipe(say, voice=VOICE[voice], speed=1.0))
     audio = np.concatenate([np.asarray(r.audio, dtype=np.float32) for r in rs]) if rs else np.zeros(1, dtype=np.float32)
     return audio, " ".join(r.phonemes for r in rs)

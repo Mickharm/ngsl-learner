@@ -11,7 +11,8 @@ defineProps({
 </script>
 
 <template>
-  <svg class="tl" :class="{ 'tl--small': small }" viewBox="0 0 320 96" role="img" :aria-label="tense">
+  <!-- (its name stands beside it) -->
+  <svg class="tl" :class="{ 'tl--small': small }" viewBox="0 0 320 96" aria-hidden="true">
     <!-- axis -->
     <line x1="14" y1="58" x2="300" y2="58" class="tl__axis" />
     <path d="M300 58 l-9 -5 v10 z" class="tl__arrowhead" />

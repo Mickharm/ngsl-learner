@@ -7,10 +7,10 @@
  * can ask for. Frames are deliberately partial ("I'd like …"): v4 showed a
  * finished example sentence and learners copied it.
  *
- * `script` + `samples` are the offline path (no Gemini key): the partner reads
- * the script in order, and after the talk the learner compares their replies
- * with the samples. With a key the AI plays the partner instead and the script
- * only steers it.
+ * `script` + `samples` are the path without the AI (no key, or it cannot be
+ * reached): the partner reads the script in order, and after the talk the
+ * learner puts the samples in order (lib/talk.js): the n-th answers the line
+ * before the n-th reply. A fifth sample comes after the last line and is not used.
  *
  * area matches settings.articleTopics so the learner's chosen topics decide
  * which scenarios come up.
@@ -733,14 +733,14 @@ export const TALK_TOPICS = Object.freeze([...FIRST_TEN, ...MORE].map(t => Object
 export const TALK_BY_ID = Object.freeze(Object.fromEntries(TALK_TOPICS.map(t => [t.id, t])))
 
 /** Learner replies per conversation, and the per-reply character cap. */
-export const TALK_TURNS = 5
+export const TALK_TURNS = 4
 export const TALK_MAX_CHARS = 140
 /** After this many replies the learner may end early. */
-export const TALK_MIN_TURNS = 3
+export const TALK_MIN_TURNS = 2
 
 const DAY = 86400000
-/** Scores at or above this (of 16) are not brought back for a repeat. */
-export const REPEAT_BELOW = 12
+/** A talk that went well is not brought back. (v8 kept a score of 16 instead: 12 and more was well.) */
+const wentWell = e => e.well ?? e.total >= 12
 const dayGap = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / DAY)
 function hash (str) {
   let h = 2166136261
@@ -751,16 +751,16 @@ function hash (str) {
 /**
  * Today's conversation.
  *
- *  1. A scenario first met 6-10 days ago, not yet repeated and scored under
- *     12/16 (or not scored, offline), comes back with one of its twists
- *     (procedural repetition at about a week).
+ *  1. A scenario first met 6-10 days ago, not yet repeated, that did not go
+ *     well (or without a key, when nobody can tell) comes back with one of its
+ *     twists (procedural repetition at about a week).
  *  2. Otherwise a scenario this learner has never had.
  *  3. When every scenario has been met, the least recently met third.
  *
  * Deterministic per learner and day, so leaving and coming back keeps it.
  * `shift` (換一個情境) skips the repeat and walks the candidate list.
  *
- * history: [{ id, day: 'YYYY-MM-DD', twist: -1|0|1, total, repeat, of }]
+ * history: [{ id, day: 'YYYY-MM-DD', twist: -1|0|1, well: true|false|null, repeat, of }]
  */
 export function planTalk ({ day = '', user = '', areas = [], history = [], shift = 0 } = {}) {
   // tech scenarios are workplace English too, so 職場 brings them in
@@ -772,8 +772,7 @@ export function planTalk ({ day = '', user = '', areas = [], history = [], shift
   if (shift === 0 && day) {
     const due = history
       .filter(e => !e.repeat && ids.has(e.id) && e.day && dayGap(day, e.day) >= 6 && dayGap(day, e.day) <= 10)
-      // a talk that already went well (12/16 or more) does not need a second go
-      .filter(e => !(e.total >= REPEAT_BELOW))
+      .filter(e => !wentWell(e))
       .filter(e => !history.some(x => x.repeat && x.id === e.id && x.of === e.day))
       .sort((a, b) => a.day.localeCompare(b.day))
     const e = due[0]

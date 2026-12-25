@@ -16,7 +16,7 @@ import GameShell from './GameShell.vue'
  */
 const auth = useAuth()
 const settings = useSettings()
-const { pool, todayIds, inPhase } = useGamePool(8)
+const { pool } = useGamePool(8)
 
 const cards = ref([])
 const open = ref([])
@@ -31,7 +31,7 @@ let clock = 0, lock = false
 function deal () {
   const ws = []
   const seen = new Set()
-  for (const w of dealDeck(pool.value, inPhase.value ? todayIds.value : null)) {
+  for (const w of dealDeck(pool.value)) {
     const g = glossOf(w)
     if (seen.has(g)) continue
     seen.add(g); ws.push(w)

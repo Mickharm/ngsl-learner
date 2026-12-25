@@ -29,11 +29,11 @@ export default [
       '習慣用進行式：❌ `I am going to work by MRT every day.` → ✅ `I go to work by MRT every day.`'
     ],
     drills: [
-      { type: 'choice', q: 'Please be quiet. The team _____ a video call.', options: ['has', 'is having', 'have', 'having'], answer: 1, explain: '此刻正在進行，用現在進行式。have a call 這裡是動作不是狀態，可以進行式。' },
+      { type: 'choice', q: 'Please be quiet. The team _____ a video call.', options: ['is have', 'is having', 'was having', 'having'], answer: 1, explain: '此刻正在進行，用現在進行式 is having。have a call 是「在通話」這個動作，不是「擁有」，所以可以用進行式。' },
       { type: 'choice', q: 'I _____ what you mean, but I disagree.', options: ['am understanding', 'understand', 'understands', 'am understand'], answer: 1, explain: 'understand 是狀態動詞，不能用進行式。' },
       { type: 'choice', q: 'He usually _____ lunch at his desk, but today he _____ out.', options: ['eats / eats', 'is eating / eats', 'eats / is eating', 'is eating / is eating'], answer: 2, explain: 'usually 配簡單式，today（此刻的例外）配進行式。' },
-      { type: 'order', tokens: ['they', 'are', 'testing', 'the', 'new', 'system', 'this', 'week'], answer: 'They are testing the new system this week', zh: '他們這週在測試新系統。' },
-      { type: 'correct', wrong: 'Look! The printer is not work.', answer: 'Look! The printer is not working.', explain: '進行式的動詞要加 -ing。' },
+      { type: 'order', tokens: ['they', 'are', 'testing', 'the', 'new', 'system', 'this', 'week'], answer: 'They are testing the new system this week', alt: ['This week they are testing the new system'], zh: '他們這週在測試新系統。' },
+      { type: 'correct', either: true, wrong: 'Look! The printer is not work.', answer: 'Look! The printer is not working.', explain: '進行式的動詞要加 -ing。' },
       { type: 'correct', wrong: 'I am belonging to the engineering team.', answer: 'I belong to the engineering team.', explain: 'belong 是狀態動詞，只用簡單式。' }
     ]
   },
@@ -62,9 +62,9 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'She _____ a presentation when her laptop crashed.', options: ['gave', 'was giving', 'is giving', 'has given'], answer: 1, explain: '簡報是進行中的長動作，當機是插入的短事件。' },
-      { type: 'choice', q: 'While I _____ dinner, someone knocked on the door.', options: ['cook', 'cooked', 'was cooking', 'have cooked'], answer: 2, explain: 'While 後面接持續中的背景動作，用過去進行式。' },
+      { type: 'choice', q: 'While I _____ dinner, someone knocked on the door.', options: ['cook', 'am cooking', 'was cooking', 'have cooked'], answer: 2, explain: 'While 後面接持續中的背景動作；knocked 是過去，所以用過去進行式 was cooking。' },
       { type: 'choice', q: 'They _____ for the bus when it started to rain.', options: ['wait', 'waited', 'were waiting', 'have waited'], answer: 2, explain: '等車是背景，下雨是插入事件。' },
-      { type: 'order', tokens: ['I', 'was', 'reading', 'the', 'manual', 'when', 'you', 'called'], answer: 'I was reading the manual when you called', zh: '你打來的時候我正在看手冊。' },
+      { type: 'order', tokens: ['I', 'was', 'reading', 'the', 'manual', 'when', 'you', 'called'], answer: 'I was reading the manual when you called', alt: ['When you called I was reading the manual', 'You called when I was reading the manual'], zh: '你打來的時候我正在看手冊。' },
       { type: 'correct', wrong: 'While he was drive, he was listening to a podcast.', answer: 'While he was driving, he was listening to a podcast.', explain: '進行式動詞要加 -ing。' },
       { type: 'correct', wrong: 'I was seeing him at the station yesterday.', answer: 'I saw him at the station yesterday.', explain: 'see 表「看見」是狀態動詞，用過去簡單式。' }
     ]
@@ -85,7 +85,7 @@ export default [
     examples: [
       { en: "I'll help you with that.", zh: '我來幫你。', note: '當下決定' },
       { en: "We're going to launch in March.", zh: '我們預計三月上線。', note: '既定計畫' },
-      { en: "Be careful — you're going to drop it.", zh: '小心，你要掉了。', note: '眼前的跡象' },
+      { en: "Be careful — you're going to drop it.", zh: '小心，你快把它弄掉了。', note: '眼前的跡象' },
       { en: "I'll let you know as soon as I hear back.", zh: '我一有回音就通知你。', note: 'as soon as 子句用現在式' }
     ],
     pitfalls: [
@@ -95,9 +95,9 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'I\'ll send the file as soon as I _____ back to the office.', options: ['will get', 'get', 'am getting', 'got'], answer: 1, explain: 'as soon as 引導的時間子句不用 will，用現在簡單式。' },
-      { type: 'choice', q: 'She has already booked the tickets. She _____ to Kyoto next month.', options: ['will fly', 'is going to fly', 'flies', 'flew'], answer: 1, explain: '已經訂好票 = 既定計畫，用 be going to。' },
+      { type: 'choice', q: 'She has already booked the tickets. She _____ to Kyoto next month.', options: ['will flying', 'is going to fly', 'fly', 'flew'], answer: 1, explain: '已經訂好票 = 既定計畫，用 be going to。' },
       { type: 'choice', q: 'A: The report is missing. B: Don\'t worry, I _____ it again.', options: ['am going to print', 'print', 'will print', 'printed'], answer: 2, explain: '聽到問題當下才決定要做，用 will。' },
-      { type: 'order', tokens: ['we', 'are', 'going', 'to', 'move', 'the', 'server', 'next', 'week'], answer: 'We are going to move the server next week', zh: '我們下週要搬伺服器。' },
+      { type: 'order', tokens: ['we', 'are', 'going', 'to', 'move', 'the', 'server', 'next', 'week'], answer: 'We are going to move the server next week', alt: ['Next week we are going to move the server'], zh: '我們下週要搬伺服器。' },
       { type: 'correct', wrong: 'If it will rain, we will cancel the trip.', answer: 'If it rains, we will cancel the trip.', explain: 'if 子句裡不用 will，用現在簡單式表未來。' },
       { type: 'correct', wrong: 'I will to check the schedule.', answer: 'I will check the schedule.', explain: 'will 是助動詞，後面直接接原形動詞，沒有 to。' }
     ]
@@ -128,10 +128,10 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'She _____ for this company since 2018.', options: ['works', 'worked', 'has worked', 'is working'], answer: 2, explain: 'since + 起點，且持續到現在，用現在完成式。' },
-      { type: 'choice', q: 'I _____ my phone. I can\'t find it anywhere.', options: ['lose', 'lost', 'have lost', 'am losing'], answer: 2, explain: '過去的動作造成現在找不到的結果，用現在完成式。' },
+      { type: 'choice', q: 'I _____ my phone. I can\'t find it anywhere.', options: ['lose', 'losing', 'have lost', 'am losing'], answer: 2, explain: '過去的動作造成現在找不到的結果，用現在完成式。' },
       { type: 'choice', q: 'We _____ the contract last Monday.', options: ['have signed', 'signed', 'have sign', 'are signing'], answer: 1, explain: 'last Monday 是明確過去時間，必須用過去簡單式。' },
       { type: 'choice', q: 'Have you _____ the new policy yet?', options: ['read', 'reading', 'reads', 'to read'], answer: 0, explain: 'have + 過去分詞。read 的過去分詞拼法相同（發音為 /red/）。' },
-      { type: 'order', tokens: ['I', 'have', 'never', 'been', 'to', 'Europe'], answer: 'I have never been to Europe', zh: '我從沒去過歐洲。' },
+      { type: 'order', tokens: ['I', 'have', 'never', 'been', 'to', 'Europe'], answer: 'I have never been to Europe', alt: ['Never have I been to Europe'], zh: '我從沒去過歐洲。' },
       { type: 'correct', wrong: 'He has joined the team three months ago.', answer: 'He joined the team three months ago.', explain: 'ago 表示明確的過去時間，要用過去簡單式。' }
     ]
   },
@@ -159,14 +159,14 @@ export default [
       '雙重比較：❌ `more faster` → ✅ `faster`。',
       '比較級用 the：❌ `He is the taller than me.` → ✅ `He is taller than me.`',
       '最高級漏 the：❌ `This is best solution.` → ✅ `This is the best solution.`',
-      '❌ `than me / than I` 兩種都有人用，口語 than me 就好，不用糾結。'
+      '`than me` 和 `than I` 兩種都有人用，口語用 `than me` 就好，不用糾結。'
     ],
     drills: [
       { type: 'choice', q: 'This solution is _____ than the previous one.', options: ['more cheap', 'cheaper', 'cheapest', 'the cheaper'], answer: 1, explain: 'cheap 是單音節，比較級加 -er，且比較級不加 the。' },
       { type: 'choice', q: 'It was _____ meeting of the year.', options: ['longest', 'the longest', 'more long', 'longer'], answer: 1, explain: '最高級前面必須有 the。' },
       { type: 'choice', q: 'The new system is much _____ to maintain.', options: ['easy', 'easier', 'more easy', 'easiest'], answer: 1, explain: 'much 修飾比較級；easy 以子音+y 結尾，變 easier。' },
       { type: 'choice', q: 'Traffic gets _____ every year.', options: ['bad and bad', 'worse and worse', 'more bad', 'the worst'], answer: 1, explain: 'bad 的比較級是 worse，「越來越」用「比較級 and 比較級」。' },
-      { type: 'order', tokens: ['this', 'is', 'the', 'best', 'option', 'for', 'us'], answer: 'This is the best option for us', zh: '這對我們是最好的選項。' },
+      { type: 'order', tokens: ['this', 'is', 'the', 'best', 'option', 'for', 'us'], answer: 'This is the best option for us', alt: ['For us this is the best option', 'This option is the best for us', 'For us this option is the best', 'The best option for us is this', 'For us the best option is this'], zh: '這對我們是最好的選項。' },
       { type: 'correct', wrong: 'My new phone is more better than my old one.', answer: 'My new phone is better than my old one.', explain: 'better 本身已是比較級，不能再加 more。' }
     ]
   },
@@ -198,10 +198,10 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'Employees _____ submit their reports by Friday.', options: ['must to', 'must', 'musts', 'must be'], answer: 1, explain: '情態動詞後直接接原形，沒有 to。' },
-      { type: 'choice', q: 'You _____ worry — everything is under control.', options: ['must not', "don't have to", 'should not to', 'not need'], answer: 1, explain: '「不必擔心」用 don\'t have to。must not 是「禁止」，語氣完全不對。' },
+      { type: 'choice', q: 'Parking here is free, so you _____ pay.', options: ['must not', "don't have to", 'should not to', 'not need'], answer: 1, explain: '停車免費，所以「不必付錢」：用 don\'t have to。must not 是「不可以」，意思完全不同。' },
       { type: 'choice', q: 'She left an hour ago, so she _____ be home by now.', options: ['can', 'should', 'must not', 'may not'], answer: 1, explain: 'should 也可表示合理推測「應該已經到了」。' },
       { type: 'choice', q: 'After the training, you _____ operate the machine alone.', options: ['will can', 'will be able to', 'can will', 'able to'], answer: 1, explain: '兩個情態動詞不能連用，未來的能力用 will be able to。' },
-      { type: 'order', tokens: ['you', 'should', 'check', 'the', 'settings', 'again'], answer: 'You should check the settings again', zh: '你應該再檢查一次設定。' },
+      { type: 'order', tokens: ['you', 'should', 'check', 'the', 'settings', 'again'], answer: 'You should check the settings again', alt: ['You should again check the settings'], zh: '你應該再檢查一次設定。' },
       { type: 'correct', wrong: 'He can to speak three languages.', answer: 'He can speak three languages.', explain: 'can 後面接原形動詞，不加 to。' }
     ]
   },
@@ -297,11 +297,11 @@ export default [
       '❌ `because of it rained` → ✅ `because it rained` 或 `because of the rain`。'
     ],
     drills: [
-      { type: 'choice', q: '_____ the price is high, the quality is excellent.', options: ['Although', 'Because', 'So', 'But'], answer: 0, explain: '前後是轉折關係，用 Although 引導讓步子句。' },
+      { type: 'choice', q: '_____ the price is high, the quality is excellent.', options: ['Although', 'Because of', 'So', 'But'], answer: 0, explain: '前後是轉折關係，用 Although 引導讓步子句。' },
       { type: 'choice', q: 'The event was postponed _____ bad weather.', options: ['because', 'because of', 'although', 'so'], answer: 1, explain: 'bad weather 是名詞片語，要用 because of。' },
       { type: 'choice', q: 'He studied hard, _____ he passed the exam.', options: ['because', 'although', 'so', 'but'], answer: 2, explain: '前因後果，用 so 引導結果。' },
-      { type: 'order', tokens: ['we', 'left', 'early', 'because', 'the', 'traffic', 'was', 'heavy'], answer: 'We left early because the traffic was heavy', zh: '因為交通壅塞，我們提早出發。' },
-      { type: 'correct', wrong: 'Although he is busy, but he always replies.', answer: 'Although he is busy, he always replies.', explain: '英文的 although 和 but 不能同時出現，這是中文直譯造成的錯誤。' },
+      { type: 'order', tokens: ['we', 'left', 'early', 'because', 'the', 'traffic', 'was', 'heavy'], answer: 'We left early because the traffic was heavy', alt: ['Because the traffic was heavy we left early'], zh: '因為交通壅塞，我們提早出發。' },
+      { type: 'correct', either: true, wrong: 'Although he is busy, but he always replies.', answer: 'Although he is busy, he always replies.', explain: '英文的 although 和 but 不能同時出現，這是中文直譯造成的錯誤。' },
       { type: 'correct', wrong: 'Because of he was late, we started without him.', answer: 'Because he was late, we started without him.', explain: '後面是完整子句，要用 because 不是 because of。' }
     ]
   },
@@ -334,7 +334,7 @@ export default [
       { type: 'choice', q: 'Please submit the form _____ Friday.', options: ['until', 'by', 'since', 'during'], answer: 1, explain: '「在期限前完成」用 by。until 是「持續到」，語意不對。' },
       { type: 'choice', q: 'Don\'t open the door _____ the machine stops.', options: ['until', 'by', 'since', 'while'], answer: 0, explain: 'until = 直到...為止，配合否定表示「在那之前都不要」。' },
       { type: 'choice', q: 'By the time we _____ there, the store had closed.', options: ['get', 'got', 'will get', 'are getting'], answer: 1, explain: '主句是過去完成式，時間子句用過去簡單式。' },
-      { type: 'order', tokens: ['I', 'will', 'let', 'you', 'know', 'after', 'I', 'check'], answer: 'I will let you know after I check', zh: '我確認後告訴你。' },
+      { type: 'order', tokens: ['I', 'will', 'let', 'you', 'know', 'after', 'I', 'check'], answer: 'I will let you know after I check', alt: ['After I check I will let you know'], zh: '我確認後告訴你。' },
       { type: 'correct', wrong: 'As soon as he will finish, we will leave.', answer: 'As soon as he finishes, we will leave.', explain: '時間子句不用 will，改用現在簡單式。' }
     ]
   }

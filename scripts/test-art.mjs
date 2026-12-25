@@ -11,6 +11,8 @@
  * · every story and every episode in the data has its cover, and no cover
  *   is for something that does not exist (d17–d24 may arrive before their
  *   episodes: they are allowed);
+ * · every place a listening clip is in has its picture, and no picture is of
+ *   another place;
  * · an explanation's ✅ / ❌ become the brush marks, and the text around them
  *   is still escaped.
  */
@@ -22,6 +24,7 @@ import { UI } from '../src/lib/uiGlyphs.js'
 import { inlineMd } from '../src/lib/format.js'
 import STORIES from '../src/data/stories.js'
 import SERIES_INDEX from '../src/data/series-index.js'
+import CLIPS from '../src/data/clips.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ART = join(ROOT, 'src/assets/art')
@@ -29,6 +32,8 @@ let fails = 0; let n = 0
 const ok = (cond, msg) => { n++; if (!cond) { fails++; console.log('  ✗ ' + msg) } }
 /** width and height from a PNG's header */
 const png = (f) => { const b = readFileSync(join(ART, f)); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) } }
+/** the same from a WebP's (with the extended header, as Chromium writes them; null: another kind) */
+const webp = (f) => { const b = readFileSync(join(ART, f)); return b.toString('latin1', 12, 16) === 'VP8X' ? { w: b.readUIntLE(24, 3) + 1, h: b.readUIntLE(27, 3) + 1 } : null }
 
 // sprite sheets
 for (const [sheet, frames] of Object.entries(FRAMES)) {
@@ -68,6 +73,13 @@ for (const s of STORIES) ok(covers.has(s.id), `story ${s.id} has a cover`)
 for (const e of SERIES_INDEX) ok(covers.has(e.id), `episode ${e.id} has a cover`)
 const known = new Set([...STORIES.map(s => s.id), ...SERIES_INDEX.map(e => e.id)])
 for (const id of covers) ok(known.has(id) || /^d(1[7-9]|2[0-4])$/.test(id), `cover ${id} belongs to a story or an episode`)
+for (const id of covers) { const s = webp(`covers/${id}.webp`); ok(s?.w === 450 && s.h === 450, `cover ${id} is 450×450 (is ${s?.w}×${s?.h})`) }
+
+// the places of the listening clips (views/ListenView.vue)
+const places = new Set(readdirSync(join(ART, 'places')).map(f => f.replace(/\.webp$/, '')))
+const heard = new Set(CLIPS.map(c => c.place))
+for (const p of heard) ok(places.has(p), `the place ${p} has its picture`)
+for (const p of places) { const s = webp(`places/${p}.webp`); ok(heard.has(p), `the picture ${p} is of a clip's place`); ok(s?.w === 600 && s.h === 288, `the picture ${p} is 600×288 (is ${s?.w}×${s?.h})`) }
 
 // ✅ / ❌ in explanations
 const md = inlineMd('❌ `a <b>` → ✅ **ok**')

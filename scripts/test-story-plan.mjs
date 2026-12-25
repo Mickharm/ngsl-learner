@@ -3,7 +3,7 @@
  * reading days, whatever the learner does with it.
  *
  * Regression: v5.2 opened "first unfinished story at level", and a story only
- * counted as finished after all four stages — so read-then-skip gave s01
+ * counted as finished after its last question — so read-then-skip gave s01
  * every reading day. The simulations below cover the three behaviours that
  * matter: always finish, always skip after reading, and a random mix.
  */
@@ -97,6 +97,35 @@ for (let seed = 1; seed <= 40; seed++) {
 {
   const { story } = planStory({ day: dayOf(0), stories: STORIES, level: 1, stars: { s01: 1 }, log: {} })
   ok(story.id !== 's01', `legacy: finished s01 is not served again first (got ${story.id})`)
+}
+
+// 6. v9: the stories built on the missed words come first — at the learner's level, nearest to it first, then the
+// ones below; a re-read that is due comes between them, and after them the others follow in their order
+{
+  const missed = STORIES.filter(s => s.missed)
+  ok(missed.length === 6 && missed.map(s => s.id).join() === 's27,s28,s29,s30,s31,s32', 'six stories are built on the missed words')
+  const firstOf = (level, stars, days = 60) => {
+    const seen = []
+    for (const s of simulate({ level, days, every: 1, behave: () => ({ finish: true, stars }) })) if (!seen.some(x => x.id === s.id)) seen.push(s)
+    return seen
+  }
+  const want = { 1: ['s27', 's28'], 2: ['s29', 's30', 's31', 's27', 's28'], 3: ['s32', 's29', 's30', 's31', 's27', 's28'] }
+  for (const level of [1, 2, 3]) {
+    const others = STORIES.filter(s => !s.missed && s.level <= level).map(s => s.id)
+    for (const stars of [3, 2]) {
+      const got = firstOf(level, stars)
+      const n = want[level].length
+      ok(got.slice(0, n).map(s => s.id).join() === want[level].join(), `level ${level}, ${stars} stars: ${want[level]} come first (${got.slice(0, n).map(s => s.id)})`)
+      const rest = got.slice(n).filter(s => s.reason === 'new').map(s => s.id)
+      ok(rest.join() === others.slice(0, rest.length).join(), `level ${level}, ${stars} stars: then the others at the level, in their order (${rest.slice(0, 4)}…)`)
+    }
+  }
+  const two = simulate({ level: 2, days: 14, every: 1, behave: () => ({ finish: true, stars: 2 }) })
+  ok(two.some(s => s.reason === 'reread'), 'a re-read that is due still comes between the new ones')
+  // nothing left at the level: one level up, again the missed ones first
+  const stars = Object.fromEntries(STORIES.filter(s => s.level === 1).map(s => [s.id, 3]))
+  const up = planStory({ day: dayOf(0), stories: STORIES, level: 1, stars, log: {} })
+  ok(up.reason === 'stretch' && up.story.id === 's29', `one level up: ${up.story.id} (${up.reason})`)
 }
 
 console.log(`story-plan: ${n} checks passed`)

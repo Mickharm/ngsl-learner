@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
-import { supabase } from '@/lib/supabase'
+import { supabase, isOnline } from '@/lib/supabase'
 import { idbGetAll, idbPutMany, idbPut, idbGet, idbDelete, idbClear, STORE } from '@/lib/idb'
 import { newCard, GRADE, STATE } from '@/lib/srs'
 import {
@@ -12,8 +12,9 @@ import { placementStamps, metForStage } from '@/lib/lane'
 import { stockDue, inPile } from '@/lib/inventory'
 import { recordConfusion, topConfusions, settleConfusion, pruneConfusions, contrastRound, isRealConfusion } from '@/lib/confusion'
 import { recordPart2, missedPart2 } from '@/lib/part2'
-import { streakWithRest } from '@/lib/exam'
-import { mergeDayRow } from '@/lib/dayRow'
+import { mergeDayRow, rebaseDayRow, floorRow, isBehind } from '@/lib/dayRow'
+import { localDay, dayEnd } from '@/lib/day'
+import { daysWith, historyFrom, needsAnchor, pointsOf } from '@/lib/round'
 import PART2 from '@/data/part2'
 import { useWords } from './words'
 import { STAGE_SIZE, STAGE_UNLOCK_RATIO } from '@/config'
@@ -23,10 +24,7 @@ import { useAuth } from './auth'
 import { useSettings } from './settings'
 
 /* ---------- date helpers (all in the learner's local day) ---------- */
-export function todayKey (d = new Date()) {
-  const p = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
+export const todayKey = (d = new Date()) => localDay(d)
 function daysBetween (aKey, bKey) {
   return Math.round((new Date(bKey + 'T00:00:00') - new Date(aKey + 'T00:00:00')) / 86400000)
 }
@@ -70,7 +68,7 @@ function cardToRow (c, userId) {
  * The kinds of error_log row the notebook reads (open rows). Anything else is
  * a detail row (logDetail) and is never loaded as an open mistake.
  */
-const OPEN_KINDS = Object.freeze(['word', 'cloze', 'listen', 'grammar', 'article', 'write', 'parts', 'essential'])
+const OPEN_KINDS = Object.freeze(['word', 'cloze', 'listen', 'grammar', 'article', 'write', 'parts', 'essential', 'spelling'])
 
 export const useProgress = defineStore('progress', () => {
   const auth = useAuth()
@@ -80,10 +78,15 @@ export const useProgress = defineStore('progress', () => {
   /** wordId -> card */
   const cards = ref(new Map())
   const today = ref(blankDay(todayKey()))
-  const history = ref([])          // recent daily_log rows
+  const history = ref([])          // daily_log rows since historyFrom(): the points of a round are summed from them
   const errors = ref([])           // open error_log rows
   const loaded = ref(false)
   const syncing = ref(false)
+  /**
+   * v9: the points of the first day, as long as the round has no anchor (lib/round.js): { day, points }, or null. A
+   * first start without a connection cannot write one, and what is practised then is not to be taken for v8's.
+   */
+  const early = ref(null)
 
   /**
    * The clock the due lists run on.
@@ -127,8 +130,16 @@ export const useProgress = defineStore('progress', () => {
 
   // `loaded` means "loaded for the learner who is signed in". The moment that
   // changes, what is in memory is someone else's deck: nothing may plan a day
-  // from it (session.js fixes the day's pace on `loaded`).
-  watch(() => auth.userId, () => { loaded.value = false }, { flush: 'sync' })
+  // from it (session.js fixes the day's pace on `loaded`), and v9: it goes at
+  // once — with a slow network a lesson opens before their own has been read.
+  // (Not when somebody is only signed out: a session renewed silently in the
+  // middle of a lesson does that, and it is the same learner a moment later.)
+  let whose = auth.userId
+  watch(() => auth.userId, uid => {
+    loaded.value = false
+    if (uid && whose && uid !== whose) forget()
+    if (uid) whose = uid
+  }, { flush: 'sync' })
 
   function blankDay (day) {
     return {
@@ -154,9 +165,9 @@ export const useProgress = defineStore('progress', () => {
    * contain what the server has. Until 7.0.5 the outbox held only a marker
    * ("today changed") and the counts lived in memory: a page that reloaded
    * with the marker still queued skipped reading the server's row and then
-   * wrote its own blank one over it — the day's answers back to 0, and with
-   * them the streak. A reload right after an answer was enough (and every
-   * update reloaded the page in the middle of a lesson). Now:
+   * wrote its own blank one over it — the day's answers back to 0. A reload
+   * right after an answer was enough (and every update reloaded the page in
+   * the middle of a lesson). Now:
    *
    *   · `dayKnown`: today.value is built on the server's row for the day;
    *   · counts added and fields set before that row was read are kept apart
@@ -164,28 +175,98 @@ export const useProgress = defineStore('progress', () => {
    *   · the queued item carries all of it, so a reload starts where the page
    *     stopped;
    *   · nothing is written for a day whose row has not been read.
+   *
+   * v9: points are counted from these rows, so
+   *   · the row is read again before every write, and what this device added
+   *     since it last saw it (`dayBase`) goes on top (lib/dayRow.js
+   *     rebaseDayRow): the last of two devices to write used to win;
+   *   · today's row and the ones before it are also kept on this device
+   *     (keepToday, keepHistory): a start without a connection used to know
+   *     none, and a paper finished then would have closed the day at zero.
+   *     What is shown from the copy is not `known`: only what is added to it
+   *     is sent;
+   *   · counts only grow. A tab of v8 left open somewhere writes the day whole,
+   *     with its own few, every ten seconds: the larger ones that this device
+   *     has seen (`dayBase`, known or not) are kept, and put back.
    */
-  let dayKnown = false
+  const dayKnown = ref(false)
+  let dayBase = null
   let dayAdds = {}
   let daySets = {}
+  /**
+   * What goes to IndexedDB must be plain data. A ref's value is a reactive
+   * proxy, and so is every nested object read through it (so `{ ...ledger }`
+   * is a plain shell around proxies); a proxy cannot be structured-cloned and
+   * the write fails without a sound. What is kept here is small: copy it.
+   */
+  const plain = v => JSON.parse(JSON.stringify(v))
+  function keepToday () { if (auth.userId) idbPut(STORE.META, plain(today.value), `today:${auth.userId}`) }
+  function keepHistory () { if (auth.userId) idbPut(STORE.META, plain(history.value), `history:${auth.userId}`) }
   function freshDay (day = todayKey()) {
+    // midnight with the app open: yesterday counts for the round before the server has been asked again
+    if (today.value.day < day) { history.value = [...daysWith(history.value, today.value).values()]; keepHistory() }
     today.value = blankDay(day)
-    dayKnown = false; dayAdds = {}; daySets = {}
+    dayKnown.value = false; dayBase = null; dayAdds = {}; daySets = {}
+  }
+  /** Nothing of the last learner stays in memory — nor goes into the next one's copies. */
+  function forget () {
+    cards.value = new Map()
+    today.value = blankDay(todayKey())
+    dayKnown.value = false; dayBase = null; dayAdds = {}; daySets = {}
+    history.value = []
+    early.value = null
+    errors.value = []
+    missLog.value = []
+    reviews.value = []
   }
   function rollDay () { if (today.value.day !== todayKey()) freshDay() }
-  /** The server's row with this device's unsent changes on top. Exported for tests through mergeDayRow. */
+  const queuedDays = day => outbox.filter(i => mine(i) && i.kind === 'day' && i.day === day)
+  /** A queued day on top of the server's row of it (lib/dayRow.js). */
+  const onTop = (server, item) => (item.known && item.row
+    ? rebaseDayRow(server, { mine: item.row, base: item.base, sent: queuedDays(item.day).map(i => i.wrote).filter(Boolean) }, item.day, blankDay)
+    : mergeDayRow(floorRow(server, item.base), item, item.day, blankDay))
+  /**
+   * `row` is what the server has for today now: what this device adds is counted from it — in the queue as well,
+   * whose newest item is what a reload starts from.
+   */
+  function countFrom (row) {
+    dayKnown.value = true; dayBase = { ...row }; dayAdds = {}; daySets = {}
+    const last = queuedDays(row.day).at(-1)
+    if (last) Object.assign(last, { known: true, base: dayBase, row: { ...today.value }, adds: {}, sets: {} })
+  }
+  /** The server's row with this device's unsent changes on top. */
   function adoptDay (server) {
-    today.value = mergeDayRow(server, { adds: dayAdds, sets: daySets }, today.value.day, blankDay)
-    dayKnown = true; dayAdds = {}; daySets = {}
+    const day = today.value.day; const seen = dayBase
+    today.value = onTop(server, { day, known: dayKnown.value, row: today.value, base: seen, adds: dayAdds, sets: daySets })
+    countFrom({ ...blankDay(day), ...(floorRow(server, seen) || {}) })
+    if (queuedDays(day).length) idbPut(STORE.META, outbox, 'outbox')
+    else if (isBehind(server, seen)) queueDay()
+    keepToday()
   }
   function restoreDay (q) {
     today.value = { ...blankDay(q.day), ...(q.row || {}) }
-    dayKnown = !!q.known
+    dayKnown.value = !!q.known
+    dayBase = q.base || null
     dayAdds = { ...(q.adds || {}) }
     daySets = { ...(q.sets || {}) }
   }
   function queueDay () {
-    enqueue({ kind: 'day', day: today.value.day, known: dayKnown, row: { ...today.value }, adds: { ...dayAdds }, sets: { ...daySets } })
+    keepToday()
+    enqueue({ kind: 'day', day: today.value.day, known: dayKnown.value, base: dayBase, row: { ...today.value }, adds: { ...dayAdds }, sets: { ...daySets } })
+  }
+  /**
+   * Rows of earlier days as they will be once the queue is sent (answers given offline before midnight).
+   * `kept`: these are not the server's, but this device's own copies, and what is queued is in them already.
+   */
+  function withQueuedDays (rows, { kept = false } = {}) {
+    const newest = new Map()
+    for (const i of outbox) if (mine(i) && i.kind === 'day' && i.day && i.day !== todayKey()) newest.set(i.day, i)
+    let out = rows
+    for (const [day, i] of newest) {
+      const row = rows.find(r => r.day === day)
+      out = [...daysWith(out, kept && i.row ? floorRow(i.row, row) : onTop(row, i)).values()]
+    }
+    return out
   }
 
   /* ------------------------------------------------------------------ *
@@ -198,25 +279,31 @@ export const useProgress = defineStore('progress', () => {
     // tagged, until they sign in again.
     const owner = await idbGet(STORE.META, 'owner')
     const sameOwner = !owner || !auth.userId || owner === auth.userId
+    const cached = sameOwner ? await idbGetAll(STORE.CARDS) : []
+    cards.value = new Map(cached.map(c => [c.wordId, migrateLegacy(c)]))
+    if (!sameOwner) {
+      forget()
+      await idbClear(STORE.CARDS)
+    }
     // The queue is read from disk once. On a refresh the copy in memory is
     // the newer one: enqueue() does not wait for its own write to land.
+    // (After the other learner's day has been cleared: before it, the answers
+    // this learner still had in the queue for today were cleared with it.)
     if (!loaded.value) {
       const savedOutbox = await idbGet(STORE.META, 'outbox')
       outbox = Array.isArray(savedOutbox) ? savedOutbox.map(i => (i.uid ? i : { ...i, uid: owner || auth.userId || null })) : []
+      // the last day practised on this device: today, or the newest of the days before it
+      const left = auth.userId ? await idbGet(STORE.META, `today:${auth.userId}`) : null
+      if (auth.userId) {
+        const rows = await idbGet(STORE.META, `history:${auth.userId}`)
+        history.value = withQueuedDays([...daysWith(Array.isArray(rows) ? rows : [], left?.day < todayKey() ? left : null).values()], { kept: true })
+        early.value = (await idbGet(STORE.META, `early:${auth.userId}`)) || null
+      }
       // today's row as this device left it — before any network, so a launch
       // with no connection starts from it too (v7.0.5)
       const q = [...outbox].reverse().find(i => mine(i) && i.kind === 'day' && i.day === todayKey() && i.row)
       if (q) restoreDay(q)
-    }
-
-    const cached = sameOwner ? await idbGetAll(STORE.CARDS) : []
-    cards.value = new Map(cached.map(c => [c.wordId, migrateLegacy(c)]))
-    if (!sameOwner) {
-      freshDay()
-      history.value = []
-      errors.value = []
-      reviews.value = []
-      await idbClear(STORE.CARDS)
+      else if (left?.day === todayKey()) restoreDay({ day: left.day, row: left, base: left })
     }
     if (auth.userId) {
       await idbPut(STORE.META, auth.userId, 'owner')
@@ -238,6 +325,7 @@ export const useProgress = defineStore('progress', () => {
           .eq('user_id', auth.userId)
           .order('word_id')
           .range(from, from + page - 1)
+          .retry(isOnline())   // without a connection: the device's copy at once
         if (error) throw error
         if (!data?.length) break
         rows.push(...data)
@@ -260,7 +348,7 @@ export const useProgress = defineStore('progress', () => {
 
       // today's row: the server's, with this device's unsent counts on top
       // (restored above); with nothing unsent, simply the server's
-      if (!dayKnown || !outbox.some(i => mine(i) && i.kind === 'day')) await loadDay()
+      await loadDay()
       await loadHistory()
       await loadErrors()
       await loadReviews()
@@ -276,14 +364,17 @@ export const useProgress = defineStore('progress', () => {
    * have been used. Same merge as load() — the server's rows, then whatever
    * is still queued here on top.
    */
-  let refreshing = null
+  let refresher = null
+  /** v9: the day is not fixed while this runs (stores/session.js): another device may have practised already. */
+  const refreshing = ref(false)
   function refresh () {
     if (!auth.userId || !loaded.value) return Promise.resolve()
-    if (refreshing) return refreshing
-    refreshing = (async () => {
-      try { await flush(); await load() } finally { refreshing = null }
+    if (refresher) return refresher
+    refreshing.value = true
+    refresher = (async () => {
+      try { await flush(); await load() } finally { refresher = null; refreshing.value = false }
     })()
-    return refreshing
+    return refresher
   }
 
   let hiddenAt = 0
@@ -327,29 +418,44 @@ export const useProgress = defineStore('progress', () => {
 
   /** Read today's row and put this device's unsent changes on top. False when it could not be read. */
   async function loadDay () {
-    if (!auth.userId) return false
+    const uid = auth.userId
+    if (!uid) return false
     rollDay()
     const key = today.value.day
     const { data, error } = await supabase
       .from('daily_log').select('*')
-      .eq('user_id', auth.userId).eq('day', key).maybeSingle()
+      .eq('user_id', uid).eq('day', key).maybeSingle()
     // offline or refused: keep what is here (it used to be replaced by a blank day)
-    if (error || today.value.day !== key) return false
+    if (error || today.value.day !== key || auth.userId !== uid) return false
     adoptDay(data)
     return true
   }
 
-  async function loadHistory (days = 120) {
-    if (!auth.userId) return
-    const since = new Date(Date.now() - days * 86400000)
+  let historySince = ''
+  async function loadHistory () {
+    const uid = auth.userId
+    if (!uid) return
+    // v9: 120 days, or as far back as the round goes (lib/round.js): it may take half a year
+    const from = historyFrom(settings.state.rounds)
     const { data, error } = await supabase
       .from('daily_log').select('*')
-      .eq('user_id', auth.userId)
-      .gte('day', todayKey(since))
+      .eq('user_id', uid)
+      .gte('day', from)
       .order('day')
-    // a failed request keeps what is here (it used to empty it: the streak read 0)
-    if (!error) history.value = data || []
+    // a failed request keeps what is here (it used to empty it)
+    if (error || auth.userId !== uid) return
+    // (an earlier day of which the server has less than it had: see above)
+    const kept = new Map(history.value.map(r => [r.day, r]))
+    history.value = withQueuedDays(data || []).map(r => floorRow(r, kept.get(r.day)))
+    for (const r of data || []) {
+      const was = kept.get(r.day)
+      if (r.day < todayKey() && isBehind(r, was) && !queuedDays(r.day).length) enqueue({ kind: 'day', day: r.day, known: true, base: plain(was), row: plain(was), adds: {}, sets: {} })
+    }
+    historySince = from
+    keepHistory()
   }
+  // the settings came in after the rows, with a last paper from before them
+  watch(() => historyFrom(settings.state.rounds, now.value), from => { if (loaded.value && historySince && from < historySince) loadHistory() })
 
   async function loadErrors () {
     if (!auth.userId) return
@@ -424,6 +530,7 @@ export const useProgress = defineStore('progress', () => {
   }
 
   async function send (batch) {
+    const uid = auth.userId
     try {
       const cardRows = batch.filter(i => i.kind === 'card').map(i => cardToRow(i.card, auth.userId))
       const logRows = batch.filter(i => i.kind === 'review').map(i => ({ ...i.row, user_id: auth.userId }))
@@ -460,26 +567,31 @@ export const useProgress = defineStore('progress', () => {
       await settle(batch.filter(i => i.kind === 'error'))
 
       // the newest item of each day; items from before 7.0.5 carry no day (they mean today)
+      rollDay()   // midnight may have passed since they were queued: then they are an earlier day's
       const days = new Map()
       for (const i of batch) if (i.kind === 'day') days.set(i.day || today.value.day, i)
       for (const [day, item] of days) {
+        // read, then written: another device may have added to the day since (v9)
         let row
         if (day === today.value.day) {
           // what is in memory is the newest — once it has seen the server's row
-          if (!dayKnown && !(await loadDay())) throw new Error('daily_log: today not read yet')
-          row = today.value
-        } else if (item.known && item.row) {
-          row = item.row
+          if (!(await loadDay()) || today.value.day !== day || auth.userId !== uid) throw new Error('daily_log: today not read yet')
+          row = { ...today.value }
         } else {
-          // an earlier day's answers, made before its row was read (offline at midnight)
+          // an earlier day's answers (offline at midnight)
           const { data, error } = await supabase.from('daily_log').select('*')
-            .eq('user_id', auth.userId).eq('day', day).maybeSingle()
+            .eq('user_id', uid).eq('day', day).maybeSingle()
           if (error) throw error
-          row = mergeDayRow(data, item, day, blankDay)
+          row = onTop(data, item)
+          Object.assign(item, { known: true, base: { ...blankDay(day), ...(data || {}) }, row, adds: {}, sets: {} })
         }
+        // should the answer to the write be lost, the next try sees that this row is there
+        item.wrote = { ...row }
+        await idbPut(STORE.META, outbox, 'outbox')
         const { error } = await supabase.from('daily_log')
-          .upsert({ ...row, user_id: auth.userId }, { onConflict: 'user_id,day' })
+          .upsert({ ...row, user_id: uid }, { onConflict: 'user_id,day' })
         if (error) throw error
+        if (day === today.value.day && auth.userId === uid) countFrom(row)
       }
 
       await settle(batch)
@@ -505,6 +617,16 @@ export const useProgress = defineStore('progress', () => {
   const dueCards = computed(() => {
     const t = now.value
     return dueSoonest([...cards.value.values()].filter(c => c.dueAt <= t), t)
+  })
+
+  /**
+   * v9: everything that falls due before midnight, weakest first — what the day's review is fixed from
+   * (stores/session.js). "Due now" at a look at eight in the morning leaves out the words due at noon, and
+   * somebody who practises at nine in the evening would not be asked them until the next day.
+   */
+  const dueByTonight = computed(() => {
+    const end = dayEnd(dayKey.value)
+    return dueSoonest([...cards.value.values()].filter(c => c.dueAt < end), end)
   })
 
   /** Words held, weakest memory first — what a short listening day is topped up with. */
@@ -649,15 +771,14 @@ export const useProgress = defineStore('progress', () => {
    * Call this once per word per sitting — repeats inside a sitting are
    * practice and must not reach the scheduler.
    */
-  function gradeCard (wordId, grade, { mode = 'card', elapsedMs = null, level, keepRung = false, hold = false, cause = '', given = '', confusedWith = null, task = '', sent = '', hinted = false, guessed = false, unknown = false } = {}) {
+  function gradeCard (wordId, grade, { mode = 'card', elapsedMs = null, level, keepRung = false, hold = false, capDays, cause = '', given = '', confusedWith = null, task = '', sent = '', hinted = false, guessed = false, unknown = false } = {}) {
     const existing = cards.value.get(wordId) || newCard(wordId)
     // The word has had today's review already: this answer is practice. It
     // changes nothing in the schedule and nothing in the day's counts.
     if (reviewedToday(existing)) return existing
     const wasNew = existing.state === STATE.NEW
-    // v7: 不知道 / a marked guess keeps the rung on a miss; a guess that
-    // lands does not climb (lib/wordsrs.js)
-    const updated = scheduleWord(existing, grade, Date.now(), { level, keepRung, hold })
+    // what each screen hands in: lib/wordsrs.js worthOf
+    const updated = scheduleWord(existing, grade, Date.now(), { level, keepRung, hold, capDays })
 
     const next = new Map(cards.value)
     next.set(wordId, updated)
@@ -673,7 +794,9 @@ export const useProgress = defineStore('progress', () => {
       new_count: wasNew ? 1 : 0,
       review_count: wasNew ? 0 : 1,
       total_count: 1,
-      correct_count: grade >= GRADE.GOOD ? 1 : 0
+      // v9: HARD — right, but slow or with a hint — is right (and a point). Through v8 it was counted as wrong,
+      // so the share of right answers shown for the days before the update is lower than it really was.
+      correct_count: grade >= GRADE.HARD ? 1 : 0
     })
 
     if (grade === GRADE.AGAIN) {
@@ -753,13 +876,6 @@ export const useProgress = defineStore('progress', () => {
     idbPutMany(STORE.CARDS, [updated])
     enqueue({ kind: 'card', card: updated })
 
-    // The day was practised. A day on which only the stock-taking was done had not one answer to its name:
-    // the streak broke and the week strip showed a missed day. One answer is entered for it — by the first
-    // of these on a day that has none yet, and never again: it must not grow with the taps, or the day's
-    // count and its accuracy would be made of 盤點.
-    rollDay()
-    if (!(today.value.total_count > 0)) bumpDay({ total_count: 1, correct_count: 1 })
-
     // every answer, for the analysis between content updates; for a miss, what was answered instead
     const detail = { v: verdict, ms: Number.isFinite(ms) ? Math.max(0, Math.round(ms)) : 0 }
     if (verdict === 'miss') {
@@ -812,20 +928,25 @@ export const useProgress = defineStore('progress', () => {
     for (const [k, v] of Object.entries(patch)) {
       if (typeof v === 'number') {
         d[k] = (d[k] || 0) + v
-        if (!dayKnown) dayAdds[k] = (dayAdds[k] || 0) + v
+        if (!dayKnown.value) dayAdds[k] = (dayAdds[k] || 0) + v
       } else {
         d[k] = v
-        if (!dayKnown) daySets[k] = v
+        if (!dayKnown.value) daySets[k] = v
       }
     }
     today.value = d
+    const points = pointsOf(patch)
+    if (points && auth.userId && needsAnchor(settings.state.rounds) && (early.value?.day || d.day) === d.day) {
+      early.value = { day: d.day, points: (early.value?.points || 0) + points }
+      idbPut(STORE.META, plain(early.value), `early:${auth.userId}`)
+    }
     queueDay()
   }
 
   function setDay (patch) {
     rollDay()
     today.value = { ...today.value, ...patch }
-    if (!dayKnown) Object.assign(daySets, patch)
+    if (!dayKnown.value) Object.assign(daySets, patch)
     queueDay()
   }
 
@@ -859,11 +980,6 @@ export const useProgress = defineStore('progress', () => {
     await supabase.from('error_log').update({ resolved_at: new Date().toISOString() }).eq('id', id)
   }
 
-  /** Open mistakes that are questions rather than words. */
-  const questionErrors = computed(() =>
-    errors.value.filter(e => e.kind === 'grammar' || e.kind === 'article' || (e.kind === 'write' && e.payload?.better))
-  )
-
   /**
    * Words missed by ear, one entry per word (the newest miss), newest first.
    *
@@ -889,11 +1005,11 @@ export const useProgress = defineStore('progress', () => {
     return out
   })
 
-  /** Units (字首字尾 / 基礎知識) whose last sitting failed and have not been passed since. */
+  /** Units (字首字尾 / 基礎知識 / 拼字規律) whose last sitting failed and have not been passed since. */
   const unitErrors = computed(() => {
     const seen = new Set()
     return errors.value.filter(e => {
-      if (e.kind !== 'parts' && e.kind !== 'essential') return false
+      if (!['parts', 'essential', 'spelling'].includes(e.kind)) return false
       const k = `${e.kind}:${e.ref_id}`
       if (seen.has(k)) return false
       seen.add(k); return true
@@ -980,21 +1096,7 @@ export const useProgress = defineStore('progress', () => {
     return isV2(c) ? c.ease : easeToDifficulty(c.ease)
   }
 
-  /** What the tab badge shows — must equal what the page can actually list. */
-  const mistakeCount = computed(() =>
-    troubleWordIds.value.size + questionErrors.value.length + listenErrors.value.length + unitErrors.value.length +
-    drillablePairs.value.length + part2Missed.value.length
-  )
-
   /* ---------------- confusions & 應答聽力: this learner, this device ---------------- */
-
-  /**
-   * What goes to IndexedDB must be plain data. A ref's value is a reactive
-   * proxy, and so is every nested object read through it (so `{ ...ledger }`
-   * is a plain shell around proxies); a proxy cannot be structured-cloned and
-   * the write fails without a sound. The ledgers are small: copy them.
-   */
-  const plain = v => JSON.parse(JSON.stringify(v))
 
   function noteConfusion (targetId, chosenId) {
     const next = recordConfusion(confusions.value, targetId, chosenId)
@@ -1028,11 +1130,9 @@ export const useProgress = defineStore('progress', () => {
   /**
    * v7.3: this word's misses of the last `days` days BEFORE TODAY — how many,
    * and what was answered instead. From missLog (resolved or not): a word got
-   * right once in between is still a word that keeps being missed. Decides
-   * whether the tutor is asked at once (lib/tutor.js tutorTriage) and what it
-   * is told. Today's own misses are left out: a word missed in the review is
-   * asked once more at the end of the same sitting, and that second miss, two
-   * minutes after the first, is not "missed again in two weeks".
+   * right once in between is still a word that keeps being missed. It is what
+   * the tutor is told (lib/tutor.js). Today's own misses are left out: a
+   * second one, minutes after the first, is not "missed again in two weeks".
    */
   function recentMisses (wordId, days = 14) {
     const day0 = new Date(now.value); day0.setHours(0, 0, 0, 0)
@@ -1058,15 +1158,6 @@ export const useProgress = defineStore('progress', () => {
     for (const e of open) resolveError(e.id)
   }
 
-  const streak = computed(() => {
-    const done = new Set(history.value.filter(h => h.total_count > 0).map(h => h.day))
-    if (today.value.total_count > 0) done.add(today.value.day)
-    // v7: with the week's paper on, Friday to Sunday (v7.1) are rest days —
-    // one with nothing done neither counts nor breaks the streak; the day
-    // the paper is taken counts like any other.
-    return streakWithRest(done, now.value, { rest: settings.state.weekendExam !== false })
-  })
-
   const dayAccuracy = computed(() => {
     const t = today.value
     return t.total_count ? t.correct_count / t.total_count : null
@@ -1081,8 +1172,9 @@ export const useProgress = defineStore('progress', () => {
     await supabase.from('grammar_progress').delete().eq('user_id', auth.userId)
     cards.value = new Map()
     freshDay()
-    dayKnown = true   // the server's rows are gone: a blank day is what it has
+    countFrom(blankDay(today.value.day))   // the server's rows are gone: a blank day is what it has
     history.value = []
+    early.value = null
     errors.value = []
     reviews.value = []
     missLog.value = []
@@ -1093,18 +1185,20 @@ export const useProgress = defineStore('progress', () => {
     await idbClear(STORE.CARDS)
     await idbDelete(STORE.META, `confusions:${auth.userId}`)
     await idbDelete(STORE.META, `part2:${auth.userId}`)
-    await idbDelete(STORE.META, `grammarLog:${auth.userId}`)
+    await idbDelete(STORE.META, `today:${auth.userId}`)
+    await idbDelete(STORE.META, `history:${auth.userId}`)
+    await idbDelete(STORE.META, `early:${auth.userId}`)
   }
 
   return {
-    cards, today, history, errors, loaded, syncing, placedAt,
-    now, dayKey, tick, wake, refresh,
+    cards, today, history, early, errors, loaded, syncing, placedAt,
+    now, dayKey, tick, wake, refresh, refreshing, dayKnown,
     reviews, retention30, retention7, weakestIds,
     listenErrors, unitErrors, resolveErrorsFor, clearListenErrors,
     missLog, leeches, recentMisses,
     confusions, confusedPairs, drillablePairs, noteConfusion, settlePair, part2Log, part2Missed, notePart2,
-    seenIds, dueCards, learningCards, stats, unlockedStage, streak, dayAccuracy,
-    troubleWords, troubleWordIds, questionErrors, mistakeCount, clearWordErrors,
+    seenIds, dueCards, dueByTonight, learningCards, stats, unlockedStage, dayAccuracy,
+    troubleWords, troubleWordIds, clearWordErrors,
     load, loadDay, loadHistory, loadErrors, flush,
     cardOf, newCandidates, clearUntouchedPrefill, gradeCard, stockAnswer, markKnown, bumpDay, setDay, logDetail,
     logError, resolveError, resetAll,

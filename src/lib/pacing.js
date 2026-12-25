@@ -89,22 +89,6 @@ export const PACE = Object.freeze({
 export const PACE_VERSION = 2
 
 /**
- * The day the rules changed — the app updated between two periods. Under the
- * old rules today had no new words, and walking past the empty lesson ticked
- * it off (LearnView marks an empty lesson done). If the pace decided again
- * gives some and none was learned yet, the lesson is open again; otherwise
- * the first day of the repair would be one more day without new words.
- *
- * @param {object|null} was   the stored pace that is being replaced
- * @param {object} now        the pace decided again
- * @param {{ learnedToday:number, learnDone:boolean }} day
- */
-export function reopensLesson (was, now, { learnedToday = 0, learnDone = false } = {}) {
-  if (!was || was.v === PACE_VERSION) return false          // nothing stored, or the same rules: the day is as it was left
-  return !!learnDone && !(learnedToday > 0) && (now?.count || 0) > 0
-}
-
-/**
  * Today's new-word count.
  *
  * @param {object} a

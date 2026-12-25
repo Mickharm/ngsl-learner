@@ -1,7 +1,6 @@
 <script setup>
-import { computed, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useSession } from '@/stores/session'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import AudioButton from '@/components/AudioButton.vue'
 import Confetti from './Confetti.vue'
 import Stamp from '@/components/ui/Stamp.vue'
@@ -12,9 +11,6 @@ import UiIcon from '@/components/ui/UiIcon.vue'
  * The frame every arcade game sits in: a HUD (lives, score, streak, time)
  * and the result page. Keeping these identical across games is what makes
  * six games one arcade, and each game only has to be its play field.
- *
- * Opened from the day's quest (?phase=1) the result offers 下一節 and marks
- * the quest's game step done; from the game centre it offers 再玩一次.
  */
 const props = defineProps({
   title: { type: String, required: true },
@@ -29,31 +25,21 @@ const props = defineProps({
   best: { type: Number, default: null },
   newBest: { type: Boolean, default: false },
   stars: { type: Number, default: 0 },
-  headline: { type: String, default: '' },
-  missed: { type: Array, default: () => [] },
-  /** progress through a bounded quest round: { done, total } */
-  goal: { type: Object, default: null }
+  missed: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['again'])
-const route = useRoute()
 const router = useRouter()
-const session = useSession()
 
-const inPhase = computed(() => route.query.phase === '1')
 const timeLow = computed(() => props.time != null && props.time < 0.25)
 const ratio = computed(() => [0.3, 0.6, 0.8, 0.95][Math.max(0, Math.min(3, props.stars))])
-const comment = computed(() => props.headline || ['再玩一次，會更熟', '有進步，繼續加油', '很穩，記得很牢', '太厲害了'][Math.max(0, Math.min(3, props.stars))])
 
-watch(() => props.over, o => { if (o && inPhase.value) session.markDone('play') })
-
-function leave () { router.push(inPhase.value ? '/' : '/games') }
-function next () { router.push(session.nextRoute('play')) }
+function leave () { router.push('/games') }
 </script>
 
 <template>
   <div class="gs">
     <header class="gs__hud">
-      <button class="gs__back" :aria-label="inPhase ? '回今天' : '回遊戲中心'" @click="leave">
+      <button class="gs__back" aria-label="回遊戲" @click="leave">
         <UiIcon name="chevL" />
       </button>
       <span class="gs__title">{{ title }}</span>
@@ -63,7 +49,6 @@ function next () { router.push(session.nextRoute('play')) }
       <span class="gs__score"><b class="num">{{ score }}</b><small class="zh">{{ scoreLabel }}</small></span>
     </header>
     <div v-if="time != null" class="gs__timer" :class="{ 'gs__timer--low': timeLow }"><span :style="{ transform: `scaleX(${Math.max(0, time)})` }" /></div>
-    <div v-else-if="goal && !over" class="gs__goal zh">今天的字：<b class="num">{{ Math.min(goal.done, goal.total) }}</b> / {{ goal.total }}</div>
 
     <Transition name="fade">
       <div v-if="combo >= 3 && !over" :key="combo" class="gs__combo zh">{{ combo }} 連對{{ combo >= 10 ? '　分數 ×3' : combo >= 5 ? '　分數 ×2' : '' }}</div>
@@ -75,7 +60,6 @@ function next () { router.push(session.nextRoute('play')) }
       <section v-else class="gs__over">
         <Confetti v-if="stars >= 2 || newBest" />
         <Stamp :ratio="ratio" :size="124" />
-        <p class="gs__comment kai">{{ comment }}</p>
         <p class="gs__final"><b class="num">{{ score }}</b> <span class="zh">{{ scoreLabel }}</span></p>
         <p v-if="newBest" class="gs__record zh">新紀錄</p>
         <p v-else-if="best > 0" class="gs__bestline zh">最佳紀錄 <b class="num">{{ best }}</b></p>
@@ -92,14 +76,8 @@ function next () { router.push(session.nextRoute('play')) }
           </ul>
         </div>
 
-        <template v-if="inPhase">
-          <button class="btn btn--primary btn--block zh" @click="next">下一節</button>
-          <button class="btn btn--quiet zh" @click="emit('again')">再玩一次</button>
-        </template>
-        <template v-else>
-          <button class="btn btn--primary btn--block zh" @click="emit('again')">再玩一次</button>
-          <button class="btn btn--quiet zh" @click="leave">回遊戲中心</button>
-        </template>
+        <button class="btn btn--primary btn--block zh" @click="emit('again')">再玩一次</button>
+        <button class="btn btn--quiet zh" @click="leave">回遊戲</button>
       </section>
     </main>
   </div>
@@ -129,7 +107,6 @@ function next () { router.push(session.nextRoute('play')) }
 .gs__timer { height: 5px; margin: 8px 24px 0; border-radius: 3px; background: var(--surface-3); overflow: hidden; max-width: 560px; align-self: center; width: calc(100% - 48px); }
 .gs__timer span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--pen), var(--pen-hi)); transform-origin: left; transition: transform 0.2s linear; }
 .gs__timer--low span { background: var(--red-fill); }
-.gs__goal { text-align: center; font-size: var(--step--1); color: var(--ink-2); padding-top: 8px; }
 .gs__combo {
   position: fixed; top: calc(env(safe-area-inset-top) + 76px); left: 50%; transform: translateX(-50%);
   background: var(--sun); color: var(--sun-ink); font-weight: 700; padding: 4px 16px; border-radius: 999px;
@@ -138,7 +115,6 @@ function next () { router.push(session.nextRoute('play')) }
 .gs__field { flex: 1; width: 100%; max-width: 600px; margin: 0 auto; padding: var(--sp-4); padding-bottom: calc(env(safe-area-inset-bottom) + var(--sp-5)); display: flex; flex-direction: column; }
 
 .gs__over { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; padding-top: var(--sp-4); }
-.gs__comment { font-size: var(--step-3); font-weight: 700; letter-spacing: 0.03em; }
 .gs__final { font-size: var(--step-6); line-height: 1; font-family: var(--font-fig); font-variant-numeric: lining-nums; font-weight: 500; }
 .gs__final span { font-size: var(--step-0); color: var(--ink-3); }
 .gs__record { font-weight: 700; background: var(--sun); color: var(--sun-ink); padding: 2px 12px; border-radius: 999px; }

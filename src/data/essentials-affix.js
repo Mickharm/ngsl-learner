@@ -53,7 +53,7 @@ export default [
         q: 'The team made an important _____ about the new project.',
         options: ['decide', 'decision', 'decisive', 'decisively'],
         answer: 1,
-        explain: '`an important ___`：冠詞 + 形容詞後面接名詞。-sion 是名詞字尾，所以選 decision。'
+        explain: 'an important ___：冠詞 + 形容詞後面接名詞。-sion 是名詞字尾，所以選 decision。'
       },
       {
         type: 'choice',
@@ -74,7 +74,7 @@ export default [
         q: 'The company announced the _____ of two new stores this year.',
         options: ['open', 'opened', 'opening', 'openly'],
         answer: 2,
-        explain: '`the ___ of`：冠詞和 of 中間要名詞。opening 在這裡是名詞（開幕）。'
+        explain: 'the ___ of：冠詞和 of 中間要名詞。opening 在這裡是名詞（開幕）。'
       },
       {
         type: 'sort',

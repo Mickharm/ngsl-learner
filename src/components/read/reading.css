@@ -1,0 +1,23 @@
+/* The page of a story and of an episode (v9): one sheet of the paper, from the top of the screen down, no frame. */
+.view { --washi: url('@/assets/art/objects/washi-center.webp') 0 0 / 96px 96px, #FCF5E7; min-height: 100dvh; display: flex; flex-direction: column; background: var(--washi); }
+.sheet { flex: 1; display: flex; flex-direction: column; gap: var(--sp-5); width: 100%; max-width: 600px; margin: 0 auto; padding: var(--sp-3) 22px 0; }
+/* the text goes out of sight under the header, it does not show through it */
+.shead::before { content: ''; position: absolute; inset: 0 0 -8px; background: var(--washi); -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); pointer-events: none; }
+.shead :deep(.shead__bar) { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; grid-template-columns: 44px 1fr 44px; /* no count here: the title stands in the middle */ }
+
+/* A sentence, and what is marked on it: a band in the line, not a box around it. */
+.s {
+  --band: transparent;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  margin: 0 -2px; padding: 0 2px; border-radius: 4px;
+  background: linear-gradient(var(--band), var(--band)) 0 60% / 100% 84% no-repeat;
+}
+.s--now { --band: var(--pen-wash); }
+.s--proof { --band: var(--hl-yellow); }
+.s--pick { --band: rgba(91, 123, 168, 0.24); }
+.s--miss { --band: var(--redpen-wash); text-decoration: line-through 1px var(--redpen); }
+
+/* back to what is being read aloud, after the reader has scrolled away */
+.away { position: fixed; z-index: 235; left: 50%; transform: translateX(-50%); --h: 40px; min-height: 40px; background: var(--glass-solid); box-shadow: var(--glass-rim), 0 8px 18px -8px rgba(58, 46, 38, 0.5); white-space: nowrap; }
+
+.skip { align-self: center; }

@@ -79,6 +79,12 @@ change 聽成 chain、on stage 聽成 on stay、match 聽成 mat；15 個 -ge �
 後面多了 `. Okay.` 會讓少數單字的詞性判斷改變（invite、recall、consist… 變成名詞重音）；`carrier_g2p_check.py` 會列出「加了載體之後唸法計畫不一樣」的文字，
 要改的一樣寫進 `build_overrides.py`。
 
+### 兩句話之間的停頓（v9.0，聽力短對話）
+
+Kokoro 一口氣唸兩句時，中間只停 0.03～0.3 秒，「It does. Did you open the window?」連 Whisper 都聽成一句。給初學者聽的短對話（`src/data/clips.js`）
+改成一句一句唸，中間固定停 0.38 秒：`build_overrides.py` 把這些文字的句界換成換行，`gen_full_kokoro.py` 的 `plain()` 看到換行就分開錄再接起來。
+2026-12-25 新增 723 段（短對話 144、故事 108、文法與基礎例題的完整句 420、選項單字 48…），錄 90 秒、聽回來約 3 分鐘、轉檔 1 分鐘。
+
 `m4a_tight.py`：`afconvert` 會在每個 .m4a 裡留 3 KB 多的空白，兩萬個短檔就是六十幾 MB；這支把它拿掉（聲音逐位元相同）。
 `decode_test.mjs`：確認 Chrome 與 Safari 引擎都能用 Web Audio 解這些檔案。
 

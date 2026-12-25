@@ -1,161 +1,169 @@
 <script setup>
-import { computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useProgress } from '@/stores/progress'
-import { useSettings } from '@/stores/settings'
 import { useSession } from '@/stores/session'
 import { useWords } from '@/stores/words'
-import { TOTAL_WORDS } from '@/config'
-import { nextClassDayWord } from '@/lib/exam'
-import SessionHeader from '@/components/SessionHeader.vue'
-import Stamp from '@/components/ui/Stamp.vue'
+import { missedToday, firstSpelled } from '@/lib/day'
+import { useSceneGround } from '@/lib/chrome'
+import Bowl from '@/components/ui/Bowl.vue'
+import AudioButton from '@/components/AudioButton.vue'
+import WordSheet from '@/components/ui/WordSheet.vue'
 
+/**
+ * 今天到這裡 (/done, v9) — the end of the day. The app opens it after the fifth station, and 今天到這裡 does from the
+ * home page.
+ *
+ * One screen, one button: what today came to, seen going into the round's ball, up to three words worth another
+ * look, and the way home. Until v8 this was a report card: accuracy by section, a verdict on the learner, the words
+ * forgotten most often. Nobody changed anything because of it.
+ *
+ * What it says is what was true when it opened. Left open past midnight it is still that day's page, date and all
+ * (the store has rolled over by then, and would make it 「還沒開始」 with nothing in it).
+ */
 const progress = useProgress()
-const settings = useSettings()
 const session = useSession()
 const words = useWords()
-const router = useRouter()
 
-const t = computed(() => progress.today)
-
-const accuracy = computed(() => t.value.total_count ? t.value.correct_count / t.value.total_count : null)
-const grammarAcc = computed(() => t.value.grammar_total ? t.value.grammar_correct / t.value.grammar_total : null)
-const articleAcc = computed(() => t.value.article_total ? t.value.article_correct / t.value.article_total : null)
-
-const rows = computed(() => [
-  { label: '新學單字', value: t.value.new_count, unit: '字', tone: 'jade' },
-  { label: '複習卡片', value: t.value.review_count, unit: '張', tone: 'plain' },
-  { label: '單字正確率', value: accuracy.value === null ? '—' : Math.round(accuracy.value * 100) + '%', tone: accuracy.value >= 0.8 ? 'jade' : accuracy.value >= 0.6 ? 'amber' : 'rose' },
-  { label: '文法正確率', value: grammarAcc.value === null ? '—' : Math.round(grammarAcc.value * 100) + '%', tone: 'violet' },
-  { label: '閱讀理解', value: articleAcc.value === null ? '—' : `${t.value.article_correct}/${t.value.article_total}`, tone: 'plain' },
-  { label: '聽力', value: session.listenResult ? `${session.listenResult.correct}/${session.listenResult.total}` : '—', tone: 'violet' },
-  { label: '學習時間', value: session.minutesToday, unit: '分鐘', tone: 'plain' }
-])
-
-/** 明天, or 下星期一 on a Thursday (the next day is the paper) — lib/exam.js nextClassDayWord */
-const nextDay = computed(() => nextClassDayWord(progress.now, { enabled: session.exam.enabled }))
-/** The day this is, the way the home screen writes it: 12 月 10 日　星期四 */
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六']
-const dateLine = computed(() => {
-  const [y, m, d] = String(t.value.day || '').split('-').map(Number)
-  if (!y) return ''
-  return `${m} 月 ${d} 日　星期${WEEKDAY[new Date(y, m - 1, d).getDay()]}`
-})
+const at = new Date(progress.now)
+const late = at.getHours() >= 21 || at.getHours() < 4
+const wordsOf = ids => ids.map(id => words.get(id)).filter(w => w?.meanings?.length)
+const spelled = wordsOf(firstSpelled(progress.reviews, progress.cardOf, progress.now))
+const day = {
+  date: `${at.getMonth() + 1} 月 ${at.getDate()} 日　星期${WEEKDAY[at.getDay()]}`,
+  some: session.pointsToday > 0 || progress.today.total_count > 0 || session.minutesToday > 0,
+  all: session.allDone,
+  points: session.pointsToday,
+  minutes: session.minutesToday,
+  nth: session.monthDays,
+  round: { ...session.round },
+  spelled: spelled.slice(0, spelled.length > 4 ? 3 : 4),
+  spelledAll: spelled.length,
+  // (missed first and spelled right later: that one is said above)
+  missed: wordsOf(missedToday(progress.reviews, progress.now)).filter(w => !spelled.includes(w)).slice(0, 3)
+}
+const say = !day.some
+  ? { t: '今天還沒開始', m: '想練的時候再來就好。' }
+  : day.all
+    ? { t: '今天練完了', m: late ? '辛苦了，早點休息。' : '辛苦了，剩下的時間是你的。' }
+    : { t: '今天到這裡', m: late ? '這樣就夠了，早點休息。' : '這樣就夠了，想到再回來。' }
 
-/** The verdict line — one honest sentence, not a participation trophy. */
-const verdict = computed(() => {
-  const a = accuracy.value
-  const mins = session.minutesToday
-  if (t.value.total_count === 0) return '今天還沒開始，回首頁從第一節上起。'
-  if (a !== null && a < 0.6) return `正確率偏低。答錯的字${nextDay.value}會優先出現，不要調高每日新字數。`
-  if (mins < settings.state.dailyMinutes * 0.6) {
-    return `今天 ${mins} 分鐘，低於你設定的 ${settings.state.dailyMinutes} 分鐘目標。時間不夠時，複習比新字重要。`
-  }
-  // "a full day of new words" is the day's own count, not a fixed ten
-  if (a !== null && a >= 0.9 && session.pace.count >= session.pace.base && t.value.new_count >= Math.max(1, session.pace.count)) return '狀態很好。如果連續一週都這樣，可以考慮把每日新字數調高。'
-  return `穩定推進中。${nextDay.value}的複習量已經排好了。`
-})
+/** The ball opens as it stood this morning, and today's points go in. (Never quite empty: tea has to be there to rise.) */
+const full = p => Math.min(1, p / day.round.goal)
+const level = ref(Math.max(0.002, full(day.round.points - day.points)))
+let pour = 0
 
-const coverage = computed(() => (progress.stats.seen / settings.target) * 100)
+/** The word whose card is open */
+const open = ref(null)
 
-const weakWords = computed(() =>
-  progress.troubleWords.slice(0, 6).map(c => words.get(c.wordId)).filter(Boolean)
-)
+const sky = ref(null)
+useSceneGround(sky)
 
 onMounted(() => {
-  session.markDone('summary')
-  progress.setDay({ completed: true })
+  // once the page has settled
+  pour = setTimeout(() => { level.value = full(day.round.points) }, 450)
+  if (session.allDone && day.some && !progress.today.completed) progress.setDay({ completed: true })
   progress.flush()
-  session.stopClock()
 })
+onUnmounted(() => clearTimeout(pour))
 </script>
 
 <template>
-  <div class="view">
-    <SessionHeader title="今日結算" />
+  <main class="shell end" data-screen="done">
+    <div class="fill">
+      <!-- the scenery shows through here -->
+      <div ref="sky" class="sky" aria-hidden="true" />
 
-    <main class="shell sum">
-      <!-- the scene shows through here: the arc with every station passed -->
-      <div class="sum__sky" aria-hidden="true" />
-      <header class="sum__head">
-        <div class="sum__title">
-          <p class="sum__date zh">{{ dateLine }}</p>
-          <h1 v-if="t.total_count" class="page-title">今天的課<br>上完了</h1>
-          <h1 v-else class="page-title">今天還沒<br>開始</h1>
-        </div>
-        <div class="sum__stamp"><Stamp :ratio="accuracy ?? 0" :text="t.total_count ? '' : '待補'" :size="116" :dated="false" /></div>
-      </header>
-      <p class="sum__verdict zh">{{ verdict }}</p>
-
-      <!-- the report card as an inset grouped list -->
-      <table class="report">
-        <tbody>
-          <tr v-for="r in rows" :key="r.label">
-            <th class="zh">{{ r.label }}</th>
-            <td :class="`v--${r.tone}`"><b class="num">{{ r.value }}</b><small v-if="r.unit" class="zh">{{ r.unit }}</small></td>
-          </tr>
-        </tbody>
-      </table>
-
-      <section class="card card--pad stack stack-3">
-        <div class="row between">
-          <span class="section-title zh">NGSL 總進度</span>
-          <span class="num" style="color: var(--jade)">{{ coverage.toFixed(1) }}%</span>
-        </div>
-        <div class="bar"><div class="bar__fill" :style="{ width: coverage + '%' }" /></div>
-        <div class="row between" style="font-size: var(--step--2); color: var(--ink-3)">
-          <span class="zh">已學 <span class="num">{{ progress.stats.seen }}</span></span>
-          <span class="zh">熟練 <span class="num">{{ progress.stats.mastered }}</span></span>
-          <span class="zh">連續 <span class="num">{{ progress.streak }}</span> 天</span>
-        </div>
-      </section>
-
-      <section v-if="weakWords.length" class="card card--pad stack stack-3">
-        <div class="row between">
-          <span class="section-title zh">最常忘記的字</span>
-          <RouterLink to="/errors" class="btn btn--quiet btn--sm zh">全部</RouterLink>
-        </div>
-        <div class="weak">
-          <div v-for="w in weakWords" :key="w.id" class="weak__item">
-            <span class="weak__en">{{ w.headword }}</span>
-            <span class="weak__zh zh">{{ w.meanings?.[0]?.zh || '—' }}</span>
-            <span class="chip chip--rose">忘 {{ progress.cardOf(w.id)?.lapses }}</span>
+      <section class="card fin">
+        <div class="fin__row">
+          <div class="fin__text zh">
+            <p class="fin__d">{{ day.date }}</p>
+            <h1 class="fin__t">{{ say.t }}</h1>
+            <p class="fin__m">{{ say.m }}</p>
           </div>
+          <Bowl v-if="day.some" class="fin__ball" :level="level" :size="84">
+            <b v-if="day.round.ready" class="ball__full zh">滿</b>
+            <template v-else><b class="fig ball__n">{{ day.round.points }}</b><small class="ball__s">/ {{ day.round.goal }}</small></template>
+          </Bowl>
         </div>
-      </section>
 
-      <div class="sum__actions">
-        <RouterLink to="/" class="btn btn--primary btn--block zh">回到今天</RouterLink>
-        <RouterLink to="/stats" class="btn btn--ghost btn--block zh">看長期數據</RouterLink>
-      </div>
-    </main>
-  </div>
+        <dl v-if="day.some" class="three zh">
+          <div class="three__c"><dt>今天的分數</dt><dd><b class="num">+{{ day.points }}</b><small>分</small></dd></div>
+          <div class="three__c"><dt>練習時間</dt><dd><small v-if="!day.minutes">不到</small><b class="num">{{ day.minutes || 1 }}</b><small>分鐘</small></dd></div>
+          <div class="three__c"><dt>這個月練習</dt><dd><small>第</small><b class="num">{{ day.nth }}</b><small>天</small></dd></div>
+        </dl>
+
+        <div v-if="day.spelled.length" class="fin__part">
+          <h2 class="fin__k zh">今天第一次拼對</h2>
+          <p class="got"><span v-for="w in day.spelled" :key="w.id" class="got__w">{{ w.headword }}</span><span v-if="day.spelledAll > day.spelled.length" class="got__more zh">等 {{ day.spelledAll }} 個字</span></p>
+        </div>
+
+        <div v-if="day.missed.length" class="fin__part">
+          <h2 class="fin__k zh">再看一眼</h2>
+          <ul class="again">
+            <li v-for="w in day.missed" :key="w.id" class="again__row">
+              <button class="again__btn" @click="open = w">
+                <span class="again__en">{{ w.headword }}</span>
+                <span class="again__zh zh">{{ w.meanings[0].zh }}</span>
+              </button>
+              <AudioButton :text="w.headword" size="sm" />
+            </li>
+          </ul>
+        </div>
+
+        <RouterLink to="/" class="btn btn--primary btn--block fin__go zh" data-next>回首頁</RouterLink>
+      </section>
+    </div>
+
+    <Transition name="fade"><WordSheet v-if="open" :word="open" @close="open = null" /></Transition>
+  </main>
 </template>
 
 <style scoped>
-.view { min-height: 100dvh; }
-.sum { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* the strip at the bottom that belongs to the characters (PixelScene .px__dock) */
+main.shell.end { --strip: calc(161px + env(safe-area-inset-bottom)); padding-top: env(safe-area-inset-top); padding-bottom: calc(var(--strip) + 8px); }
+/* the scenery and the card fill the screen down to that strip: the button is always in view, and nothing scrolls */
+.fill { display: flex; flex-direction: column; min-height: calc(100dvh - env(safe-area-inset-top) - var(--strip) - 8px); }
+.sky { flex: 1 0 40px; max-height: 318px; }
 
-/* 76px = the sticky header + the shell's top padding (each also adds the
-   safe-area inset, hence × 2); the title starts in the cloud under the range */
-.sum__sky { height: calc(40vh - 76px - env(safe-area-inset-top) * 2 + 26px); height: calc(40lvh - 76px - env(safe-area-inset-top) * 2 + 26px); min-height: 130px; margin-bottom: calc(var(--sp-4) * -1); }
-.sum__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); padding: 0 4px; }
-.sum__stamp { flex-shrink: 0; margin-bottom: 4px; }
-.sum__date { color: var(--ink-2); font-size: var(--step--1); font-weight: 600; }
-.sum__head .page-title { font-size: clamp(2.3rem, 11vw, 2.9rem); line-height: 1.12; letter-spacing: 0.03em; }
-.sum__verdict { font-size: var(--step-0); color: var(--ink); line-height: 1.6; padding: 14px 16px; }
-.report { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; }
-.report th { text-align: left; font-weight: 500; color: var(--ink); padding: 13px 16px; font-size: var(--step-0); }
-.report td { text-align: right; padding: 13px 16px; }
-.report tr + tr th, .report tr + tr td { box-shadow: inset 0 0.5px 0 var(--rule); }
-.report td b { font-size: var(--step-0); font-weight: 600; color: var(--ink-2); }
-.report td small { color: var(--ink-3); margin-left: 3px; font-size: var(--step--2); }
-.v--jade b { color: var(--jade); } .v--amber b { color: var(--amber); } .v--rose b { color: var(--redpen); }
+.fin { display: flex; flex-direction: column; gap: 14px; padding: 14px 18px 16px; }
+.fin__row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.fin__text { min-width: 0; padding-left: 2px; }
+.fin__d { font-size: 0.8125rem; font-weight: 600; line-height: 1.4; color: var(--ink-2); }
+.fin__t { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.015em; line-height: 1.2; }
+.fin__m { font-size: 0.9375rem; color: var(--ink-2); line-height: 1.45; margin-top: 2px; }
+.ball__n { display: block; font-size: 1.375rem; line-height: 1; }
+.ball__s { display: block; margin-top: 4px; font-family: var(--font-fig); font-size: 0.75rem; line-height: 1; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ball__full { font-size: 1.75rem; line-height: 1; font-weight: 800; }
 
-.weak { display: flex; flex-direction: column; gap: var(--sp-2); }
-.weak__item { display: flex; align-items: center; gap: var(--sp-3); }
-.weak__en { font-family: var(--font-word); font-size: var(--step-0); font-weight: 500; min-width: 92px; }
-.weak__zh { flex: 1; font-size: var(--step--1); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* three numbers side by side */
+.three { display: grid; grid-template-columns: repeat(3, 1fr); }
+.three__c { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.three__c + .three__c { box-shadow: inset 0.5px 0 0 var(--rule-strong); }
+.three dt { font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); }
+.three dd { display: flex; align-items: baseline; gap: 3px; }
+.three b { font-size: 1.5rem; line-height: 1.2; font-weight: 700; }
+.three small { font-size: 0.8125rem; color: var(--ink-2); }
 
-.sum__actions { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); padding-bottom: var(--sp-6); }
+.fin__part { display: flex; flex-direction: column; gap: 2px; }
+.fin__k { font-size: 0.8125rem; font-weight: 600; line-height: 1.4; color: var(--ink-2); padding-left: 2px; }
+.got { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding-left: 2px; }
+.got__w { font-family: var(--font-word); font-size: 1.0625rem; line-height: 1.5; font-weight: 700; color: var(--jade); }
+.got__more { font-size: 0.8125rem; color: var(--ink-2); }
+
+/* a word, its meaning, its sound; the row opens its card */
+.again__row { display: flex; align-items: center; gap: var(--sp-2); }
+.again__row + .again__row { box-shadow: inset 0 0.5px 0 var(--rule); }
+.again__btn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: baseline; gap: 12px; padding: 0 2px; text-align: left; }
+.again__btn:active { opacity: 0.6; }
+.again__en { font-family: var(--font-word); font-size: 1.0625rem; line-height: 44px; font-weight: 700; }
+.again__zh { flex: 1; min-width: 0; font-size: 0.9375rem; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a short screen: the same page, a little closer together */
+@media (max-height: 700px) {
+  .fin { gap: 9px; padding: 10px 18px 13px; }
+  .fin__go { --h: 48px; min-height: 48px; }
+  .three b { font-size: 1.3rem; }
+  .got__w { line-height: 1.35; }
+}
 </style>

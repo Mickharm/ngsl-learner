@@ -2,10 +2,9 @@
  * Which story the daily "讀故事" phase opens.
  *
  * Until v5.2 the phase opened "the first story at your level not yet
- * finished". A story only counted as finished after all four stages (read →
- * order → quiz → hunt), so a learner who read it and then skipped or left
- * got the same story — s01 "Where Is My Key?" — every reading day. Nothing
- * in the rule ever moved on.
+ * finished". A story only counted as finished after its last question, so a
+ * learner who read it and then skipped or left got the same story — s01
+ * "Where Is My Key?" — every reading day. Nothing in the rule ever moved on.
  *
  * The rule is now driven by what was *opened*, not only by what was
  * finished, and has an explicit order:
@@ -20,6 +19,9 @@
  *   3. A story never opened, at or below the learner's level.
  *   4. A story opened but never finished (they left early) — a second chance.
  *   5. A story never opened, one level up.
+ *      In 3 and 5 the stories built on the words the learners have missed
+ *      most (`missed`, v9) come before the others, those nearest to the
+ *      learner's level first; the others in the order they are listed.
  *   6. Otherwise the least recently opened story at or below level + 1.
  *
  * Pure function: the view owns storage, this owns the decision, and
@@ -36,7 +38,7 @@ const gap = (a, b) => (a && b) ? Math.round((Date.parse(a) - Date.parse(b)) / DA
 /**
  * @param {{
  *   day: string,                         // 'YYYY-MM-DD'
- *   stories: Array<{id:string, level:number}>,
+ *   stories: Array<{id:string, level:number, missed?:boolean}>,
  *   level: number,                       // learner level 1..3
  *   stars?: Record<string, number>,      // best stars per finished story
  *   log?: Record<string, {first?:string, last?:string, opens?:number, finishes?:number}>
@@ -56,6 +58,7 @@ export function planStory ({ day, stories, level, stars = {}, log = {} }) {
   const pool = rested.length ? rested : stories
   const opened = s => (L(s.id).opens || 0) > 0 || stars[s.id] >= 1
   const byOldest = (a, b) => last(a.id).localeCompare(last(b.id)) || a.level - b.level
+  const byNeed = (a, b) => (b.missed ? 1 : 0) - (a.missed ? 1 : 0) || (a.missed ? b.level - a.level : 0)
 
   // 2. planned re-read
   const reread = pool.filter(s => {
@@ -67,7 +70,7 @@ export function planStory ({ day, stories, level, stars = {}, log = {} }) {
   if (reread.length) return { story: reread[0], reason: 'reread' }
 
   // 3. new, at level
-  const fresh = pool.filter(s => s.level <= level && !opened(s))
+  const fresh = pool.filter(s => s.level <= level && !opened(s)).sort(byNeed)
   if (fresh.length) return { story: fresh[0], reason: 'new' }
 
   // 4. started, never finished
@@ -75,7 +78,7 @@ export function planStory ({ day, stories, level, stars = {}, log = {} }) {
   if (unfinished.length) return { story: unfinished[0], reason: 'unfinished' }
 
   // 5. new, one level up
-  const stretch = pool.filter(s => s.level === level + 1 && !opened(s))
+  const stretch = pool.filter(s => s.level === level + 1 && !opened(s)).sort(byNeed)
   if (stretch.length) return { story: stretch[0], reason: 'stretch' }
 
   // 6. least recently opened

@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
  * v7.3 — the repair of the new-word gate (lib/lane.js), the stage rule and the
- * grammar slot (lib/grammarPlan.js). Decks are built here the way the three
+ * unit a kind of lesson takes (lib/unitPlan.js). Decks are built here the way the three
  * learners' decks were found on 2026-12-14: a placement test's thousand cards
  * overdue, a few dozen lesson words, a few misses never asked again.
  *
  *   node scripts/test-lane.mjs
  */
 import { placementStamps, inLane, orderReviews, laneDue, metForStage, LANE_DAYS, BATCH_MIN, BATCH_GAP_MS, REST_SHARE } from '../src/lib/lane.js'
-import { pickGrammar, noteSlot } from '../src/lib/grammarPlan.js'
+import { pickUnit, noteTurn } from '../src/lib/unitPlan.js'
 import { paceToday } from '../src/lib/pacing.js'
-import { GRADE, STATE } from '../src/lib/srs.js'
+import { GRADE, STATE, schedule, newCard, gradeFromRatio, CONCEPT_SRS } from '../src/lib/srs.js'
 import { dueSoonest, ladderOf } from '../src/lib/wordsrs.js'
 
 let n = 0
@@ -129,42 +129,61 @@ ok(metForStage(card(1, { stepIndex: V2, reps: 2, lapses: 0 }), 0), 'answered mor
 ok(!metForStage({ ...card(1), state: STATE.NEW }, 3) && !metForStage(null, 3), 'no card, or a card not started: not met')
 ok(rung(card(1, { stepIndex: V2 + 2 })) === 2, 'the rung is read the way the app reads it')
 
-/* ---- the grammar slot ---- */
+/* ---- a new unit, a review ---- */
 const G = id => ({ id })
 const acc = { g01: 0.9, g02: 0.55, g03: 0.61, g04: 0.58, g05: 0.8 }
 const accuracy = id => acc[id] ?? 1
 const dueG = ['g05', 'g02', 'g03', 'g04'].map(G)   // longest-waiting first
 const next = G('g09')
-ok(pickGrammar({ due: dueG, next, log: [], accuracy }).id === 'g09', 'nothing recorded yet: a new point (the weeks before were all reviews)')
-ok(pickGrammar({ due: dueG, next, log: undefined, accuracy }).id === 'g09' && pickGrammar({ due: dueG, next, log: 'x', accuracy }).id === 'g09', 'a missing or broken log is an empty one')
-let log = noteSlot([], { id: 'g09', isNew: true, day: '2026-12-15' })
-ok(pickGrammar({ due: dueG, next: G('g10'), log, accuracy }).id === 'g02', 'after a new point: a review — the weakest due point, not the one due longest')
-log = noteSlot(log, { id: 'g02', isNew: false, day: '2026-12-17' })
-ok(pickGrammar({ due: dueG, next: G('g10'), log, accuracy }).id === 'g10', 'after a review: a new point')
-log = noteSlot(log, { id: 'g10', isNew: true })
-ok(pickGrammar({ due: dueG, next: G('g11'), log, accuracy }).id === 'g04', 'the next review is not the one just reviewed, though it is still the weakest')
-log = noteSlot(noteSlot(log, { id: 'g04', isNew: false }), { id: 'g11', isNew: true })
-ok(pickGrammar({ due: dueG, next: G('g12'), log, accuracy }).id === 'g03', '… nor the one before it')
-log = noteSlot(noteSlot(log, { id: 'g03', isNew: false }), { id: 'g12', isNew: true })
-ok(pickGrammar({ due: dueG, next: G('g13'), log, accuracy }).id === 'g02', 'two turns later it may come back')
-ok(pickGrammar({ due: [G('g02')], next: G('g13'), log: [{ id: 'g02', k: 'r' }, { id: 'g12', k: 'n' }], accuracy }).id === 'g02', 'the only due point is reviewed again rather than nothing')
-ok(pickGrammar({ due: [], next, log: [{ id: 'g08', k: 'n' }], accuracy }).id === 'g09', 'nothing due: a new point, whoever\'s turn it was')
-ok(pickGrammar({ due: dueG, next: null, log: [{ id: 'g02', k: 'r' }], accuracy }).id === 'g04', 'every point met: reviews only, still not the same one twice')
-ok(pickGrammar({ due: [], next: null, log: [], accuracy }) === null, 'nothing due and nothing new: no slot')
-ok(pickGrammar({ due: [G('a'), G('b'), G('c')], next: null, log: [] }).id === 'a', 'equally weak points: the one due longest')
+ok(pickUnit({ due: dueG, next, log: [], accuracy }).id === 'g09', 'nothing recorded yet: a new point (the weeks before were all reviews)')
+ok(pickUnit({ due: dueG, next, log: undefined, accuracy }).id === 'g09' && pickUnit({ due: dueG, next, log: 'x', accuracy }).id === 'g09', 'a missing or broken log is an empty one')
+let log = noteTurn([], { id: 'g09', isNew: true, day: '2026-12-15' })
+ok(pickUnit({ due: dueG, next: G('g10'), log, accuracy }).id === 'g02', 'after a new point: a review — the weakest due point, not the one due longest')
+log = noteTurn(log, { id: 'g02', isNew: false, day: '2026-12-17' })
+ok(pickUnit({ due: dueG, next: G('g10'), log, accuracy }).id === 'g10', 'after a review: a new point')
+log = noteTurn(log, { id: 'g10', isNew: true })
+ok(pickUnit({ due: dueG, next: G('g11'), log, accuracy }).id === 'g04', 'the next review is not the one just reviewed, though it is still the weakest')
+log = noteTurn(noteTurn(log, { id: 'g04', isNew: false }), { id: 'g11', isNew: true })
+ok(pickUnit({ due: dueG, next: G('g12'), log, accuracy }).id === 'g03', '… nor the one before it')
+log = noteTurn(noteTurn(log, { id: 'g03', isNew: false }), { id: 'g12', isNew: true })
+ok(pickUnit({ due: dueG, next: G('g13'), log, accuracy }).id === 'g02', 'two turns later it may come back')
+ok(pickUnit({ due: [G('g02')], next: G('g13'), log: [{ id: 'g02', k: 'r' }, { id: 'g12', k: 'n' }], accuracy }).id === 'g02', 'the only due point is reviewed again rather than nothing')
+ok(pickUnit({ due: [], next, log: [{ id: 'g08', k: 'n' }], accuracy }).id === 'g09', 'nothing due: a new point, whoever\'s turn it was')
+ok(pickUnit({ due: dueG, next: null, log: [{ id: 'g02', k: 'r' }], accuracy }).id === 'g04', 'every point met: reviews only, still not the same one twice')
+ok(pickUnit({ due: [], next: null, log: [], accuracy }) === null, 'nothing due and nothing new: no slot')
+ok(pickUnit({ due: [G('a'), G('b'), G('c')], next: null, log: [] }).id === 'a', 'equally weak points: the one due longest')
 // eight weeks of two slots: one new point a week
 {
   let lg = []; let opened = 0; let nextN = 9; const reviewed = []
   for (let slot = 0; slot < 16; slot++) {
-    const p = pickGrammar({ due: dueG, next: G('g' + String(nextN).padStart(2, '0')), log: lg, accuracy })
+    const p = pickUnit({ due: dueG, next: G('g' + String(nextN).padStart(2, '0')), log: lg, accuracy })
     const isNew = !dueG.some(g => g.id === p.id)
     if (isNew) { opened++; nextN++ } else reviewed.push(p.id)
-    lg = noteSlot(lg, { id: p.id, isNew })
+    lg = noteTurn(lg, { id: p.id, isNew })
   }
   ok(opened === 8 && reviewed.length === 8, 'sixteen slots: eight new points and eight reviews', `${opened} new, ${reviewed.length} reviews`)
   ok(reviewed.every((id, i) => id !== reviewed[i - 1] && id !== reviewed[i - 2]), 'no point is the review twice in three turns', reviewed.join(' '))
-  ok(lg.length === 8, 'the log keeps the last eight turns')
+  ok(lg.length === 16, 'the log keeps the last sixteen turns')
 }
-ok(noteSlot(null, { id: 'g01', isNew: true })[0].k === 'n' && noteSlot('x', { id: 7, isNew: false })[0].id === '7', 'noteSlot starts a log from nothing')
+// a kind whose turn comes every sixth lesson, 13 units, right 60–90% of the time: the course goes on, and nothing is asked again and again
+for (const p of [0.6, 0.75, 0.9]) {
+  const units = Array.from({ length: 13 }, (_, i) => G(`e${i + 1}`)); const rows = new Map(); let lg = []; const took = []
+  let r = 7; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647 }
+  for (let turn = 0; turn < 40; turn++) {
+    const t = NOW + turn * 6 * 86400000
+    const due = units.filter(u => rows.get(u.id)?.dueAt <= t).sort((a, b) => rows.get(a.id).dueAt - rows.get(b.id).dueAt)
+    const u = pickUnit({ due, next: units.find(u => !rows.has(u.id)) || null, log: lg, accuracy: id => rows.get(id).correct / rows.get(id).attempts })
+    if (!u) continue
+    const right = Array.from({ length: 5 }, rnd).filter(x => x < p).length; const had = rows.get(u.id)
+    rows.set(u.id, { ...schedule(had || newCard(u.id, t), gradeFromRatio(right, 5), t, CONCEPT_SRS), correct: (had?.correct || 0) + right, attempts: (had?.attempts || 0) + 5 })
+    lg = noteTurn(lg, { id: u.id, isNew: !had }); took.push(u.id)
+    if (turn === 25) ok(rows.size === 13, `${p}: 26 turns open all 13 units`, `${rows.size}: ${took.join(' ')}`)
+  }
+  ok(took.every((id, i) => i < 2 || id !== took[i - 1] || id !== took[i - 2]), `${p}: no unit three turns running`, took.join(' '))
+  ok(Math.max(...units.map(u => took.slice(0, 26).filter(id => id === u.id).length)) <= 4, `${p}: none comes more than four times while others are new`, took.join(' '))
+  const after = took.slice(26)
+  ok(after.length < 8 || new Set(after).size >= 6, `${p}: with all of them open it is not the same few that come`, after.join(' '))
+}
+ok(noteTurn(null, { id: 'g01', isNew: true })[0].k === 'n' && noteTurn('x', { id: 7, isNew: false })[0].id === '7', 'noteTurn starts a log from nothing')
 
 console.log(`lane: ${n} checks ok`)

@@ -2,7 +2,7 @@
  * Option-label normalisation, tested offline.
  *
  * The model writes "選項2"; the UI shows A/B/C/D. Left alone, a correct
- * explanation points at the wrong thing.  npm run test:format
+ * explanation points at the wrong thing.  node scripts/test-format.mjs
  */
 const here = new URL('../src/lib/format.js', import.meta.url)
 const { normalizeOptionRefs } = await import(here)

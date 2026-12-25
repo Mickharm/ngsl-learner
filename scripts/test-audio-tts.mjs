@@ -11,7 +11,7 @@ import {
   setHeadwords, headwordOf, wordUrl, pickTtsModel, pcmToChannel, ttsRequest, fadeEdges, readWav, stretch, tempoFor,
   setKeyProvider, speakAudio, prefetchAudio, cancelPrefetch, prefetchConfig,
   quotaDay, requestsToday, resetAllowance, retryAfterMs, unlockAudio, prefetchQueue,
-  setRecorded, expectRecorded, hasRecorded, clipId, recordedUrl, pruneMadeClips, clearSpeechFiles, recVoice, VOICE_KEYS
+  setRecorded, expectRecorded, hasRecorded, clipId, recordedUrl, pruneMadeClips, clearSpeechFiles, recVoice, VOICE_KEYS, loadRecorded
 } from '../src/lib/audioTts.js'
 import { sha1 } from '../src/lib/sha1.js'
 import { createHash } from 'node:crypto'
@@ -186,7 +186,7 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   class Ctx {
     state = 'running'; destination = {}; sampleRate = 48000
     resume () { return Promise.resolve() }
-    createBuffer (ch, len, rate) { const d = new Float32Array(len); return { length: len, sampleRate: rate, getChannelData: () => d } }
+    createBuffer (ch, len, rate) { const d = new Float32Array(len); return { length: len, sampleRate: rate, duration: len / rate, getChannelData: () => d } }
     decodeAudioData (bytes, done) { done(this.createBuffer(1, 480, 48000)) }
     createBufferSource () { return { connect () {}, stop () {}, start () { setTimeout(() => this.onended?.(), 5) } } }
   }
@@ -615,6 +615,20 @@ ok(tempoFor(0.7) < 0.8 && tempoFor(0.7) > 0.7 && tempoFor(0.3) === 0.6, 'a slow 
   ok(await speakAudio('Ray has no clip yet.', { voice: 'third' }) === true && bodies.at(-1)?.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Charon', 'a line without a recording is made in its speaker\'s Gemini voice')
   ok(await speakAudio('Lin has no clip yet.', { voice: 'fourth' }) === true && bodies.at(-1)?.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Aoede' && new Set(bodies.map(b => b.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)).size === 2, '… each speaker in another one')
   globalThis.fetch = realFetch
+
+  // v9 — a clip of the listening ladder: all of its lines are here and decoded before the first is played
+  const R2 = 'Ray begins the clip.'; const K2 = 'Kai answers him.'
+  setRecorded(index([['third', R2], ['second', K2], ['normal', GONE]]))
+  asked0 = asked.length
+  const secs = await loadRecorded([{ text: R2, voice: 'third' }, { text: K2, voice: 'second' }, { text: 'Not recorded at all.', voice: 'third' }, { text: 'be' }])
+  ok(secs.map(x => (x === null ? '-' : x.toFixed(2))).join() === '0.01,0.01,-,0.01' && asked.length === asked0, `their lengths; a text without a recording is said to have none, and is not asked of Gemini (${secs})`)
+  before = files.length
+  window.__ttsTrace = []
+  ok(await speakAudio(R2, { voice: 'third' }) === true && await speakAudio(K2, { voice: 'second' }) === true && files.length === before, '… and then they play without another fetch')
+  ok(await loadRecorded([{ text: R2, voice: 'third' }, { text: GONE }]).then(() => 'loaded', e => e.code) === 'nofile', 'one that will not load is reported for all of them')
+  // the robot reads which sounds came to their end
+  const cut = speakAudio(R2, { voice: 'third' }); await sleep(0); const last = speakAudio(K2, { voice: 'second' })
+  ok(await cut === false && await last === true && window.__ttsTrace.map(l => `${l.voice} ${l.ended}`).join() === 'third true,second true,third false,second true', `every sound leaves a line, with a mark when it is over (${window.__ttsTrace.map(l => l.ended)})`)
   setRecorded(null)
 }
 

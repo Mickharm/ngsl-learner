@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { generateArticle, learnerMessage } from '@/lib/gemini'
 import { idbGet, idbPut, STORE } from '@/lib/idb'
@@ -9,22 +9,27 @@ import { useProgress, todayKey } from '@/stores/progress'
 import { useSession } from '@/stores/session'
 import { useSettings } from '@/stores/settings'
 import { useAuth } from '@/stores/auth'
-import { useToast } from '@/stores/toast'
 import SessionHeader from '@/components/SessionHeader.vue'
 import AudioButton from '@/components/AudioButton.vue'
 import TappableText from '@/components/TappableText.vue'
 import WordPopover from '@/components/WordPopover.vue'
+import AnswerSheet from '@/components/ui/AnswerSheet.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import { normalizeOptionRefs } from '@/lib/format'
 import { stopSpeaking } from '@/lib/tts'
-import UiIcon from '@/components/ui/UiIcon.vue'
+import { tapsHeld } from '@/lib/tapGuard'
 
 /**
- * Reading phase. One article per day, built from exactly the words the day
- * touched, so the vocabulary is met in context on the same day it was drilled
- * — the step that turns a recognised word into a usable one.
+ * 今日閱讀: a short text written for this learner around the words the day
+ * touched, so that they are met in context on the day they were drilled, and
+ * six questions on it. Opened on purpose, from 課本目錄 or the story shelf; it
+ * is no station of the day and ticks nothing (v9).
  *
- * Articles are cached in Supabase (per user per day) and mirrored to IndexedDB,
- * so re-opening the page never spends another Gemini call.
+ * A text costs a call to the AI. So none is written before a topic has been
+ * chosen (v9: opening the page used to be enough), there is one a topic a day,
+ * and what was written is kept, in the account and on this device, here with
+ * the answers given so far. Left while it is being written, it is waited for
+ * again, not asked for twice.
  */
 
 const words = useWords()
@@ -32,38 +37,33 @@ const progress = useProgress()
 const session = useSession()
 const settings = useSettings()
 const auth = useAuth()
-const toast = useToast()
 const router = useRouter()
-const route = useRoute()
-// reached from today's story (?phase=1) it stands in for the reading period;
-// from 課本目錄 or the story shelf it is practice (v7.0.5)
-const inPhase = computed(() => route.query.phase === '1')
 const goBack = () => (window.history.state?.back ? router.back() : router.push('/courses'))
 
 const TOPICS = [
-  { key: 'daily', label: '日常' },
+  { key: 'daily', label: '日常生活' },
   { key: 'travel', label: '旅遊' },
   { key: 'work', label: '職場' },
   { key: 'tech', label: '科技' },
   { key: 'news', label: '新聞' }
 ]
 
-const state = ref('idle')      // idle | loading | reading | quiz | result | error
+// the day the page was opened on: finished after midnight, the text and its answers are still that day's
+const day = todayKey()
+const keyOf = t => `${auth.userId || 'anon'}:${day}:${t}`
+
+const state = ref('choose')    // choose | loading | error | reading | quiz | result
+const kept = ref({})           // topic → { article, picks }: the texts written today
+const topic = ref('')
 const article = ref(null)
-const errMsg = ref('')
-const topic = ref('daily')
-const showTranslation = ref(false)
-const qIndex = ref(0)
 const picks = ref([])
+const errMsg = ref('')
+const zhOpen = ref(false)
+const qIndex = ref(0)
 const settled = ref(false)
+/** Keep the text on screen while answering. Collapsible, not a separate page. */
+const textOpen = ref(true)
 
-const popWord = ref(null)
-const popRect = ref(null)
-const popLoading = ref(false)
-const popError = ref('')
-
-/** Keep the article on screen while answering. Collapsible, not a separate page. */
-const articleOpen = ref(true)
 /**
  * Beginners need the options in Chinese too.
  *
@@ -79,99 +79,135 @@ watch(showOptionZh, v => {
   try { localStorage.setItem(OPT_ZH_KEY, v ? '1' : '0') } catch { /* ignore */ }
 })
 
-const cacheKey = computed(() => `${todayKey()}:${topic.value}`)
-const dayWords = computed(() => words.getMany(session.dayWordIds).filter(w => w.enriched))
+/** Ids of the words today touched — marked in the text, so the learner can see which ones it was built around. */
+const dayWordIds = computed(() => session.dayWordIds)
+const dayWords = computed(() => words.getMany(dayWordIds.value).filter(w => w.enriched))
+/** The words the text is asked to use: the day's, or before anything was done today the first ones ever learned. */
+const source = computed(() => (dayWords.value.length ? dayWords.value : words.getMany([...progress.cards.keys()].slice(0, 15))).slice(0, 24))
 const questions = computed(() => article.value?.questions || [])
 const question = computed(() => questions.value[qIndex.value] || null)
-const correctCount = computed(() =>
-  picks.value.reduce((n, p, i) => n + (p === questions.value[i]?.answer ? 1 : 0), 0)
-)
-
-/** Ids of the words today touched — highlighted in the prose so the learner
- *  can see which ones this article was built around. */
-const dayWordIds = computed(() => session.dayWordIds)
-
+const isRight = i => picks.value[i] === questions.value[i]?.answer
+const correctCount = computed(() => questions.value.filter((_, i) => isRight(i)).length)
+const answeredCount = computed(() => questions.value.filter((_, i) => picks.value[i] != null).length)
+const missed = computed(() => questions.value.map((q, i) => ({ q, i })).filter(x => !isRight(x.i)))
 const paragraphs = computed(() => (article.value?.body || '').split(/\n{2,}/).filter(Boolean))
 const paragraphsZh = computed(() => (article.value?.body_zh || '').split(/\n{2,}/).filter(Boolean))
+/** The Chinese for one option, when the model supplied it. */
+const optionZh = (q, i) => q?.options_zh?.[i] || ''
+const hasOptionZh = computed(() => questions.value.some(q => q?.options_zh?.some(Boolean)))
 
-async function loadCached () {
-  const local = await idbGet(STORE.ARTICLES, cacheKey.value)
-  // another topic's answers do not belong to this article (v7.0.5)
-  if (local?.payload) { article.value = local.payload; picks.value = []; return true }
+/* ---------------- what was written today ---------------- */
 
-  if (!auth.userId) return false
-  const { data } = await supabase.from('articles')
-    .select('*')
-    .eq('user_id', auth.userId)
-    .eq('day', todayKey())
-    .eq('topic', topic.value)
-    .maybeSingle()
-
-  if (data) {
-    article.value = {
-      title: data.title, title_zh: data.title_zh,
-      body: data.body, body_zh: data.body_zh,
-      questions: data.questions || [], used_words: []
-    }
-    // this article's own answers, if it was answered before (never another topic's)
-    picks.value = Array.isArray(data.answers) ? data.answers : []
-    await idbPut(STORE.ARTICLES, { key: cacheKey.value, payload: article.value })
-    return true
+/** @returns resolved when both this device and the account have been asked (offline: this device only) */
+async function find () {
+  const out = {}
+  for (const t of TOPICS) {
+    const r = await idbGet(STORE.ARTICLES, keyOf(t.key)).catch(() => null)
+    if (r?.payload?.body) out[t.key] = { article: r.payload, picks: r.picks || [] }
   }
-  return false
+  kept.value = out
+  if (!auth.userId) return
+  try {
+    const { data } = await supabase.from('articles').select('*').eq('user_id', auth.userId).eq('day', day)
+    for (const r of data || []) {
+      if (kept.value[r.topic] || !r.body) continue
+      const text = { title: r.title, title_zh: r.title_zh, body: r.body, body_zh: r.body_zh, questions: r.questions || [] }
+      kept.value = { ...kept.value, [r.topic]: { article: text, picks: Array.isArray(r.answers) ? r.answers : [] } }
+    }
+  } catch { /* no network: what is on this device is what there is */ }
+}
+let found = null
+
+/** Its state on the list of topics. */
+function saysOf (key) {
+  const k = kept.value[key]
+  if (!k) return ''
+  const n = k.article.questions.length
+  const done = k.picks.filter(p => p != null).length
+  return !done ? '寫好了' : done < n ? `答到第 ${done} 題` : `答對 ${k.article.questions.filter((q, i) => q.answer === k.picks[i]).length}/${n}`
+}
+const canWrite = computed(() => settings.hasGeminiKey && source.value.length > 0)
+const list = computed(() => TOPICS.filter(t => canWrite.value || kept.value[t.key]))
+
+function keep () {
+  const it = { article: article.value, picks: picks.value }
+  kept.value = { ...kept.value, [topic.value]: it }
+  // (a plain copy: the browser's database does not take Vue's reactive objects)
+  const copy = JSON.parse(JSON.stringify(it))
+  idbPut(STORE.ARTICLES, { key: keyOf(topic.value), payload: copy.article, picks: copy.picks }).catch(() => {})
 }
 
-async function generate (force = false) {
+/* ---------------- a topic ---------------- */
+
+function show (key) {
+  topic.value = key
+  article.value = kept.value[key].article
+  picks.value = [...kept.value[key].picks]
+  zhOpen.value = false
+  state.value = 'reading'
+  window.scrollTo(0, 0)
+}
+
+async function read (key) {
+  if (state.value === 'loading' || tapsHeld()) return
+  topic.value = key
+  if (kept.value[key]) return show(key)
   state.value = 'loading'
   errMsg.value = ''
   try {
-    if (!force && await loadCached()) { state.value = 'reading'; return }
-
-    if (!settings.hasGeminiKey) {
-      state.value = 'error'
-      errMsg.value = '尚未設定 Gemini API Key。到「設定」頁面填入後就能產生每日文章。'
-      return
+    await found              // (another device may have it already)
+    if (!kept.value[key]) {
+      const k = keyOf(key)
+      if (!running.has(k)) running.set(k, write(key).finally(() => running.delete(k)))
+      const text = await running.get(k)
+      kept.value = { ...kept.value, [key]: { article: text, picks: [] } }
     }
-
-    const source = dayWords.value.length ? dayWords.value : words.getMany([...progress.cards.keys()].slice(0, 15))
-    if (!source.length) {
-      state.value = 'error'
-      errMsg.value = '今天還沒有學過任何單字，先上完前面幾節再回來。'
-      return
-    }
-
-    const result = await generateArticle({
-      words: source.slice(0, 24),
-      topic: topic.value,
-      grammarPoint: session.grammarPoint,
-      key: settings.state.geminiKey,
-      model: settings.state.geminiModel
-    })
-
-    article.value = result
-    picks.value = []          // a new article means the old answers are meaningless
-    await idbPut(STORE.ARTICLES, { key: cacheKey.value, payload: result })
-
-    if (auth.userId) {
-      supabase.from('articles').upsert({
-        user_id: auth.userId,
-        day: todayKey(),
-        topic: topic.value,
-        title: result.title,
-        title_zh: result.title_zh,
-        body: result.body,
-        body_zh: result.body_zh,
-        word_ids: source.map(w => w.id),
-        questions: result.questions
-      }, { onConflict: 'user_id,day,topic' }).then(() => {}, () => {})
-    }
-
-    state.value = 'reading'
+    show(key)
   } catch (e) {
     state.value = 'error'
-    errMsg.value = learnerMessage(e, '產生文章時發生錯誤')
+    errMsg.value = learnerMessage(e, '短文沒寫成，等一下再試。')
   }
 }
+
+/** Ask for a text and keep it, also when the page has been left meanwhile. */
+async function write (key) {
+  const from = source.value
+  const text = await generateArticle({
+    words: from,
+    topic: key,
+    grammarPoint: session.grammarPoint,
+    key: settings.state.geminiKey,
+    model: settings.state.geminiModel
+  })
+  await idbPut(STORE.ARTICLES, { key: keyOf(key), payload: text, picks: [] }).catch(() => {})
+  if (auth.userId) {
+    supabase.from('articles').upsert({
+      user_id: auth.userId,
+      day,
+      topic: key,
+      title: text.title,
+      title_zh: text.title_zh,
+      body: text.body,
+      body_zh: text.body_zh,
+      word_ids: from.map(w => w.id),
+      questions: text.questions
+    }, { onConflict: 'user_id,day,topic' }).then(() => {}, () => {})
+  }
+  return text
+}
+
+function choose () {
+  stopSpeaking()
+  state.value = 'choose'
+  window.scrollTo(0, 0)
+}
+
+/* ---------------- a word of the text ---------------- */
+
+const popWord = ref(null)
+const popRect = ref(null)
+const popLoading = ref(false)
+const popError = ref('')
 
 /**
  * Tapping a word opens its card.
@@ -213,11 +249,12 @@ async function openWord ({ id, surface, context, rect }) {
     popLoading.value = false
   }
 }
-
 function closePop () {
   popWord.value = null
   popError.value = ''
 }
+
+/* ---------------- the questions ---------------- */
 
 /**
  * Resume rather than restart. Going back to re-read the article used to throw
@@ -225,27 +262,24 @@ function closePop () {
  * quiz — so nobody checked.
  */
 function startQuiz () {
-  const firstUnanswered = questions.value.findIndex((_, i) => picks.value[i] === undefined)
-  qIndex.value = firstUnanswered === -1 ? questions.value.length - 1 : firstUnanswered
-  settled.value = picks.value[qIndex.value] !== undefined
+  if (tapsHeld()) return
+  const open = questions.value.findIndex((_, i) => picks.value[i] == null)
+  if (open < 0) { state.value = 'result'; window.scrollTo(0, 0); return }
+  qIndex.value = open
+  settled.value = false
+  textOpen.value = true
   state.value = 'quiz'
+  window.scrollTo(0, 0)
 }
-
-/** The Chinese for one option, when the model supplied it. */
-function optionZh (q, i) {
-  return q?.options_zh?.[i] || ''
-}
-const hasOptionZh = computed(() => questions.value.some(q => q?.options_zh?.some(Boolean)))
-
-/** Answered so far, for the resume label. */
-const answeredCount = computed(() => questions.value.filter((_, i) => picks.value[i] !== undefined).length)
 
 function pick (i) {
-  if (settled.value) return
-  picks.value[qIndex.value] = i
+  if (settled.value || tapsHeld()) return
+  const next = [...picks.value]; next[qIndex.value] = i
+  picks.value = next
   settled.value = true
+  keep()
   if (i !== question.value.answer) {
-    progress.logError('article', cacheKey.value, {
+    progress.logError('article', `${day}:${topic.value}`, {
       q: question.value.q,
       picked: question.value.options[i],
       answer: question.value.options[question.value.answer],
@@ -255,165 +289,128 @@ function pick (i) {
 }
 
 function nextQuestion () {
-  if (qIndex.value + 1 < questions.value.length) {
-    qIndex.value++
-    settled.value = picks.value[qIndex.value] !== undefined
-  } else {
-    finishQuiz()
-  }
-}
-
-function finishQuiz () {
+  settled.value = false
+  window.scrollTo(0, 0)
+  if (qIndex.value + 1 < questions.value.length) return void qIndex.value++
   state.value = 'result'
-  progress.setDay({
-    article_done: true,
-    article_correct: correctCount.value,
-    article_total: questions.value.length
-  })
+  progress.setDay({ article_done: true })
   if (auth.userId) {
     supabase.from('articles')
       .update({ answers: picks.value, score: correctCount.value })
-      .eq('user_id', auth.userId).eq('day', todayKey()).eq('topic', topic.value)
+      .eq('user_id', auth.userId).eq('day', day).eq('topic', topic.value)
       .then(() => {}, () => {})
   }
 }
 
-function done () {
-  stopSpeaking()
-  session.markDone('article')
-  if (!inPhase.value) return goBack()
-  // The AI article is the alternative to the day's story: either one
-  // completes the reading phase.
-  session.markDone('read')
-  router.push(session.nextRoute('read'))
-}
-
-function skipPhase () {
-  stopSpeaking()
-  if (!inPhase.value) return goBack()
-  session.markDone('article')
-  session.markDone('read')
-  router.push(session.nextRoute('read'))
-}
-
-const KIND_LABEL = { vocab: '單字語境', detail: '細節理解', grammar: '文法應用', inference: '情境推論' }
-
 onMounted(() => {
   session.startClock()
-  topic.value = settings.state.articleTopics?.[0] || 'daily'
-  generate()
+  found = find().then(() => {
+    // the only text of today: straight to it, where it was left
+    const have = Object.keys(kept.value)
+    if (state.value === 'choose' && have.length === 1) show(have[0])
+  })
+  const busy = TOPICS.find(t => running.has(keyOf(t.key)))
+  if (busy) read(busy.key)
 })
 // 朗讀全文 runs a minute or two: it stops with the screen (v7.0.5)
 onUnmounted(() => { session.stopClock(); stopSpeaking() })
 </script>
 
+<script>
+/** Texts being written now: the page left and opened again waits for the same one. */
+const running = new Map()
+</script>
+
 <template>
-  <div class="view">
+  <div class="view" data-screen="article" :data-step="state">
     <SessionHeader
-      title="今日閱讀"
-      :current="state === 'quiz' ? qIndex + 1 : (state === 'result' ? questions.length : 0)"
-      :total="state === 'quiz' || state === 'result' ? questions.length : 0"
+      title="今日閱讀" :exit-action="goBack"
+      :current="state === 'quiz' ? qIndex + 1 : 0" :total="state === 'quiz' ? questions.length : 0"
     />
 
-    <!-- loading -->
-    <main v-if="state === 'loading'" class="shell gate">
+    <!-- which topic -->
+    <main v-if="state === 'choose'" class="shell art">
+      <header class="top">
+        <h1 class="page-title zh">{{ list.length ? '想讀什麼？' : settings.hasGeminiKey ? '還沒有短文' : '要先填 AI 金鑰' }}</h1>
+        <p v-if="canWrite" class="lead zh">用你{{ dayWords.length ? '今天' : '學過' }}的 {{ source.length }} 個字現寫一篇短文，讀完有 6 題。</p>
+        <p v-else-if="settings.hasGeminiKey" class="lead zh">短文是用你學過的字寫的，先學幾個字再來。</p>
+        <p v-else class="lead zh">短文是 AI 現寫的，要用你自己的 Gemini 金鑰。</p>
+      </header>
+      <ul v-if="list.length" class="card topics">
+        <li v-for="t in list" :key="t.key">
+          <button class="tp" @click="read(t.key)">
+            <span class="tp__t zh">{{ t.label }}</span>
+            <span class="tp__s zh">{{ saysOf(t.key) }}</span>
+            <UiIcon name="chevR" tight class="tp__a" />
+          </button>
+        </li>
+      </ul>
+      <RouterLink v-if="!settings.hasGeminiKey" to="/settings" class="btn btn--primary btn--block zh">去設定</RouterLink>
+      <RouterLink v-else-if="!list.length" to="/" class="btn btn--primary btn--block zh">回今天的五站</RouterLink>
+    </main>
+
+    <!-- being written -->
+    <main v-else-if="state === 'loading'" class="shell gate" role="status">
       <div class="gate__spinner"><span /><span /><span /></div>
-      <h2 class="gate__title zh">正在生成今天的短文</h2>
-      <p class="gate__desc zh">用你今天複習過的 {{ dayWords.length }} 個單字寫一篇文章，並出 6 道理解題。</p>
+      <h2 class="gate__title zh">正在寫今天的短文</h2>
+      <p class="gate__desc zh">大約兩百字，還有 6 題。</p>
     </main>
 
-    <!-- error -->
     <main v-else-if="state === 'error'" class="shell gate">
-      <div class="empty__mark">!</div>
-      <h2 class="gate__title zh">無法產生文章</h2>
+      <h2 class="gate__title zh">短文沒寫成</h2>
       <p class="gate__desc zh">{{ errMsg }}</p>
-      <div class="row row-2 wrap">
-        <button class="btn btn--primary zh" @click="generate(true)">重試</button>
-        <RouterLink to="/settings" class="btn btn--ghost zh">前往設定</RouterLink>
-        <button class="btn btn--quiet zh" @click="skipPhase">{{ inPhase ? '跳過' : '返回' }}</button>
-      </div>
+      <button class="btn btn--primary btn--block zh" @click="read(topic)">再試一次</button>
+      <RouterLink v-if="/設定/.test(errMsg)" to="/settings" class="btn btn--quiet btn--sm zh">去設定</RouterLink>
     </main>
 
-    <!-- reading -->
+    <!-- the text -->
     <main v-else-if="state === 'reading' && article" class="shell art">
-      <div class="art__topics scroll-x">
-        <button
-          v-for="t in TOPICS" :key="t.key"
-          class="topic zh"
-          :class="{ 'topic--on': topic === t.key }"
-          @click="topic = t.key; generate()"
-        >{{ t.label }}</button>
-      </div>
-
       <header class="art__head">
         <h1 class="art__title">{{ article.title }}</h1>
         <p class="art__titlezh zh">{{ article.title_zh }}</p>
-        <div class="art__tools">
-          <AudioButton :text="article.body" size="sm" label="朗讀全文" />
-          <button class="btn btn--quiet btn--sm zh" @click="showTranslation = !showTranslation">
-            {{ showTranslation ? '隱藏中譯' : '顯示中譯' }}
-          </button>
-          <button class="btn btn--quiet btn--sm zh" @click="generate(true)">換一篇</button>
-        </div>
       </header>
-
-      <p class="art__tip zh">點任何一個字看翻譯、音標和例句（不在字表內的字也可以點）</p>
+      <div class="art__tools">
+        <AudioButton :text="article.body" size="sm" label="朗讀全文" />
+        <button class="btn btn--ghost btn--sm zh" @click="zhOpen = !zhOpen">{{ zhOpen ? '收起中文' : '看中文' }}</button>
+      </div>
+      <p class="art__tip zh">點任何一個字看意思。<template v-if="dayWords.length">畫底線的是你今天的字。</template></p>
 
       <article class="art__body">
         <div v-for="(p, i) in paragraphs" :key="i" class="para">
           <TappableText :text="p" :highlight-ids="dayWordIds" @word="openWord" />
-          <p v-if="showTranslation && paragraphsZh[i]" class="para__zh zh">{{ paragraphsZh[i] }}</p>
+          <p v-if="zhOpen && paragraphsZh[i]" class="para__zh zh">{{ paragraphsZh[i] }}</p>
         </div>
       </article>
 
-      <button class="btn btn--primary btn--block zh" @click="startQuiz">
-        {{ answeredCount
-          ? `繼續作答（已答 ${answeredCount}/${questions.length}）`
-          : `開始作答（${questions.length} 題）` }}
+      <button v-if="questions.length" class="btn btn--primary btn--block zh" @click="startQuiz">
+        {{ !answeredCount ? `回答 ${questions.length} 題` : answeredCount < questions.length ? `接著回答（${answeredCount}/${questions.length}）` : '看結果' }}
       </button>
-      <button class="btn btn--quiet btn--sm art__skip zh" @click="skipPhase">{{ inPhase ? '跳過這個階段' : '返回' }}</button>
+      <button class="btn btn--quiet btn--sm art__alt zh" @click="choose">換個主題</button>
     </main>
 
-    <!-- quiz — the article stays on the page. Answering a comprehension
+    <!-- the questions. The text stays on the page: answering a comprehension
          question from memory tests memory, not comprehension; and a beginner
          who has to leave the text to see the question simply guesses. -->
-    <main v-else-if="state === 'quiz' && question" class="shell art">
-      <section class="reader" :class="{ 'reader--closed': !articleOpen }">
-        <button class="reader__bar zh" @click="articleOpen = !articleOpen">
+    <main v-else-if="state === 'quiz' && question" class="shell art art--quiz">
+      <section class="reader">
+        <button class="reader__bar" :aria-expanded="textOpen" @click="textOpen = !textOpen">
           <span class="reader__title">{{ article.title }}</span>
-          <UiIcon name="chevD" tight class="reader__chev" :class="{ 'reader__chev--up': articleOpen }" />
+          <UiIcon name="chevD" tight class="reader__chev" :class="{ 'is-up': textOpen }" />
         </button>
-        <div v-if="articleOpen" class="reader__body">
-          <div v-for="(p, i) in paragraphs" :key="i" class="para">
-            <TappableText :text="p" :highlight-ids="dayWordIds" @word="openWord" />
-            <p v-if="showTranslation && paragraphsZh[i]" class="para__zh zh">{{ paragraphsZh[i] }}</p>
-          </div>
-          <div class="reader__tools">
-            <button class="btn btn--quiet btn--sm zh" @click="showTranslation = !showTranslation">
-              {{ showTranslation ? '隱藏中譯' : '顯示中譯' }}
-            </button>
-            <AudioButton :text="article.body" size="sm" label="朗讀全文" />
-          </div>
+        <div v-if="textOpen" class="reader__body">
+          <TappableText v-for="(p, i) in paragraphs" :key="i" :text="p" :highlight-ids="dayWordIds" @word="openWord" />
         </div>
       </section>
 
-      <div class="phase-tag">
-        <span class="chip chip--violet">{{ KIND_LABEL[question.kind] || '理解題' }}</span>
-        <button v-if="hasOptionZh" class="btn btn--quiet btn--sm zh" @click="showOptionZh = !showOptionZh">
-          {{ showOptionZh ? '隱藏選項中譯' : '顯示選項中譯' }}
-        </button>
-        <span v-if="answeredCount" class="tally num">{{ correctCount }} / {{ answeredCount }}</span>
-      </div>
-
-      <div class="qbox">
-        <TappableText class="qbox__q" :text="question.q" @word="openWord" />
-        <p v-if="question.q_zh" class="qbox__zh zh">{{ question.q_zh }}</p>
+      <div class="qq">
+        <TappableText class="qq__q" :text="question.q" @word="openWord" />
+        <p v-if="question.q_zh" class="qq__zh zh">{{ question.q_zh }}</p>
       </div>
 
       <div class="opts">
         <button
-          v-for="(o, i) in question.options" :key="i"
-          class="opt"
+          v-for="(o, i) in question.options" :key="`${qIndex}-${i}`"
+          class="opt" :data-opt="i"
           :class="{
             'opt--right': settled && i === question.answer,
             'opt--wrong': settled && picks[qIndex] === i && i !== question.answer,
@@ -429,212 +426,108 @@ onUnmounted(() => { session.stopClock(); stopSpeaking() })
           </span>
         </button>
       </div>
+      <button v-if="hasOptionZh" class="btn btn--quiet btn--sm art__alt zh" @click="showOptionZh = !showOptionZh">{{ showOptionZh ? '收起選項的中文' : '看選項的中文' }}</button>
 
-      <Transition name="slide-up">
-        <div v-if="settled" class="fb" :class="picks[qIndex] === question.answer ? 'fb--ok' : 'fb--no'">
-          <div class="fb__head zh">{{ picks[qIndex] === question.answer ? '答對了' : '答錯了' }}</div>
-          <p class="fb__explain zh">{{ normalizeOptionRefs(question.explain_zh) }}</p>
-          <button class="btn btn--primary btn--block zh" @click="nextQuestion">
-            {{ qIndex + 1 < questions.length ? '下一題' : '看結果' }}
-          </button>
-        </div>
-      </Transition>
-
-      <button class="btn btn--quiet btn--sm art__skip zh" @click="state = 'reading'">回到閱讀模式</button>
+      <AnswerSheet
+        v-if="settled" :key="qIndex"
+        :right="isRight(qIndex)"
+        :mine="isRight(qIndex) ? '' : question.options[picks[qIndex]]"
+        :answer="isRight(qIndex) ? '' : question.options[question.answer]"
+        :next-label="qIndex + 1 < questions.length ? '下一題' : '看結果'"
+        @next="nextQuestion"
+      >
+        <p v-if="!isRight(qIndex)" class="why zh">{{ normalizeOptionRefs(question.explain_zh) }}</p>
+        <template v-if="isRight(qIndex)" #more><p class="why zh">{{ normalizeOptionRefs(question.explain_zh) }}</p></template>
+      </AnswerSheet>
     </main>
 
-    <!-- result -->
     <main v-else-if="state === 'result'" class="shell art">
-      <div class="res">
-        <div class="res__ring" :style="{ '--pct': questions.length ? (correctCount / questions.length) * 100 : 0 }">
-          <span class="res__pct num">{{ correctCount }}<small>/{{ questions.length }}</small></span>
-        </div>
-        <h2 class="res__title zh">閱讀理解完成</h2>
-        <p class="res__note zh">
-          <template v-if="correctCount / questions.length >= 0.8">理解度不錯，這些單字你已經能在句子裡讀懂了。</template>
-          <template v-else>答錯的題目已存進錯題本，可以隨時回去看解析。</template>
-        </p>
-      </div>
+      <header class="res">
+        <h1 class="page-title zh">讀完了</h1>
+        <p class="res__n"><b class="num">{{ correctCount }}</b><small class="num">/{{ questions.length }}</small></p>
+        <p class="lead zh">{{ missed.length ? '答錯的題目在錯題本裡，想看的時候再看。' : '全部答對。' }}</p>
+      </header>
 
-      <div class="review-list">
-        <div v-for="(q, i) in questions" :key="i" class="rq" :class="{ 'rq--no': picks[i] !== q.answer }">
-          <div class="rq__top">
-            <span class="rq__n num">{{ i + 1 }}</span>
-            <span class="rq__q">{{ q.q }}</span>
-          </div>
-          <p class="rq__ans zh">
-            正解：<strong>{{ 'ABCD'[q.answer] }}. {{ q.options[q.answer] }}</strong>
-            <template v-if="optionZh(q, q.answer)">（{{ optionZh(q, q.answer) }}）</template>
-            <template v-if="picks[i] !== q.answer && picks[i] !== undefined">
-              · 你選了 {{ 'ABCD'[picks[i]] }}. {{ q.options[picks[i]] }}
-            </template>
-            <template v-else-if="picks[i] === undefined"> · 未作答</template>
-          </p>
-          <p class="rq__ex zh">{{ normalizeOptionRefs(q.explain_zh) }}</p>
-        </div>
-      </div>
+      <ul v-if="missed.length" class="card wrong">
+        <li v-for="x in missed" :key="x.i" class="wq">
+          <p class="wq__q">{{ x.q.q }}</p>
+          <p class="wq__a">{{ x.q.options[x.q.answer] }}<span v-if="optionZh(x.q, x.q.answer)" class="wq__zh zh">{{ optionZh(x.q, x.q.answer) }}</span></p>
+          <p class="wq__w zh">{{ normalizeOptionRefs(x.q.explain_zh) }}</p>
+        </li>
+      </ul>
 
-      <button class="btn btn--primary btn--block zh" @click="done">{{ inPhase ? '完成，下一節' : '完成' }}</button>
-      <button class="btn btn--ghost btn--block zh" @click="state = 'reading'">再讀一次文章</button>
+      <button class="btn btn--primary btn--block zh" @click="goBack">完成</button>
+      <button class="btn btn--ghost btn--block zh" @click="show(topic)">再讀一次</button>
+      <button class="btn btn--quiet btn--sm art__alt zh" @click="choose">換個主題</button>
     </main>
-    <WordPopover
-      :word="popWord"
-      :rect="popRect"
-      :loading="popLoading"
-      :error="popError"
-      @close="closePop"
-    />
+
+    <WordPopover :word="popWord" :rect="popRect" :loading="popLoading" :error="popError" @close="closePop" />
   </div>
 </template>
 
 <style scoped>
 .view { min-height: 100dvh; }
-.art {
-  display: flex; flex-direction: column; gap: var(--sp-4);
-  padding-bottom: calc(env(safe-area-inset-bottom) + var(--sp-6));
-}
+.art { display: flex; flex-direction: column; gap: var(--sp-4); padding-bottom: calc(env(safe-area-inset-bottom) + var(--sp-6)); }
+.art__alt { align-self: center; }
+.lead { font-size: 0.9375rem; line-height: 1.65; color: var(--ink-2); margin-top: 4px; text-wrap: pretty; }
 
-/* the article, kept above the question while answering */
-.reader {
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-.reader__bar {
-  width: 100%;
-  display: flex; align-items: center; gap: var(--sp-2);
-  padding: var(--sp-3);
-  text-align: left;
-  background: var(--surface-2);
-}
-.reader__title {
-  flex: 1;
-  font-family: var(--font-word);
-  font-size: var(--step--1);
-  font-weight: 600;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.reader__chev { width: 18px; height: 18px; color: var(--ink-3); transition: transform 0.16s; }
-.reader__chev--up { transform: rotate(180deg); }
-.reader__body {
-  padding: var(--sp-3);
-  max-height: 38dvh;
-  overflow-y: auto;
-  display: flex; flex-direction: column; gap: var(--sp-3);
-  -webkit-overflow-scrolling: touch;
-}
-.reader__body :deep(.tt) { font-size: var(--step-0); line-height: 1.85; }
-.reader__tools { display: flex; align-items: center; gap: var(--sp-2); }
+.topics { padding: 2px 18px; }
+.topics::after, .wrong::after { content: none; }
+.topics li + li, .wq + .wq { box-shadow: inset 0 0.5px 0 var(--rule); }
+.tp { width: 100%; min-height: 58px; display: flex; align-items: center; gap: 12px; text-align: left; }
+.tp__t { flex: 1; font-size: 1.125rem; font-weight: 700; }
+.tp__s { font-size: 0.8125rem; color: var(--ink-2); }
+.tp__a { flex-shrink: 0; color: var(--ink-3); }
 
-.qbox :deep(.tt) { font-size: var(--step-1); line-height: 1.7; }
-.opt__body { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) 0; }
-.opt__zh { font-size: var(--step--2); color: var(--ink-3); line-height: 1.5; }
-
-.gate {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: var(--sp-3); text-align: center; min-height: 60dvh;
-}
+.gate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); text-align: center; min-height: 60dvh; }
 .gate__title { font-size: var(--step-1); font-weight: 700; }
-.gate__desc { font-size: var(--step--1); color: var(--ink-2); line-height: 1.7; max-width: 34ch; }
+.gate__desc { font-size: 0.9375rem; color: var(--ink-2); line-height: 1.7; max-width: 24em; margin-bottom: var(--sp-2); text-wrap: balance; }
 .gate__spinner { display: flex; gap: 6px; }
 .gate__spinner span { width: 8px; height: 8px; border-radius: 50%; background: var(--jade); animation: bounce 1.1s ease-in-out infinite; }
 .gate__spinner span:nth-child(2) { animation-delay: 0.14s; }
 .gate__spinner span:nth-child(3) { animation-delay: 0.28s; }
 @keyframes bounce { 0%,70%,100% { transform: translateY(0); opacity: 0.4; } 35% { transform: translateY(-7px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gate__spinner span { animation: none; opacity: 0.7; } }
 
-/* topics */
-.art__topics { display: flex; gap: var(--sp-2); padding-bottom: 2px; }
-.topic { padding: 6px 14px; font-size: var(--step--1); color: var(--ink-2); white-space: nowrap; transition: background 0.15s, color 0.15s, border-color 0.15s; }
-.topic--on { font-weight: 600; }
-
-/* head */
-.art__head { display: flex; flex-direction: column; gap: var(--sp-2); }
-.art__title {
-  font-family: var(--font-word);
-  font-size: var(--step-3);
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
-  text-wrap: balance;
-}
-.art__titlezh { font-size: var(--step--1); color: var(--ink-2); }
-.art__tools { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-1); }
-
-/* body */
+.art__title { font-family: var(--font-word); font-size: var(--step-3); font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.art__titlezh { font-size: 0.9375rem; line-height: 1.6; color: var(--ink-2); }
+.art__tools { display: flex; align-items: center; gap: var(--sp-2); }
+.art__tip { font-size: 0.8125rem; color: var(--ink-2); line-height: 1.6; margin-top: calc(var(--sp-2) * -1); }
 .art__body { display: flex; flex-direction: column; gap: var(--sp-4); }
 .para { display: flex; flex-direction: column; gap: var(--sp-2); }
-.para__en {
-  font-family: var(--font-word);
-  font-size: var(--step-1);
-  line-height: 1.85;
-  letter-spacing: 0.002em;
-}
-.para__zh {
-  font-size: var(--step--1);
-  color: var(--ink-2);
-  line-height: 1.8;
-  padding-left: var(--sp-3);
-  border-left: 2px solid var(--rule);
-}
+.para__zh { font-size: 0.9375rem; color: var(--ink-2); line-height: 1.75; padding-left: var(--sp-3); border-left: 2px solid var(--rule-strong); text-wrap: pretty; }
 
-.art__tip {
-  font-size: var(--step--2);
-  color: var(--ink-3);
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--surface-2);
-  border-radius: var(--radius-sm);
-}
+/* the text, kept above the question while answering */
+.reader { border-radius: var(--radius-xl); overflow: hidden; }
+.reader::after { content: none; }
+.reader__bar { width: 100%; min-height: 44px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-4); text-align: left; }
+.reader__title { flex: 1; font-family: var(--font-word); font-size: 0.9375rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader__chev { flex-shrink: 0; color: var(--ink-3); transition: transform 0.16s; }
+.reader__chev.is-up { transform: rotate(180deg); }
+.reader__body { display: flex; flex-direction: column; gap: var(--sp-3); max-height: 27dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px var(--sp-4) var(--sp-3); box-shadow: inset 0 0.5px 0 var(--rule); }
+.reader__body :deep(.tt) { font-size: var(--step-0); line-height: 1.75; }
+.art--quiz { gap: var(--sp-3); }
 
-/* quiz shared with grammar */
-.phase-tag { display: flex; align-items: center; gap: var(--sp-2); }
-.tally { margin-left: auto; font-size: var(--step--1); color: var(--ink-2); }
-
-.qbox { padding: var(--sp-5) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
-.qbox__q { font-family: var(--font-word); font-size: var(--step-1); line-height: 1.55; }
-.qbox__zh { font-size: var(--step--1); color: var(--ink-2); }
+.qq { padding: 4px 4px 0; }
+.qq :deep(.tt) { font-size: 1.1875rem; line-height: 1.5; font-weight: 700; }
+.qq__zh { font-size: 0.875rem; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
 
 .opts { display: flex; flex-direction: column; gap: var(--sp-2); }
-.opt { display: flex; align-items: flex-start; gap: var(--sp-3); min-height: 50px; padding: var(--sp-3); text-align: left; }
-.opt__key {
-  width: 24px; height: 24px; display: grid; place-items: center;
-  border-radius: var(--radius-sm); background: var(--surface-2);
-  color: var(--ink-3); font-size: var(--step--2); flex-shrink: 0;
-}
-.opt__text { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.5; }
-.opt--right .opt__key { background: var(--jade); color: var(--surface); }
+.opt { display: flex; align-items: center; gap: var(--sp-3); min-height: 50px; padding: 8px var(--sp-3); text-align: left; }
+.opt__key { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: var(--surface-2); color: var(--ink-2); font-size: 0.8125rem; flex-shrink: 0; }
+.opt__body { display: flex; flex-direction: column; min-width: 0; }
+.opt__text { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.4; }
+.opt__zh { font-size: 0.8125rem; color: var(--ink-2); line-height: 1.45; }
+.opt--right .opt__key { background: var(--jade); color: var(--surface-solid); }
+.why { font-size: 0.9375rem; line-height: 1.7; text-wrap: pretty; }
 
-.fb { border-radius: var(--radius); padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); border: 1px solid; }
-.fb--ok { background: var(--jade-wash); border-color: var(--jade-edge); }
-.fb--no { background: var(--rose-wash); border-color: var(--rose-edge); }
-.fb__head { font-weight: 700; font-size: var(--step-0); }
-.fb--ok .fb__head { color: var(--jade); }
-.fb--no .fb__head { color: var(--rose); }
-.fb__explain { font-size: var(--step--1); line-height: 1.75; color: var(--ink-2); }
-
-/* result */
-.res { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-5) 0 var(--sp-2); text-align: center; }
-.res__ring {
-  width: 112px; height: 112px; border-radius: 50%;
-  display: grid; place-items: center;
-  background: conic-gradient(var(--jade) calc(var(--pct) * 1%), var(--surface-3) 0);
-  position: relative;
-}
-.res__ring::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--paper); }
-.res__pct { position: relative; z-index: 1; font-size: var(--step-3); font-weight: 600; }
-.res__pct small { font-size: var(--step-0); color: var(--ink-3); }
-.res__title { font-size: var(--step-1); font-weight: 700; }
-.res__note { font-size: var(--step--1); color: var(--ink-3); line-height: 1.7; max-width: 32ch; }
-
-.review-list { display: flex; flex-direction: column; gap: var(--sp-2); }
-.rq { padding: var(--sp-3); display: flex; flex-direction: column; gap: 5px; }
-.rq--no { border-left-color: var(--rose); }
-.rq__top { display: flex; gap: var(--sp-2); align-items: baseline; }
-.rq__n { font-size: var(--step--2); color: var(--ink-3); flex-shrink: 0; }
-.rq__q { font-family: var(--font-word); font-size: var(--step--1); line-height: 1.5; }
-.rq__ans { font-size: var(--step--2); color: var(--ink-2); }
-.rq__ans strong { color: var(--jade); }
-.rq__ex { font-size: var(--step--2); color: var(--ink-3); line-height: 1.65; }
-
-.art__skip { align-self: center; }
+.res { display: flex; flex-direction: column; align-items: center; text-align: center; padding: var(--sp-5) 0 var(--sp-2); }
+.res__n b { font-size: var(--step-6); font-weight: 700; line-height: 1.2; }
+.res__n small { font-size: var(--step-1); color: var(--ink-2); }
+.wrong { padding: 4px 18px; }
+.wq { display: flex; flex-direction: column; gap: 4px; padding: 14px 0; }
+.wq__q { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.5; font-weight: 700; }
+.wq__a { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.5; color: var(--jade-ink); }
+.wq__zh { margin-left: 0.6em; font-size: 0.875rem; }
+.wq__w { font-size: 0.875rem; line-height: 1.65; color: var(--ink-2); }
 </style>

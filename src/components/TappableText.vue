@@ -25,7 +25,9 @@ const props = defineProps({
    * v7.4: words a graded text glosses (above its level, pre-taught), lower case; a token that starts with
    * one is marked as having a meaning to tap for — the same prefix rule the gloss lookup uses (mute → muted).
    */
-  glossWords: { type: Array, default: () => [] }
+  glossWords: { type: Array, default: () => [] },
+  /** v9: part of a paragraph of the page's own: it runs on in its line, in its type */
+  inline: { type: Boolean, default: false }
 })
 const emit = defineEmits(['word'])
 
@@ -99,7 +101,7 @@ function tap (tok, ev) {
 </script>
 
 <template>
-  <p class="tt">
+  <component :is="inline ? 'span' : 'p'" class="tt" :class="{ 'tt--in': inline }">
     <template v-for="(g, k) in groups" :key="k">
       <template v-if="g.space">{{ g.space }}</template>
       <span v-else class="tt__g">
@@ -115,7 +117,7 @@ function tap (tok, ev) {
         </template>
       </span>
     </template>
-  </p>
+  </component>
 </template>
 
 <style scoped>
@@ -125,6 +127,7 @@ function tap (tok, ev) {
   line-height: 1.9;
   letter-spacing: 0.002em;
 }
+.tt--in { font: inherit; letter-spacing: inherit; }
 
 /* Every word is tappable, but only today's words are marked. Underlining all
    of them turned the article into a page of dotted lines and made the prose

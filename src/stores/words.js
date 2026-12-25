@@ -7,7 +7,6 @@ import { idbGet, idbPut, STORE } from '@/lib/idb'
 import { lookupWord } from '@/lib/gemini'
 import { useSettings } from './settings'
 import { makeLookup } from '@/lib/lexicon'
-import CHUNKS from '@/data/chunks.json'
 import { makeAnatomy } from '@/lib/anatomy'
 import { makeForms } from '@/lib/forms'
 import { linksOf, makeFrames } from '@/lib/tasks'
@@ -41,9 +40,6 @@ export const useWords = defineStore('words', () => {
   /** id -> seed record. A Map so the callers written for v6 keep working. */
   const enriched = shallowRef(new Map())
   const hydrating = ref(false)
-  // kept for the screens that showed enrichment progress; always idle now
-  const enriching = ref(false)
-  const enrichProgress = ref({ done: 0, total: 0 })
 
   const baseById = new Map(base.map(w => [w.id, w]))
 
@@ -54,14 +50,14 @@ export const useWords = defineStore('words', () => {
    */
   const lookup = makeLookup(base)
 
-  const { anatomy: anatomyOf } = makeAnatomy({ base, affix: AFFIX, chunks: CHUNKS })
+  const { anatomy: anatomyOf } = makeAnatomy({ base, affix: AFFIX })
 
   /** Word families with their parts of speech (lib/forms.js). */
   const forms = makeForms({ raw: WORDFORMS, base, affix: AFFIX })
 
   /**
-   * How a word is built, with a meaning for every base piece: the bundled
-   * table first, then the gloss of that base if it is an NGSL word.
+   * The parts a word is built from, with a meaning for each: the bundled table
+   * first, then the gloss of that base if it is an NGSL word. Null: it has none.
    */
   function anatomy (headword) {
     return anatomyOf(headword, w => {
@@ -71,18 +67,8 @@ export const useWords = defineStore('words', () => {
     })
   }
 
-  /** Syllables of a headword, when the chunk table has them: ['re', 'quire']. */
-  function chunksOf (headword) {
-    const c = CHUNKS[String(headword || '').toLowerCase()]
-    return c?.c?.length > 1 ? c.c : null
-  }
-
   const total = base.length
   const enrichedCount = computed(() => enriched.value.size)
-
-  function baseOf (id) {
-    return baseById.get(id) || null
-  }
 
   /** Merged view of a word: base fields always present, the rest once the seed is in. */
   function get (id) {
@@ -121,35 +107,17 @@ export const useWords = defineStore('words', () => {
     return w ? linksOf(w, forms, zhOf) : { family: [], colloc: [], confusables: [] }
   }
 
+  /** The whole dictionary, merged. Built on first use, once it is in; empty before. */
+  const all = computed(() => (enriched.value.size ? base.map(b => get(b.id)) : []))
+  const byHead = computed(() => new Map(all.value.map(w => [w.headword.toLowerCase(), w])))
+  /** The word with exactly this headword, or null ("arrived" is not arrive: that is `lookup`). */
+  const find = headword => byHead.value.get(String(headword || '').toLowerCase()) || null
+
   /**
    * Every collocation of the dictionary by its frame and meaning: which other
-   * words make the same phrase (lib/tasks.js makeFrames). Built on first use,
-   * once the dictionary is in.
+   * words make the same phrase (lib/tasks.js makeFrames).
    */
-  const frames = computed(() => (enriched.value.size ? makeFrames(base.map(b => get(b.id))) : null))
-
-  function range (from, to) {
-    return base.filter(w => w.id >= from && w.id <= to).map(w => get(w.id))
-  }
-
-  function search (q, limit = 30) {
-    const needle = q.trim().toLowerCase()
-    if (!needle) return []
-    const out = []
-    for (const w of base) {
-      if (w.h.toLowerCase().startsWith(needle)) {
-        out.push(get(w.id))
-        if (out.length >= limit) break
-      }
-    }
-    if (out.length < limit) {
-      for (const w of base) {
-        if (out.length >= limit) break
-        if (!w.h.toLowerCase().startsWith(needle) && w.h.toLowerCase().includes(needle)) out.push(get(w.id))
-      }
-    }
-    return out
-  }
+  const frames = computed(() => (all.value.length ? makeFrames(all.value) : null))
 
   /** Load the dictionary chunk. Safe to call again; resolves when it is in. */
   let loading = null
@@ -177,42 +145,6 @@ export const useWords = defineStore('words', () => {
   async function ensureEnriched () {
     await hydrate()
     return 0
-  }
-
-  /* ---------------- word formation ---------------- *
-   *
-   * The derivational graph built by scripts/build-affix.mjs: which word a word
-   * was built from, and which words are built on it. `family` in the base data
-   * is an inflection list (achieve/achieves/achieved) and says nothing about
-   * achievement, which is the link that carries the Part 5 marks.
-   */
-  function derivation (id) {
-    const d = AFFIX.links[id]
-    if (!d) return null
-    const b = baseById.get(d.base)
-    if (!b) return null
-    return { baseId: d.base, base: b.h, affix: d.affix, kind: d.kind, pos: d.pos, zh: d.zh }
-  }
-
-  /** Words built on this one, as { id, headword, affix, pos }. */
-  function derivedFrom (id) {
-    return (AFFIX.families[id] || []).map(childId => {
-      const c = baseById.get(childId)
-      const d = AFFIX.links[childId]
-      return c && d ? { id: childId, headword: c.h, affix: d.affix, pos: d.pos } : null
-    }).filter(Boolean)
-  }
-
-  /** Everything sharing a stem with this word, the word itself included. */
-  function wordFamily (id) {
-    const d = AFFIX.links[id]
-    const rootId = d ? d.base : id
-    const root = baseById.get(rootId)
-    if (!root) return []
-    return [
-      { id: rootId, headword: root.h, affix: '', pos: '', root: true },
-      ...derivedFrom(rootId)
-    ]
   }
 
   /* ---------------- ad-hoc glossary ---------------- *
@@ -270,16 +202,9 @@ export const useWords = defineStore('words', () => {
     return entry
   }
 
-  const bandCounts = computed(() => {
-    const acc = {}
-    for (const w of base) acc[w.b] = (acc[w.b] || 0) + 1
-    return acc
-  })
-
   return {
-    total, enriched, enrichedCount, hydrating, enriching, enrichProgress, bandCounts,
-    get, getMany, range, search, baseOf, lookup, hydrate, ensureEnriched, missing, allBase: base,
-    glosses, gloss, glossOf, derivation, derivedFrom, wordFamily, anatomy,
-    forms, frames, links, zhOf, chunksOf
+    total, enriched, enrichedCount, hydrating,
+    get, getMany, lookup, hydrate, ensureEnriched, missing, allBase: base,
+    glosses, gloss, glossOf, anatomy, forms, frames, links, zhOf, all, find
   }
 })

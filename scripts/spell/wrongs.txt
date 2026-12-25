@@ -1,0 +1,238 @@
+# word · chunk · wrong spellings to offer first — the mistakes people really make, where the rules of wrong.mjs miss them
+# or put them too low. Read by scripts/spell/wrong.mjs, which fills up to four.
+until til till
+tonight night nite nigth
+necessary nec nes necc
+necessary es ess as
+necessarily nec nes necc
+recommend rec recc
+recommend om o
+recommendation rec recc
+recommendation om o
+accommodation ac a
+accommodation com co
+tomorrow mor mmor mo
+tomorrow row ow roe
+embarrass bar ba barr
+embarrass rass ras
+success suc su
+successful suc su
+successfully suc su
+succeed suc su
+address ad a
+occur oc o
+occur cur ccur cer
+occasion oc o
+occasion sion ssion tion
+occasionally oc o
+professor fes ffes fe
+professional fe ffe
+profession fe ffe
+committee com co
+committee mit mi
+committee tee ty te
+disappoint dis diss
+disappear dis diss
+disagree dis diss
+parallel al el a
+parallel lel el lell
+across a ac
+apparent ap a
+apparent par parr pa
+apparently par parr pa
+aggressive ag a
+different fer fr
+different dif di
+difference fer fr
+interest terest trest tarest
+favorite ite it ate
+opposite op o
+opposite site sit sete
+definitely nite nate nit
+separate a e
+library brar bar ber
+secretary re ra a
+recognize og o ig
+government ern er ren
+environment ron ro ren
+environmental ron ro ren
+argument gu gue
+truly tru true
+language guage gage gauge
+surprise sur su
+exercise ex exc
+exercise cise size sise
+excellent cel el sel
+except cept ept sept
+exception cep ep sep
+exceed ceed eed seed
+excite cite ite site
+excitement cite ite site
+excess cess ess cese
+discipline ci si i
+fascinate ci si i
+because cause couse cuase
+friend ie ei e
+friendly friend freind frend
+friendship friend freind frend
+believe lieve leive leve
+receive ceive cieve seive
+perceive ceive cieve seive
+weird eir ier ear
+foreign eign ein iegn
+height eigh iegh igh
+neighbor neigh niegh nei
+daughter daugh duagh dagh
+enough nough nuff nogh
+laugh au a ua
+beautiful beau beu bea
+beautiful ful full fol
+beauty beau beu bea
+careful ful full fol
+useful ful full fol
+powerful ful full fol
+wonderful ful full fol
+helpful ful full fol
+successful ful full fol
+business busi bussi bisi
+people peo poe pe
+answer swer ser wser
+listen ten en an
+often ten en an
+listener ten en an
+castle tle sle el
+guarantee guar gar gaur
+restaurant tau ta tu
+restaurant rant raunt rent
+temperature pera per pra
+vegetable vege veg vega
+chocolate choco choc choca
+experience ence ance ense
+existence tence tance tense
+independent dent dant
+independence dence dance dense
+appearance ance ence anse
+maintenance te tai ta
+grammar mar mer mmer
+could oul ou uo
+would oul ou uo
+should oul ou uo
+they ey ay ei
+which wh w hw
+month o u ou
+money mon mun moun
+money ey y ie
+any an en ane
+many man men mane
+woman wom wum woum
+country coun cun con
+young ou u uo
+touch ou u uo
+double dou du duo
+trouble trou tru tro
+cousin cou cu coo
+blood oo u ou
+flood oo u ou
+heart ear aer er are
+journey jour jur juor
+journal jour jur juor
+journalist jour jur juor
+course our or oru
+source our or oru
+court our or oru
+board oar or ora
+crime me m mi
+one o wo wa
+once o wo wa
+sexual u iu w
+occupy cu cku kyu
+muscle cle sle el
+island is i ai
+knowledge edge ledge ege
+judgment judg juge jugd
+develop op ope up
+question tion tian chion
+suggestion tion tian chion
+suggest sug su sag
+similar lar ler liar
+familiar iar ier ar
+various i e y
+previous vi ve vie
+religious gious gous jous
+special cial tial shal
+social cial tial shal
+official cial tial shal
+especially cial tial shal
+science sci si sie
+scientist sci si sie
+scene sc s cs
+schedule sched shed sced
+character char car kar
+school sch sk sc
+chemical chem kem cem
+stomach ach ack ake
+technology tech teck tec
+quality qual kwal quol
+quantity quan kwan quon
+position sion tion
+decision sion tion ssion
+decision ci si se
+vision sion tion ssion
+version sion tion ssion
+division sion tion ssion
+attention tion sion ssion
+information tion sion ssion
+education tion sion ssion
+foundation da de ta
+foundation tion sion ssion
+nature ture cher tur
+picture ture cher tur
+future ture cher tur
+culture ture cher tur
+feature ture cher tur
+furniture ture cher tur
+measure sure zure sher
+pleasure sure zure sher
+counsel coun cown con
+council coun cown con
+thousand thou tho thu
+hundred dred derd dread
+fourth our or oru
+forth or oar ro
+forty for four
+beginning gin ginn gen
+barrier ri ry re ree
+bird d t b
+board d t b
+cook c k ch
+crop o u oa
+electricity e i ee
+eliminate e i ee
+error er e ar ear
+evaluation a e ei
+full u o oo
+look oo u o ou
+news s z ts
+pub p b ph
+pull u oo o
+recommendation men me man
+sex x ks cs
+south s c z
+tooth t d th
+verb v b w
+yield y i j
+mom o a oa ou
+story sto stor stu
+square squ sqw skw
+solve lve lv ve
+especially es ex is
+establish es is as
+establishment es is as
+essential es e is
+escape es ex is
+estate es is as
+guy g gu k
+gun g gu k
+spirit spir sper spri
+calculate cu co ca
+accurate cu cur co

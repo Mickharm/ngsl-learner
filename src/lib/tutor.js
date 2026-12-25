@@ -1,25 +1,16 @@
 /**
- * The teacher's note on a miss (v7): asked for the moment an answer is wrong,
- * kept on the device, never waited for.
+ * The teacher's note on a miss (v7): three lines that only a reader of the
+ * sentence can write, kept on the device.
  *
- * The feedback sheet opens at once with what the app can work out by itself
- * (lib/explain.js). This adds three lines only a reader of the sentence can
- * write. Measured at about 0.6 s on the fast tier — it arrives while the
- * learner is still reading the first paragraph — and the same miss on the
- * same word is never asked twice.
+ * v9: written when the learner asks for them (問老師, in the full explanation)
+ * and never by themselves. A miss is answered by one line and one example
+ * (lib/followup.js); a note already on the device is shown without asking.
  *
  * Nothing here can fail loudly: no key, no network, a slow or odd answer all
- * come back as "no note", and the sheet is complete without it.
+ * come back as "no note", and the explanation is complete without it.
  *
- * v7.3 — not every miss is asked about (tutorTriage). A wrong idea is put
- * right on the spot: the wrong meaning taken with confidence, the wrong part
- * of speech or form, one word taken for another, the same word missed again.
- * A slip of spelling, a word not caught by ear, 不知道, a guess, the first
- * miss of a new word: the sheet's own explanation is the answer to those, and
- * what they need is another meeting with the word — they are logged, and the
- * next content update is written from them. The teacher is still one tap
- * away (問老師). The note is kept under the sentence it was written for, and
- * the request says how often the word has been missed and as what.
+ * The note is kept under the sentence it was written for, and the request says
+ * how often the word has been missed and as what (v7.3).
  */
 import { explainMiss } from './gemini.js'
 import { idbGet, idbPut, STORE } from './idb.js'
@@ -42,32 +33,8 @@ export function noteKey ({ wordId, kind = '', given = '', sent = '', again = fal
   return `why2:${wordId}:${kind}:${String(given).toLowerCase().slice(0, 40)}:${sent || ''}:${again ? 'r' : ''}`
 }
 
-/** A word missed this often inside the window is being missed AGAIN. */
+/** Missed this often in two weeks, a word is being missed AGAIN. */
 export const AGAIN_AT = 2
-export const AGAIN_DAYS = 14
-
-/**
- * Is this miss asked about at once, or only if the learner asks?
- *
- * @param {object} m
- * @param {string}  m.cause     lib/explain.js CAUSES key
- * @param {boolean} [m.unknown] 不知道 was tapped
- * @param {boolean} [m.guessed] a marked guess
- * @param {boolean} [m.hasOther] the answer given is another word the app knows
- * @param {number}  [m.recent]  misses of this word in the last AGAIN_DAYS days, this one included
- * @param {number}  [m.lapses]  the card's lapses
- * @param {boolean} [m.fresh]   the word's first graded answer
- * @returns {'now'|'ask'}
- */
-export function tutorTriage ({ cause = '', unknown = false, guessed = false, hasOther = false, recent = 0, lapses = 0, fresh = false } = {}) {
-  // the same word again: meeting it once more has not been enough
-  if (recent >= AGAIN_AT || lapses >= 3) return 'now'
-  // nothing was believed, so there is nothing to put right — only something to learn
-  if (unknown || guessed || fresh) return 'ask'
-  if (cause === 'family' || cause === 'form' || cause === 'meaning') return 'now'
-  if (cause === 'lookalike') return hasOther ? 'now' : 'ask'
-  return 'ask'   // spelling, listening, recall
-}
 
 /** One line for the request: how often, and as what. '' for a first miss. */
 export function missHistory ({ recent = 0, before = [], given = '' } = {}) {

@@ -15,6 +15,10 @@ const here = dirname(fileURLToPath(import.meta.url))
 const CSV = resolve(here, 'NGSL_2801_full.csv')
 const OUT = resolve(here, '../src/data/words.base.json')
 
+/** In the list's families because texts have them. In the app a form of the word counts as the word, and these are only misspellings. */
+const MISSPELT = new Set(('advertisment advertisments focuss fulfiled fulfiling goodest opinioned prefered prefering refered refering ' +
+  'revealled revealling storys sufferred sufferring traffick trafficks transfering').split(' '))
+
 /** Minimal RFC4180 splitter — enough for this file, and correct for quoted commas. */
 function splitCsvLine (line) {
   const out = []
@@ -66,7 +70,7 @@ for (let n = 1; n < lines.length; n++) {
   const family = (cells[iFam] || '')
     .split('|')
     .map(s => s.trim())
-    .filter(s => s && s.toLowerCase() !== headword.toLowerCase())
+    .filter(s => s && s.toLowerCase() !== headword.toLowerCase() && !MISSPELT.has(s))
 
   words.push({ id: rank, h: headword, b: band, f: family })
 }

@@ -10,10 +10,11 @@ import MatchPairs from '@/components/games/MatchPairs.vue'
 
 /** 極速連連看 — three rounds of five pairs against the clock. */
 const auth = useAuth()
-const { pool, todayIds, inPhase } = useGamePool(15)
+const { pool } = useGamePool(15)
 const ROUNDS = 3
 
 const round = ref(0)
+let seed = 1                    // of the game: until v9 the three rounds were laid out the same way every time
 const deck = ref([])
 const secs = ref(0)
 const mistakes = ref(0)
@@ -40,7 +41,8 @@ function finish () {
 }
 function start () {
   clearInterval(clock)
-  deck.value = dealDeck(pool.value, inPhase.value ? todayIds.value : null).slice(0, ROUNDS * 5)
+  seed = Date.now() % 1e9
+  deck.value = dealDeck(pool.value).slice(0, ROUNDS * 5)
   round.value = 0; secs.value = 0; mistakes.value = 0; over.value = false; newBest.value = false
   clock = setInterval(() => { secs.value++ }, 1000)
 }
@@ -50,8 +52,8 @@ onUnmounted(() => clearInterval(clock))
 
 <template>
   <GameShell title="極速連連看" :over="over" :score="over ? score : secs" :score-label="over ? '分' : '秒'" :best="best" :new-best="newBest" :stars="stars" @again="start">
-    <p class="mr__info zh">第 <b class="num">{{ round + 1 }}</b> / {{ ROUNDS }} 輪 · 三輪共錯 <b class="num">{{ mistakes }}</b> 次</p>
-    <MatchPairs v-if="words.length" :key="round" :words="words" :seed="round + 5" :count="words.length" @mistake="mistakes++" @done="onDone" />
+    <p class="mr__info zh">第 <b class="num">{{ round + 1 }}</b> / {{ ROUNDS }} 組 · 一共配錯 <b class="num">{{ mistakes }}</b> 次</p>
+    <MatchPairs v-if="words.length" :key="round" :words="words" :seed="seed + round" :count="words.length" @mistake="mistakes++" @done="onDone" />
   </GameShell>
 </template>
 

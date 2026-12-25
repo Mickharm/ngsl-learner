@@ -19,10 +19,12 @@ import { sfx, buzz } from '@/lib/sfx'
 import { holdTaps, tapsHeld, HOLD_MS } from '@/lib/tapGuard'
 
 /**
- * 盤點 (v7.3.1) — taking stock of the words that have waited more than a
- * fortnight for a review: the first period of a class day whose plan has one
- * (session.fixStock). What the pile is, and why it is asked this way and not
- * reviewed, is at the head of lib/inventory.js; this is the screen.
+ * 大掃除 (v7.3.1, as 盤點) — taking stock of the words that have waited more than
+ * a fortnight for a review. What the pile is, and why it is asked this way and
+ * not reviewed, is at the head of lib/inventory.js; this is the screen. v9: no
+ * longer a part of the day, whose review is warmed up with ten of these words a
+ * set. Who wants the pile gone sooner opens this from the games tab; it gives no
+ * points.
  *
  * v7.4.1 — five words a screen (lib/stockScreen.js builds them). The five are
  * listed one under another, the first one not yet answered is the current
@@ -34,9 +36,9 @@ import { holdTaps, tapsHeld, HOLD_MS } from '@/lib/tapGuard'
  * sentence, each said once) and one tap goes on; with none missed the next
  * screen comes by itself. No "slow" (inventory.js groupVerdict).
  *
- * v8 — the look of the rest of v8, nothing else: the period's lesson icon (the
- * drawer of index cards) on a washi disc, the words on a washi card, the marks
- * the red brush circle and cross, 不認得 and 再盤一批 clear-glass pills, 下一組
+ * v8 — the look of the rest of v8, nothing else: its icon (the drawer of index
+ * cards) on a washi disc, the words on a washi card, the marks
+ * the red brush circle and cross, 不認得 and 再來一批 clear-glass pills, 下一組
  * lacquer.
  *
  * The batch and its answers are kept with the day (session.stockBatch), so a
@@ -78,7 +80,6 @@ const got = ref({})               // id → 'pass' | 'miss': this batch's answer
 const gone = ref(new Set())       // words that left the pile while on the screen (answered on another device): passed over
 const g = ref(0)                  // the screen on show
 const tally = ref({ pass: 0, miss: 0 })
-const again = ref(false)          // the day's count was done before this batch: it is one more
 const left0 = ref(0)              // the pile when the batch was taken
 const waitedLong = ref(false)
 let shownAt = 0
@@ -251,65 +252,36 @@ function finish () {
   if (!answered.value) return leave()
   stage.value = 'result'
   holdTaps()
-  session.markDone('stock', openedOn)
 }
 
-/** Nothing (more) to do here: tick the period if it is on today's timetable, and go on. */
-function leave () {
-  if (!session.runsToday('stock')) return router.replace('/')
-  session.markDone('stock', openedOn)
-  router.replace(session.nextRoute('stock'))
-}
-
-function goNext () {
+/** Nothing (more) to do here. */
+function leave () { router.replace('/games') }
+function goBack () {
   if (tapsHeld()) return
-  router.push(session.nextRoute('stock'))
+  router.push('/games')
 }
-/** 今天先跳過: the period is done for today; the pile waits. Reopened after the day's count, there is nothing to put off. */
-function skipToday () {
-  if (tapsHeld()) return
-  if (again.value) return router.push('/')
-  session.markDone('stock', openedOn)
-  router.push(session.nextRoute('stock'))
-}
-/** 再盤一批: the day's count once more, off the pile as it is now. */
+/** 再來一批, off the pile as it is now. */
 function oneMore () {
   if (tapsHeld() || !session.stockMore) return
-  again.value = true
   tally.value = { pass: 0, miss: 0 }   // the result is this batch's, as the header's count is
   take(session.stockMore)
   open(firstOpen())
 }
 
 /**
- * 今天先跳過盤點, offered while the cards are still on their way: the period is
- * done for today and the day goes on (the review runs from the copy of the
- * cards on the device). Where to: the next period — or, with the day's plan
- * not fixed yet and this period not on the list, the first one not done.
- */
-function skipWaiting () {
-  if (tapsHeld()) return
-  session.markDone('stock', openedOn)
-  if (session.runsToday('stock')) return router.push(session.nextRoute('stock'))
-  const first = session.examDay ? null : session.todayPhases.find(p => !session.isDone(p.key))
-  router.push(first ? first.route : '/')
-}
-
-/**
  * The batch kept with the day, while a word of it is still to be asked;
- * otherwise the pile as it stands now, less what was answered today: reopened
- * half-way, it goes on with the rest.
+ * otherwise the pile as it stands now: reopened half-way, it goes on with the
+ * rest.
  *
- * "No pile" ends the period — but only when it is read from loaded cards.
+ * "No pile" leaves the screen — but only when it is read from loaded cards.
  * App.vue holds every lesson until the learner's data is in; this is the
- * second lock on the same door (v7.0.5: a period that found nothing to do in a
- * store not yet loaded ticked itself off). The dictionary is waited for by
+ * second lock on the same door (v7.0.5: a screen that found nothing to do in a
+ * store not yet loaded took itself for done). The dictionary is waited for by
  * DataGate, so a word "without data" is one the dictionary really lacks.
  *
- * It never runs on a deck that is not loaded — but a network that neither
- * answers nor fails must not hold the day behind this period either: after
- * WAIT_HINT_MS of waiting here (App.vue has waited as long already) the screen
- * says so and offers 今天先跳過盤點.
+ * It never runs on a deck that is not loaded. A network that neither answers
+ * nor fails: after WAIT_HINT_MS of waiting here (App.vue has waited as long
+ * already) the screen says so and offers the way back.
  */
 let waitLoaded = null
 function begin () {
@@ -325,16 +297,6 @@ function begin () {
     return
   }
   clearTimeout(hintTimer)
-  // the day's plan is fixed on the first look at the loaded pile; that may be this one
-  session.fixStock()
-  // not a period today (an exam day, no pile this morning): this screen was reached by an old link
-  if (!session.runsToday('stock')) return leave()
-  // the day's count; once that is done, the screen opened again is one more batch
-  again.value = session.stockToday === 0
-  // The day's count is answered but the period was left before its result (on the last screen's list, or in
-  // the moment a finished screen stays): it is done. Otherwise it stays 現在 on the home screen,
-  // 回首頁 below leaves it so, and only a whole extra batch could tick it.
-  if (again.value) session.markDone('stock', openedOn)
   const kept = session.stockBatch
   const resume = kept?.ids?.length && kept.ids.some(id => !kept.got?.[id] && inPile(progress.cardOf(id), progress.now, progress.placedAt))
   if (resume) {
@@ -346,9 +308,8 @@ function begin () {
     left0.value = kept.pile || session.stockPile.length
     frame()
   } else {
-    const n = session.stockToday || session.stockMore
-    if (!n) return leave()
-    take(n)
+    if (!session.stockMore) return leave()
+    take(session.stockMore)
   }
   stage.value = 'intro'
 }
@@ -368,8 +329,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="view">
-    <SessionHeader title="盤點" :current="headerAt" :total="screens.length" exit-to="/" />
+  <div class="view" data-screen="stock" :data-step="stage">
+    <SessionHeader title="大掃除" :current="headerAt" :total="screens.length" exit-to="/games" />
 
     <!-- still loading: an empty store is not an empty pile. After a while, a way on (see begin) -->
     <main v-if="stage === 'wait'" class="shell stk">
@@ -377,7 +338,7 @@ onUnmounted(() => {
         <div class="stk__dots" aria-hidden="true"><span /><span /><span /></div>
         <p class="stk__desc zh" role="status">{{ waitedLong ? '資料還在載入。' : '正在載入你的進度' }}</p>
       </div>
-      <button v-if="waitedLong" class="btn btn--ghost btn--block zh stk__wait" @click="skipWaiting">今天先跳過盤點</button>
+      <button v-if="waitedLong" class="btn btn--ghost btn--block zh stk__wait" @click="goBack">回遊戲</button>
     </main>
 
     <DataGate v-else :ids="batch">
@@ -386,14 +347,17 @@ onUnmounted(() => {
         <template v-if="stage === 'intro'">
           <div class="stk__intro">
             <div class="empty__mark stk__mark" aria-hidden="true"><PixelIcon name="drawer" /></div>
-            <h1 class="stk__title zh">盤點</h1>
+            <h1 class="stk__title zh">大掃除</h1>
             <p class="stk__desc zh">
-              這些是超過兩星期沒輪到複習的字（現在有 <span class="stk__nb"><b class="num">{{ left }}</b> 個</span>）。一次五個字，從上到下幫每個字點出它的意思，不認得就按那個字旁邊的「不認得」——認得的往後排一個月左右或更久，不認得的排回複習。
-              <strong>{{ again ? '再盤' : '今天' }} <span class="num">{{ toDo }}</span> 個，大約 <span class="num">{{ minutes }}</span> 分鐘。</strong>
+              <span class="stk__line">有 <b class="num">{{ left }}</b> 個字超過兩星期沒複習了。</span>
+              <span class="stk__line">一次五個字，從上到下點出意思。</span>
+              <span class="stk__line">認得的，一個月以後再問。</span>
+              <span class="stk__line">不認得的，回到每天的複習。</span>
+              <strong>這一批 <span class="num">{{ toDo }}</span> 個，大約 <span class="num">{{ minutes }}</span> 分鐘。</strong>
             </p>
           </div>
           <button class="btn btn--primary btn--block zh" @click="start">開始</button>
-          <button class="btn btn--quiet btn--sm zh stk__skip" @click="skipToday">{{ again ? '回首頁' : '今天先跳過' }}</button>
+          <button class="btn btn--quiet btn--sm zh stk__skip" @click="goBack">回遊戲</button>
         </template>
 
         <!-- five words, seven meanings -->
@@ -449,26 +413,26 @@ onUnmounted(() => {
               </p>
             </div>
           </section>
-          <button class="btn btn--primary btn--block zh stk__next" @click="next">{{ lastScreen ? '看結果' : '下一組' }}</button>
+          <div class="floor stk__next"><button class="btn btn--primary btn--block zh" @click="next">{{ lastScreen ? '看結果' : '下一組' }}</button></div>
         </template>
 
         <!-- result -->
         <template v-else-if="stage === 'result'">
           <div class="stk__res">
-            <h2 class="stk__title kai">盤點了 <span class="num">{{ answered }}</span> 個</h2>
+            <h2 class="stk__title kai">清了 <span class="num">{{ answered }}</span> 個</h2>
             <div class="stk__cells">
               <div class="sum__cell"><b class="num stk__n--pass">{{ tally.pass }}</b><span class="stk__lbl zh"><PenMark kind="right" :size="16" />認得</span></div>
               <div class="sum__cell"><b class="num stk__n--miss">{{ tally.miss }}</b><span class="stk__lbl zh"><PenMark kind="wrong" :size="16" />不認得</span></div>
             </div>
             <!-- two things, a line each: where the missed words went, and what still waits -->
             <p class="stk__note zh">
-              <span v-if="tally.miss" class="stk__line">不認得的已經排回複習，通常幾天內會問到。</span>
-              <span v-if="left" class="stk__line">還有 <b class="num">{{ left }}</b> 個等著盤點。</span>
-              <span v-else class="stk__line">今天沒有要盤點的字了。</span>
+              <span v-if="tally.miss" class="stk__line">不認得的回到每天的複習，幾天內就會問到。</span>
+              <span v-if="left" class="stk__line">還有 <b class="num">{{ left }}</b> 個，想清的時候再來。</span>
+              <span v-else class="stk__line">很久沒複習的字都看過了。</span>
             </p>
           </div>
-          <button class="btn btn--primary btn--block zh" @click="goNext">下一節</button>
-          <button v-if="session.stockMore" class="btn btn--ghost btn--block zh" @click="oneMore">再盤一批</button>
+          <button class="btn btn--primary btn--block zh" @click="goBack">回遊戲</button>
+          <button v-if="session.stockMore" class="btn btn--ghost btn--block zh" data-act="again" @click="oneMore">再來一批</button>
         </template>
       </main>
     </DataGate>
@@ -485,7 +449,7 @@ onUnmounted(() => {
 .stk__intro { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; padding: var(--sp-6) 0 var(--sp-2); }
 .stk__mark { width: 64px; height: 64px; }
 .stk__title { font-size: var(--step-2); font-weight: 800; }
-.stk__desc { font-size: var(--step--1); color: var(--ink-2); line-height: 1.8; max-width: 34ch; }
+.stk__desc { display: flex; flex-direction: column; gap: 2px; font-size: 0.9375rem; color: var(--ink-2); line-height: 1.7; max-width: 21em; text-wrap: balance; }
 .stk__desc strong { display: block; margin-top: var(--sp-2); color: var(--ink); }
 .stk__desc b { color: var(--ink); }
 .stk__skip { align-self: center; }
@@ -530,7 +494,8 @@ onUnmounted(() => {
 .stk__ex { font-family: var(--font-word); font-size: var(--step--1); line-height: 1.5; background: var(--surface-2); border-radius: var(--r-inset); padding: 8px 10px; }
 .stk__exzh { display: block; font-size: var(--step--2); color: var(--ink-3); }
 /* stays in reach when the list is longer than the screen (three misses on an iPhone SE) */
-.stk__next { --h: 56px; min-height: 56px; position: sticky; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 2; }
+.stk__next { margin-bottom: calc(-1 * (env(safe-area-inset-bottom) + var(--sp-6))); }
+.stk__next .btn { --h: 56px; min-height: 56px; }
 
 .stk__res { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-6) 0 var(--sp-4); text-align: center; }
 .stk__cells { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-2); width: 100%; margin-top: var(--sp-2); }
@@ -542,6 +507,4 @@ onUnmounted(() => {
 .stk__note { font-size: var(--step--1); color: var(--ink-2); line-height: 1.75; max-width: 34ch; }
 .stk__note b { color: var(--ink); }
 .stk__line { display: block; }
-/* a number and its measure word stay on one line */
-.stk__nb { white-space: nowrap; }
 </style>

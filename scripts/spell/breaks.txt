@@ -1,0 +1,176 @@
+# Where the words of two or more syllables are cut into sound chunks, for scripts/build-spell.mjs.
+# A break never cuts letters that make one sound (i·ssue, budg·et); a doubled letter may be shared (let·ter).
+a·ban·don a·bil·i·ty a·ble a·bor·tion a·bout a·bove a·broad ab·sence ab·so·lute ab·so·lute·ly ab·stract a·buse
+ac·a·dem·ic ac·cept ac·cept·a·ble ac·cess ac·ci·dent ac·com·mo·da·tion ac·com·pa·ny ac·com·plish ac·cord ac·count
+ac·cu·rate ac·cuse a·chieve a·chieve·ment ac·knowl·edge ac·quire ac·qui·si·tion a·cross ac·tion ac·tive ac·tiv·i·ty
+ac·tor ac·tu·al ac·tu·al·ly a·dapt ad·di·tion ad·di·tion·al ad·dress ad·e·quate ad·just ad·just·ment
+ad·min·is·tra·tion ad·mire ad·mit a·dopt a·dult ad·vance ad·van·tage ad·ven·ture ad·ver·tise ad·ver·tise·ment ad·vice
+ad·vise ad·vis·er ad·vo·cate af·fair af·fect af·ford a·fraid af·ter af·ter·noon a·gain a·gainst a·gen·cy a·gen·da
+a·gent ag·gres·sive a·go a·gree a·gree·ment ag·ri·cul·tur·al a·head air·craft air·line a·larm al·bum al·co·hol a·live
+al·lege al·low al·ly al·most a·lone a·long a·long·side al·read·y al·right al·so al·ter al·ter·na·tive al·though
+al·to·geth·er al·ways a·maze a·mend·ment a·mong a·mount a·nal·y·sis an·a·lyst an·a·lyze an·cient an·ger an·gle an·gry
+an·i·mal an·nounce an·nounce·ment an·nu·al an·oth·er an·swer an·tic·i·pate an·xi·e·ty anx·ious an·y an·y·bod·y
+an·y·more an·y·one an·y·thing an·y·way an·y·where a·part a·part·ment a·pol·o·gize ap·par·ent ap·par·ent·ly ap·peal
+ap·pear ap·pear·ance ap·pli·ca·tion ap·ply ap·point ap·point·ment ap·pre·ci·ate ap·proach ap·pro·pri·ate ap·prov·al
+ap·prove ap·prox·i·mate·ly ar·chi·tec·ture ar·e·a ar·gue ar·gu·ment a·rise ar·my a·round ar·range ar·range·ment
+ar·rest ar·riv·al ar·rive ar·ti·cle art·ist a·shamed a·side as·sess as·sess·ment as·set as·sign as·sist as·sis·tance
+as·sis·tant as·so·ci·ate as·so·ci·a·tion as·sume as·sump·tion a·ssure ath·lete at·mos·phere at·tach at·tach·ment
+at·tack at·tempt at·tend at·ten·dance at·ten·tion at·ti·tude at·tract at·trac·tion at·trac·tive at·trib·ute au·di·ence
+au·thor au·to·mat·i·cal·ly au·tumn a·vail·a·ble av·er·age a·void a·ward a·ware a·ware·ness a·way aw·ful
+ba·by back·ground bad·ly bal·ance bare·ly bar·ri·er ba·sic ba·si·cal·ly ba·sis bat·tle beau·ti·ful beau·ty be·cause
+be·come bed·room be·fore be·gin be·have be·hav·ior be·hind be·lief be·lieve be·long be·low be·neath ben·e·fit be·side
+be·sides be·tween be·yond bi·as bi·o·log·i·cal blood·y bod·y bor·der bor·row both·er bot·tle bot·tom bound·a·ry
+break·fast brief·ly bril·liant broad·cast broth·er budg·et bur·den bur·y busi·ness bus·y but·ton buy·er
+ca·ble cal·cu·late cam·er·a cam·paign can·cel can·cer ca·pa·bil·i·ty ca·pa·ble ca·pac·i·ty cap·i·tal cap·ture car·bon
+ca·reer care·ful care·ful·ly car·pet car·ry cas·tle cat·a·log cat·e·go·ry cel·e·brate cel·e·bra·tion cen·ter cen·tral
+cen·tu·ry cer·e·mo·ny cer·tain cer·tain·ly chair·man chal·lenge cham·ber cham·pi·on cham·pi·on·ship chan·nel chap·ter
+char·ac·ter char·ac·ter·is·tic char·ac·ter·ize char·i·ty chem·i·cal chick·en child·hood choco·late cig·a·rette cir·cle
+cir·cum·stance cit·i·zen cit·y civ·il ci·vil·ian clas·sic clas·si·cal clear·ly cli·mate clin·i·cal close·ly cloth·ing
+clus·ter cof·fee col·lapse col·league col·lect col·lec·tion col·lege col·or col·umn com·bi·na·tion com·bine com·e·dy
+com·fort com·fort·a·ble com·mand com·ment com·mer·cial com·mi·ssion com·mit com·mit·ment com·mit·tee com·mon
+com·mu·ni·cate com·mu·ni·ca·tion com·mu·ni·ty com·pa·ny com·pare com·par·i·son com·pen·sa·tion com·pete com·pe·ti·tion
+com·pet·i·tive com·pet·i·tor com·plain com·plaint com·plete com·plete·ly com·plex com·plex·i·ty com·pli·cate
+com·po·nent com·pose com·po·si·tion com·pound com·pre·hen·sive com·prise com·pro·mise com·pute com·put·er
+con·cen·trate con·cen·tra·tion con·cept con·cern con·cert con·clude con·clu·sion con·crete con·di·tion con·duct
+con·fi·dence con·fi·dent con·firm con·flict con·fuse con·fu·sion con·nect con·nec·tion con·se·quence con·se·quent·ly
+con·ser·va·tive con·sid·er con·sid·er·a·ble con·sid·er·a·tion con·sist con·sis·tent con·stant con·stant·ly
+con·sti·tute con·straint con·struct con·struc·tion con·sult con·sul·tant con·sume con·sum·er con·tact con·tain
+con·tem·po·rar·y con·tent con·test con·text con·tin·ue con·tin·u·ous con·tract con·trast con·trib·ute con·tri·bu·tion
+con·trol con·tro·ver·sial con·ven·tion con·ven·tion·al con·ver·sa·tion con·vert con·vince co·op·er·a·tion cop·y
+cor·ner cor·po·rate cor·po·ra·tion cor·rect cor·re·spond coun·cil coun·sel coun·ter coun·try coun·ty cou·ple cous·in
+cov·er cov·er·age cra·zy cre·ate cre·a·tion cre·a·tive crea·ture cred·it crim·i·nal cri·sis cri·te·ri·on crit·ic
+crit·i·cal crit·i·cism crit·i·cize cru·cial cul·tur·al cul·ture cu·ri·ous cur·ren·cy cur·rent cur·rent·ly cur·tain
+cus·tom cus·tom·er cy·cle
+dai·ly dam·age dan·ger dan·ger·ous dark·ness da·ta da·ta·base daugh·ter deal·er de·bate dec·ade de·cide de·ci·sion
+de·clare de·cline de·crease ded·i·cate deep·ly de·feat de·fend de·fense def·i·cit de·fine def·i·nite·ly def·i·ni·tion
+de·gree de·lay de·light de·liv·er de·liv·er·y de·mand de·moc·ra·cy dem·o·crat·ic dem·on·strate dem·on·stra·tion
+den·si·ty de·ny de·part·ment de·pend de·pen·dent de·pos·it de·press de·pre·ssion de·rive de·scribe de·scrip·tion
+des·ert de·serve de·sign de·sign·er de·sire de·spite de·stroy de·struc·tion de·tail de·tect de·ter·mi·na·tion
+de·ter·mine de·vel·op de·vel·op·ment de·vice de·vote di·a·log di·et dif·fer dif·fer·ence dif·fer·ent dif·fer·ent·ly
+dif·fi·cult dif·fi·cul·ty dig·i·tal di·men·sion din·ner di·rect di·rec·tion di·rect·ly di·rec·tor dirt·y dis·a·gree
+dis·ap·pear dis·ap·point dis·as·ter dis·ci·pline dis·count dis·cov·er dis·cov·er·y dis·cuss dis·cu·ssion dis·ease
+dis·miss dis·or·der dis·play dis·pute dis·tance dis·tant dis·tinct dis·tinc·tion dis·tin·guish dis·trib·ute dis·trict
+dis·turb di·ver·si·ty di·vide di·vi·sion di·vorce doc·tor doc·u·ment dol·lar do·mes·tic dom·i·nate dou·ble doz·en
+dra·ma dra·mat·ic dra·mat·i·cal·ly dri·ver dur·ing du·ty
+ear·ly eas·i·ly east·ern ea·sy ec·o·nom·ic e·con·o·my ed·it e·di·tion ed·i·tor ed·u·cate ed·u·ca·tion ed·u·ca·tion·al
+ef·fect ef·fec·tive ef·fec·tive·ly ef·fi·cien·cy ef·fi·cient ef·fort ei·ther el·der·ly e·lect e·lec·tion e·lec·tric
+e·lec·tric·i·ty e·lec·tron·ic el·e·ment e·lim·i·nate else·where e·mail em·bar·rass em·brace e·merge e·mer·gen·cy
+e·mo·tion e·mo·tion·al em·pha·sis em·pha·size em·pire em·ploy em·ploy·ee em·ploy·er em·ploy·ment emp·ty en·a·ble
+en·coun·ter en·cour·age en·e·my en·er·gy en·gage en·gine en·gi·neer en·hance en·joy e·nor·mous e·nough en·sure en·ter
+en·ter·prise en·ter·tain en·ter·tain·ment en·tire en·tire·ly en·ti·tle en·trance en·try en·ve·lope en·vi·ron·ment
+en·vi·ron·men·tal ep·i·sode e·qual e·qual·ly e·qua·tion e·quip·ment e·quiv·a·lent er·a er·ror es·cape es·pe·cial·ly
+es·say es·sen·tial es·tab·lish es·tab·lish·ment es·tate es·ti·mate eth·nic e·val·u·ate e·val·u·a·tion e·ven eve·ning
+e·vent e·ven·tual·ly ev·er ev·ery ev·ery·bod·y ev·ery·day ev·ery·one ev·ery·thing ev·ery·where ev·i·dence e·vil
+ev·o·lu·tion e·volve ex·act ex·act·ly ex·am ex·am·i·na·tion ex·am·ine ex·am·ple ex·ceed ex·cel·lent ex·cept
+ex·cep·tion ex·cess ex·change ex·cite ex·cite·ment ex·clude ex·cuse ex·ec·u·tive ex·er·cise ex·haust ex·hib·it
+ex·hi·bi·tion ex·ist ex·is·tence ex·pand ex·pan·sion ex·pect ex·pec·ta·tion ex·pen·di·ture ex·pense ex·pen·sive
+ex·pe·ri·ence ex·per·i·ment ex·per·i·men·tal ex·pert ex·plain ex·pla·na·tion ex·plore ex·port ex·pose ex·po·sure
+ex·press ex·pre·ssion ex·tend ex·ten·sion ex·ten·sive ex·tent ex·ter·nal ex·tra ex·tract ex·traor·di·nar·y ex·treme
+ex·treme·ly
+fa·cil·i·ty fac·tor fac·to·ry fail·ure fair·ly faith·ful·ly fa·mil·iar fam·i·ly fa·mous fan·cy fan·tas·tic farm·er
+fas·ci·nate fash·ion fa·ther fa·vor fa·vor·ite fea·ture fed·er·al fel·low fe·male fes·ti·val fic·tion fig·ure fil·ter
+fi·nal fi·nal·ly fi·nance fi·nan·cial fin·ger fin·ish firm·ly first·ly flex·i·ble flow·er fo·cus fol·low foot·ball
+fore·cast for·eign for·est for·ev·er for·get for·mal for·mat for·ma·tion for·mer for·mu·la for·tu·nate for·tune
+for·ward foun·da·tion frag·ment frame·work free·dom fre·quen·cy fre·quent fre·quent·ly friend·ly friend·ship fright·en
+fu·el ful·fill ful·ly func·tion func·tion·al fun·da·men·tal fun·ny fur·ni·ture fur·ther fur·ther·more fu·ture
+gal·ler·y gar·den gath·er gen·der gen·er·al gen·er·al·ly gen·er·ate gen·er·a·tion ge·net·ic gen·tle gen·tle·man
+gen·tly gen·u·ine ges·ture gi·ant glob·al gold·en gov·ern gov·ern·ment gov·er·nor grad·u·al·ly grad·u·ate gram·mar
+grand·moth·er grate·ful great·ly guar·an·tee guide·line guilt·y gui·tar
+hab·it han·dle hap·pen hap·pi·ness hap·py har·bor hard·ly health·y heav·i·ly heav·y hel·lo help·ful he·ro her·self
+hes·i·tate high·light high·ly him·self his·to·ri·an his·tor·ic his·tor·i·cal his·to·ry hold·er hol·i·day hon·est
+hon·or hope·ful·ly hor·ri·ble hos·pi·tal ho·tel house·hold how·ev·er hu·man hu·mor hun·ger hur·ry hus·band
+hy·poth·e·sis
+i·de·a i·de·al i·den·ti·fy i·den·ti·ty ig·nore il·le·gal ill·ness il·lus·trate il·lus·tra·tion im·age i·mag·i·na·tion
+i·mag·ine im·me·di·ate im·me·di·ate·ly im·mi·grant im·ple·ment im·ple·men·ta·tion im·pli·ca·tion im·ply im·port
+im·por·tance im·por·tant im·pose im·pos·si·ble im·press im·pre·ssion im·pres·sive im·prove im·prove·ment in·cen·tive
+in·ci·dent in·clude in·come in·cor·po·rate in·crease in·creas·ing·ly in·deed in·de·pen·dence in·de·pen·dent in·dex
+in·di·cate in·di·ca·tion in·di·vid·u·al in·dus·tri·al in·dus·try in·fant in·fec·tion in·fla·tion in·flu·ence in·form
+in·for·ma·tion i·ni·tial i·ni·tial·ly i·ni·tia·tive in·jure in·ju·ry in·ner in·no·cent in·no·va·tion in·put in·qui·ry
+in·side in·sight in·sist in·spire in·stall in·stance in·stead in·sti·tu·tion in·sti·tu·tion·al in·struc·tion
+in·stru·ment in·sur·ance in·sure in·te·grate in·tel·lec·tu·al in·tel·li·gence in·tend in·tense in·ten·tion
+in·ter·ac·tion in·terest in·te·ri·or in·ter·nal in·ter·na·tion·al in·ter·pret in·ter·pre·ta·tion in·ter·ven·tion
+in·ter·view in·to in·tro·duce in·tro·duc·tion in·vent in·vest in·ves·ti·gate in·ves·ti·ga·tion in·vest·ment in·ves·tor
+in·vi·ta·tion in·vite in·volve in·volve·ment i·ron is·land i·so·late i·ssue i·tem it·self
+jack·et jour·nal jour·nal·ist jour·ney judg·ment jur·y jus·tice jus·ti·fy
+kitch·en knowl·edge
+la·bel la·bor lab·ora·to·ry la·dy land·scape lan·guage large·ly lat·ter laugh·ter law·yer lay·er la·zy lead·er
+lead·er·ship leath·er lec·ture le·gal leg·is·la·tion les·son let·ter lev·el li·a·bil·i·ty lib·er·al li·brar·y li·cense
+like·ly lim·it lim·i·ta·tion liq·uid lis·ten lis·ten·er lit·er·al·ly lit·er·ar·y lit·er·a·ture lit·tle lo·cal lo·cate
+lo·ca·tion log·ic love·ly lov·er luck·y lux·u·ry
+ma·chine mag·a·zine mag·ic main·ly main·tain main·te·nance ma·jor ma·jor·i·ty mak·er man·age man·age·ment man·ag·er
+man·ner man·u·fac·ture man·u·fac·tur·er man·y mar·gin mar·ket mar·riage mar·ry mas·sive mas·ter ma·te·ri·al
+math·e·mat·ics mat·ter ma·ture max·i·mum may·be may·or mean·while mea·sure mea·sure·ment mech·a·nism med·i·cal
+med·i·cine me·di·um mem·ber mem·ber·ship mem·o·ry men·tal men·tion men·u mere·ly mes·sage met·al me·ter meth·od
+mid·dle mil·i·tar·y min·i·mum min·is·ter mi·nor mi·nor·i·ty min·ute mir·ror mi·ssion mis·take mix·ture mo·bile mod·el
+mod·er·ate mod·ern mod·i·fy mod·ule mo·ment mon·ey mon·i·tor month·ly mor·al more·o·ver morn·ing mort·gage most·ly
+moth·er mo·tion mo·ti·vate mo·ti·va·tion mo·tor moun·tain move·ment mo·vie mul·ti·ple mur·der mus·cle mu·se·um mu·sic
+mu·si·cal mu·si·cian mu·tu·al my·self mys·ter·y
+nar·ra·tive nar·row na·tion na·tion·al na·tive nat·ur·al nat·u·ral·ly na·ture near·by near·ly nec·es·sar·i·ly
+nec·es·sar·y neg·a·tive ne·glect ne·go·ti·ate ne·go·ti·a·tion neigh·bor neigh·bor·hood nei·ther ner·vous net·work
+nev·er nev·er·the·less new·ly news·pa·per no·bod·y nor·mal nor·mal·ly north·ern noth·ing no·tice no·tion nov·el
+now·a·days no·where nu·cle·ar num·ber nu·mer·ous
+ob·ject ob·jec·tive ob·li·ga·tion ob·ser·va·tion ob·serve ob·vi·ous ob·vi·ous·ly oc·ca·sion oc·ca·sion·al·ly oc·cu·py
+oc·cur o·cean of·fense of·fer of·fice of·fi·cer of·fi·cial of·ten o·kay on·line on·ly on·to o·pen op·er·a op·er·ate
+op·er·a·tion op·er·a·tor o·pin·ion op·po·nent op·por·tu·ni·ty op·pose op·po·site op·po·si·tion op·tion or·ange or·der
+or·di·nar·y or·gan·ic or·ga·ni·za·tion or·ga·nize or·i·gin o·rig·i·nal o·rig·i·nal·ly oth·er oth·er·wise our·selves
+out·come out·line out·put out·side o·ver o·ver·all o·ver·come o·ver·seas own·er own·er·ship
+pack·age pan·el pan·ic pa·per par·a·graph par·al·lel par·ent par·tic·i·pant par·tic·i·pate par·tic·i·pa·tion
+par·tic·u·lar par·tic·u·lar·ly part·ly part·ner part·ner·ship par·ty pas·sage pas·sen·ger pa·ssion pa·tient pat·tern
+pay·ment pen·al·ty pen·sion peo·ple per·ceive per·cent per·cent·age per·cep·tion per·fect per·fect·ly per·form
+per·for·mance per·haps pe·ri·od per·ma·nent per·mi·ssion per·mit per·son per·son·al per·son·al·i·ty per·son·al·ly
+per·son·nel per·spec·tive per·suade phe·nom·e·non phi·los·o·phy pho·to pho·to·graph phys·i·cal pi·an·o pic·ture pi·lot
+plan·et plas·tic plat·form play·er pleas·ant plea·sure plen·ty pock·et po·em po·et po·et·ry po·lice pol·i·cy
+po·lit·i·cal pol·i·ti·cian pol·i·tics pol·lu·tion pop·u·lar pop·u·la·tion por·tion por·trait po·si·tion pos·i·tive
+pos·sess pos·se·ssion pos·si·bil·i·ty pos·si·ble pos·si·bly po·ta·to po·ten·tial po·ten·tial·ly pov·er·ty pow·er
+pow·er·ful prac·ti·cal prac·tice pre·cise pre·cise·ly pre·dict pre·fer pref·er·ence preg·nan·cy preg·nant prem·ise
+prep·a·ra·tion pre·pare pres·ence pres·ent pre·sen·ta·tion pre·serve pres·i·dent pres·i·den·tial pre·ssure
+pre·sum·a·bly pre·tend pret·ty pre·vent pre·vi·ous pre·vi·ous·ly pri·mar·i·ly pri·ma·ry prin·ci·pal prin·ci·ple
+print·er pri·or pri·or·i·ty pris·on pris·on·er pri·vate priv·i·lege prob·a·bil·i·ty prob·a·bly prob·lem pro·ce·dure
+pro·ceed proc·ess pro·duce pro·duc·er prod·uct pro·duc·tion pro·fe·ssion pro·fe·ssion·al pro·fes·sor pro·file prof·it
+pro·gram prog·ress proj·ect prom·ise pro·mote pro·mo·tion prop·er prop·er·ly prop·er·ty pro·por·tion pro·pos·al
+pro·pose pros·pect pro·tect pro·tec·tion pro·tein pro·test pro·vide prov·ince pro·vi·sion psy·cho·log·i·cal pub·lic
+pub·li·ca·tion pub·lish·er pu·pil pur·chase pur·pose pur·sue
+qual·i·fi·ca·tion qual·i·fy qual·i·ty quan·ti·ty quar·ter ques·tion quick·ly qui·et qui·et·ly
+ra·cial rad·i·cal ra·di·o ran·dom rap·id rap·id·ly rare·ly rath·er ra·ti·o re·act re·ac·tion read·er read·y re·al·i·ty
+re·al·ize real·ly rea·son rea·son·a·ble rea·son·a·bly re·call re·ceive re·cent re·cent·ly reck·on rec·og·ni·tion
+rec·og·nize rec·om·mend rec·om·men·da·tion rec·ord re·cov·er re·cov·er·y re·cruit re·duce re·duc·tion re·fer
+ref·er·ence re·flect re·flec·tion re·form ref·u·gee re·fuse re·gard re·gard·less re·gion re·gion·al reg·is·ter
+reg·is·tra·tion re·gret reg·u·lar reg·u·lar·ly reg·u·late reg·u·la·tion re·ject re·late re·la·tion re·la·tion·ship
+rel·a·tive rel·a·tive·ly re·lax re·lease rel·e·vant re·li·a·ble re·lief re·li·gion re·li·gious re·ly re·main re·mark
+re·mark·a·ble re·mem·ber re·mind re·mote re·move re·pair re·peat re·place re·ply re·port re·port·er rep·re·sent
+rep·re·sen·ta·tion rep·re·sen·ta·tive rep·u·ta·tion re·quest re·quire re·quire·ment res·cue re·search re·search·er
+re·serve res·i·dent re·sign re·sist re·sis·tance res·o·lu·tion re·solve re·sort re·source re·spect re·spec·tive·ly
+re·spond re·sponse re·spon·si·bil·i·ty re·spon·si·ble res·tau·rant re·store re·strict re·stric·tion re·sult re·tail
+re·tain re·tire re·tire·ment re·turn re·veal rev·e·nue re·verse re·view re·vise rev·o·lu·tion re·ward ri·val riv·er
+ro·man·tic rough·ly rou·tine roy·al ru·in rur·al
+safe·ty sal·a·ry sam·ple sanc·tion sat·is·fac·tion sat·is·fy sched·ule schol·ar sci·ence sci·en·tif·ic sci·en·tist
+sea·son sec·ond sec·ond·ar·y sec·ond·ly se·cret sec·re·tar·y sec·tion sec·tor se·cure se·cu·ri·ty seg·ment se·lect
+se·lec·tion se·nior sen·si·tive sen·tence sep·a·rate se·quence se·ries se·ri·ous se·ri·ous·ly ser·vant serv·er
+ser·vice se·ssion set·tle set·tle·ment sev·er·al se·vere sex·u·al shad·ow share·hold·er shel·ter shoul·der show·er
+sig·nal sig·nif·i·cance sig·nif·i·cant sig·nif·i·cant·ly si·lence si·lent sil·ly sil·ver sim·i·lar sim·i·lar·ly
+sim·ple sim·ply sing·er sin·gle sis·ter sit·u·ate sit·u·a·tion slight·ly slow·ly so·cial so·ci·e·ty soft·ware sol·dier
+sol·id so·lu·tion some·bod·y some·how some·one some·thing some·times some·what some·where sor·ry south·ern speak·er
+spe·cial spe·cial·ist spe·cial·ize spe·cies spe·cif·ic spe·cif·i·cal·ly spec·i·fy spir·it spon·sor sta·bil·i·ty
+sta·ble stan·dard state·ment sta·tion sta·tis·tic sta·tus stead·y stim·u·late stom·ach stor·age sto·ry stran·ger
+strat·e·gy strength·en strong·ly struc·tur·al struc·ture strug·gle stu·dent stu·di·o stud·y stu·pid sub·ject sub·mit
+sub·se·quent sub·se·quent·ly sub·stance sub·stan·tial sub·sti·tute suc·ceed suc·cess suc·cess·ful suc·cess·ful·ly
+sud·den sud·den·ly suf·fer suf·fi·cient sug·ar sug·gest sug·ges·tion suit·a·ble sum·ma·rize sum·ma·ry sum·mer
+sup·ple·ment sup·pli·er sup·ply sup·port sup·port·er sup·pose sure·ly sur·face sur·ger·y sur·prise sur·pris·ing·ly
+sur·round sur·vey sur·viv·al sur·vive sus·pect sus·pend sus·tain sym·bol symp·tom sys·tem
+ta·ble tack·le tal·ent tar·get tax·i teach·er tech·ni·cal tech·nique tech·nol·o·gy teen·ag·er tel·e·phone
+tel·e·vi·sion tem·pera·ture tem·po·rar·y ten·den·cy ten·der ten·nis ten·sion ter·ri·ble ter·ri·to·ry ter·ror·ist
+the·a·ter them·selves the·o·ret·i·cal theo·ry ther·a·py there·fore threat·en through·out tick·et ti·ny ti·ssue ti·tle
+to·day to·geth·er to·mor·row to·night top·ic to·tal to·tal·ly tour·ism tour·ist tour·na·ment to·ward tow·er
+tra·di·tion tra·di·tion·al traf·fic trans·fer trans·form tran·si·tion trans·late trans·port trans·por·ta·tion trav·el
+treat·ment tri·al trig·ger trou·ble tru·ly typ·i·cal typ·i·cal·ly
+ug·ly ul·ti·mate·ly un·a·ble un·cer·tain·ty un·cle un·clear un·der un·der·go un·der·lie un·der·stand un·der·take
+un·em·ploy·ment un·for·tu·nate·ly u·ni·form un·ion u·nique u·nit u·nite u·ni·ver·sal u·ni·verse u·ni·ver·si·ty
+un·known un·less un·like un·like·ly un·til un·u·su·al up·date u·pon up·per up·set ur·ban use·ful us·er u·su·al
+u·su·al·ly
+val·ley val·u·a·ble val·ue var·i·a·ble var·i·a·tion va·ri·e·ty var·i·ous var·y vege·ta·ble ve·hi·cle ven·ture ver·sion
+ver·sus ver·y ves·sel vet·er·an vi·a vic·tim vic·to·ry vid·e·o vil·lage vi·o·lence vi·o·lent vir·tu·al·ly vi·rus
+vis·i·ble vi·sion vis·it vis·i·tor vi·su·al vi·tal vol·ume vol·un·tar·y vol·un·teer vot·er
+wan·der wa·ter weak·ness wealth·y weap·on weath·er week·end week·ly wel·come wel·fare west·ern what·ev·er when·ev·er
+where·as wher·ev·er wheth·er whis·per wide·ly win·dow win·ner win·ter with·draw with·in with·out wit·ness wom·an
+won·der won·der·ful wood·en work·er wor·ry writ·er
+yel·low yes·ter·day your·self

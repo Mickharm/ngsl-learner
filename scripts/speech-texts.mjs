@@ -38,6 +38,11 @@ export async function speechTexts (root = ROOT) {
   const ESS = await imp('src/data/essentials.js')
   const { default: SERIES, CAST } = await imp('src/data/series.js')
   const { default: SONGS } = await imp('src/data/songs.js')
+  const { default: CLIPS } = await imp('src/data/clips.js')
+  const { default: GRAMMAR_TIPS } = await imp('src/data/grammar-tips.js')
+  const { default: ESSENTIAL_TIPS } = await imp('src/data/essentials-tips.js')
+  const { solved: sentenceOf } = await imp('src/lib/grammarGames.js')
+  const { sentencesOf, toOrder } = await imp('src/lib/talk.js')
   const da = await imp('src/lib/dayAudio.js')
 
   const headwords = new Set(base.map(b => String(b.h).toLowerCase()))
@@ -55,9 +60,22 @@ export async function speechTexts (root = ROOT) {
   /** Walk a data object: `answer` strings are what DrillRunner speaks, sentence-like strings what the buttons do. */
   function harvest (o, src, key = '') {
     if (key === 'wrong') return   // a wrong sentence is shown, never spoken
+    // nor is a wrong option (v9: "Please give me many water." was on the list)
+    if (o && Array.isArray(o.options) && Number.isInteger(o.answer)) o = { ...o, options: [o.options[o.answer]] }
     if (typeof o === 'string') { if (sentenceLike(o) || (key === 'answer' && !CJK.test(o) && / /.test(o))) add(o, src); return }
     if (Array.isArray(o)) { for (const x of o) harvest(x, src, key); return }
     if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) harvest(v, src, k)
+  }
+
+  /** v9: after an example question the whole sentence is read aloud, with the right option in it (FollowUp.vue). */
+  function solved (drills, src) {
+    for (const d of drills || []) {
+      if (!/_{2,}/.test(d.q || '') || !Array.isArray(d.options)) continue
+      // (with no word in the gap — 「—」 — the sentence is read without one)
+      const whole = sentenceOf({ type: 'choice', ...d })
+      // 'We read 9:08 as "nine oh eight".' cannot be read aloud without saying it twice: only the answer is
+      add(/\bread\b.*"/.test(whole) ? d.options[d.answer] : whole, src)
+    }
   }
 
   for (const b of base) add(String(b.h), 'word')
@@ -66,6 +84,10 @@ export async function speechTexts (root = ROOT) {
   for (const p of GRAMMAR) {
     for (const s of da.grammarSentences(p, STUDIO)) add(s, 'grammar')
     harvest(p, 'grammar+'); harvest(STUDIO[p.id], 'grammar+')
+    solved(p.drills, 'grammar!'); solved(p.extra, 'grammar!')
+    const tip = GRAMMAR_TIPS[p.id]
+    for (const [en] of tip?.eg || []) add(en, 'grammar')
+    solved(tip?.more, 'grammar!'); harvest(tip?.more, 'grammar+')
   }
   for (const s of STORIES) for (const x of da.storySentences(s)) add(x, 'story')
   for (const it of PART2) {
@@ -76,12 +98,23 @@ export async function speechTexts (root = ROOT) {
   for (const t of TALK.TALK_TOPICS || []) {
     add(t.opener?.en, 'talk')
     for (const l of t.script || []) add(l?.en, 'talk')
-    for (const s of t.samples || []) add(typeof s === 'string' ? s : s?.en, 'talk')
+    // v9: after the talk one sentence of an answer is put in order, and then read aloud by itself
+    for (const s of t.samples || []) for (const x of [s, ...sentencesOf(s).filter(x => toOrder({ said: '', better: x }))]) add(x, 'talk')
   }
   for (const u of MORPH.UNITS || []) for (const w of da.partsWords(u)) add(w, 'parts')
   for (const u of Object.values(ESS.ESSENTIAL_BY_ID || {})) {
     for (const row of u.table?.rows || []) { const c = row?.[0]; if (typeof c === 'string' && /^[A-Za-z]/.test(c)) add(c.split(' ')[0], 'essentials') }
     harvest(u, 'essentials+')
+    solved(u.drills, 'essentials!')
+    const tip = ESSENTIAL_TIPS[u.id]
+    for (const [en] of tip?.eg || []) add(en, 'essentials')
+    solved(tip?.more, 'essentials!'); harvest(tip?.more, 'essentials+')
+  }
+  // v9: the listening ladder — every line in its speaker's voice; a word on the chips that is no headword
+  // ("bought", "chairs") as a short text of its own
+  for (const k of CLIPS) {
+    for (const l of k.lines) add(l.en, 'clip', CAST[l.who].voice)
+    for (const w of [...k.keys, ...k.decoys]) add(w, 'clip word')
   }
   // v7.4: the series — every line in its speaker's voice; each saying and its example, and the reply
   // questions, in the first voice; the responses in the second and the first, as Part 2's are

@@ -5,7 +5,7 @@
  * what stops that from surfacing as a dead app, so its ranking needs to be
  * checked without depending on a live API key.
  *
- *   npm run test:models
+ *   node scripts/test-model-resolution.mjs
  */
 
 // Stub the network so resolveModel() can be exercised offline.

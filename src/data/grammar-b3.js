@@ -28,12 +28,12 @@ export default [
       '兩件事都用過去完成式：❌ `I had arrived and they had left.` → 只有先發生的那件用 had。'
     ],
     drills: [
-      { type: 'choice', q: 'When I called, she _____ already _____ the office.', options: ['has / left', 'had / left', 'was / leaving', 'did / leave'], answer: 1, explain: '離開發生在打電話之前，用過去完成式 had left。' },
-      { type: 'choice', q: 'He couldn\'t enter because he _____ his badge at home.', options: ['leaves', 'left', 'had left', 'has left'], answer: 2, explain: '把識別證忘在家發生在無法進入之前。' },
+      { type: 'choice', q: 'When I called, she _____ already _____ the office.', options: ['has / left', 'had / left', 'was / leave', 'did / leave'], answer: 1, explain: '離開發生在打電話之前，用過去完成式 had left。' },
+      { type: 'choice', q: 'He couldn\'t enter because he _____ his badge at home.', options: ['leaves', 'had leave', 'had left', 'has left'], answer: 2, explain: '把識別證忘在家發生在無法進入之前，用 had + 過去分詞：had left。' },
       { type: 'choice', q: 'By the time the technician arrived, the system _____ down for two hours.', options: ['was', 'has been', 'had been', 'is'], answer: 2, explain: '在技師抵達（過去）之前就已經持續了兩小時。' },
-      { type: 'order', tokens: ['the', 'meeting', 'had', 'ended', 'before', 'we', 'arrived'], answer: 'The meeting had ended before we arrived', zh: '我們到之前會議就結束了。' },
+      { type: 'order', tokens: ['the', 'meeting', 'had', 'ended', 'before', 'we', 'arrived'], answer: 'The meeting had ended before we arrived', alt: ['Before we arrived the meeting had ended'], zh: '我們到之前會議就結束了。' },
       { type: 'correct', wrong: 'Last night I had watched a movie.', answer: 'Last night I watched a movie.', explain: '只有一件過去的事，用過去簡單式就好。' },
-      { type: 'correct', wrong: 'She had wrote the email before the deadline.', answer: 'She had written the email before the deadline.', explain: 'had 後面接過去分詞 written，不是過去式 wrote。' }
+      { type: 'correct', either: true, wrong: 'She had wrote the email before the deadline.', answer: 'She had written the email before the deadline.', explain: 'had 後面接過去分詞 written，不是過去式 wrote。' }
     ]
   },
 
@@ -50,9 +50,9 @@ export default [
       'unless = if...not：`Unless you hurry, you will miss the train.` = `If you don\'t hurry, ...`'
     ],
     examples: [
-      { en: 'If the test fails, we will roll back.', zh: '如果測試沒過，我們就回滾。', note: 'Type 1' },
+      { en: 'If the test fails, we will roll back.', zh: '如果測試沒過，我們就退回上一版。', note: 'Type 1' },
       { en: 'If you press this button, the machine stops.', zh: '按這個鈕機器就會停。', note: 'Type 0，固定因果' },
-      { en: 'Unless we get approval, the project cannot start.', zh: '除非拿到核准，專案無法開始。', note: 'unless = if not' },
+      { en: 'Unless we get approval, the project cannot start.', zh: '除非拿到核准，否則專案無法開始。', note: 'unless = if not' },
       { en: 'If you need help, just let me know.', zh: '需要幫忙就跟我說。', note: '主句可以是祈使句' }
     ],
     pitfalls: [
@@ -61,12 +61,12 @@ export default [
       '主句忘記 will：❌ `If it rains, we cancel the trip.`（變成 Type 0，語感是「每次下雨都取消」）'
     ],
     drills: [
-      { type: 'choice', q: 'If the client _____ the quote, we will start next week.', options: ['will approve', 'approves', 'approved', 'is approving'], answer: 1, explain: 'if 子句用現在簡單式，主句用 will。' },
-      { type: 'choice', q: 'We _____ the deadline if the parts arrive late.', options: ['miss', 'missed', 'will miss', 'would miss'], answer: 2, explain: 'Type 1 條件句，主句用 will + 原形。' },
+      { type: 'choice', q: 'If the client _____ the quote, we will start next week.', options: ['will approve', 'approves', 'approve', 'is approving'], answer: 1, explain: 'if 子句用現在簡單式，主句才用 will；the client 是第三人稱單數，動詞加 s。' },
+      { type: 'choice', q: 'We _____ the deadline if the parts arrive late.', options: ['missing', 'missed', 'will miss', 'would miss'], answer: 2, explain: 'Type 1 條件句，主句用 will + 原形。' },
       { type: 'choice', q: '_____ you confirm by Friday, we will give the slot to someone else.', options: ['If', 'Unless', 'Although', 'When'], answer: 1, explain: 'Unless = 如果不。「除非你確認，否則名額給別人」。' },
-      { type: 'order', tokens: ['if', 'you', 'have', 'questions', 'please', 'ask', 'me'], answer: 'If you have questions please ask me', zh: '有問題就問我。' },
+      { type: 'order', tokens: ['if', 'you', 'have', 'questions', 'please', 'ask', 'me'], answer: 'If you have questions please ask me', alt: ['Please ask me if you have questions', 'If you have questions ask me please', 'Ask me if you have questions please', 'Please if you have questions ask me', 'Ask me please if you have questions'], zh: '有問題就問我。' },
       { type: 'correct', wrong: 'If the weather will be good, we will go hiking.', answer: 'If the weather is good, we will go hiking.', explain: 'if 子句不用 will。' },
-      { type: 'correct', wrong: 'Unless you don\'t submit it today, you will be late.', answer: 'Unless you submit it today, you will be late.', explain: 'unless 本身已含否定，不要再加 not。' }
+      { type: 'correct', either: true, wrong: 'Unless you don\'t submit it today, you will be late.', answer: 'Unless you submit it today, you will be late.', explain: 'unless 本身已含否定，不要再加 not。' }
     ]
   },
 
@@ -95,9 +95,9 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'If I _____ the answer, I would tell you.', options: ['know', 'knew', 'have known', 'will know'], answer: 1, explain: 'Type 2 條件句，if 子句用過去式表示與現在事實相反。' },
-      { type: 'choice', q: 'If she _____ here, she would know what to do.', options: ['is', 'was', 'were', 'will be'], answer: 2, explain: '假設語氣的 be 動詞用 were（各人稱通用）。' },
+      { type: 'choice', q: 'If she _____ here, she would know what to do.', options: ['is', 'would be', 'were', 'will be'], answer: 2, explain: '假設語氣的 be 動詞用 were（各人稱通用），if 子句裡不用 would。' },
       { type: 'choice', q: 'We _____ more customers if our website loaded faster.', options: ['have', 'will have', 'would have', 'had'], answer: 2, explain: 'Type 2 的主句用 would + 原形。' },
-      { type: 'order', tokens: ['if', 'I', 'were', 'you', 'I', 'would', 'take', 'the', 'train'], answer: 'If I were you I would take the train', zh: '如果我是你，我會搭火車。' },
+      { type: 'order', tokens: ['if', 'I', 'were', 'you', 'I', 'would', 'take', 'the', 'train'], answer: 'If I were you I would take the train', alt: ['I would take the train if I were you'], zh: '如果我是你，我會搭火車。' },
       { type: 'correct', wrong: 'If I would have more money, I would buy a house.', answer: 'If I had more money, I would buy a house.', explain: 'if 子句裡不用 would，直接用過去式。' },
       { type: 'correct', wrong: 'If he was the manager, things will be different.', answer: 'If he were the manager, things would be different.', explain: '假設語氣用 were，主句用 would 不是 will。' }
     ]
@@ -118,7 +118,7 @@ export default [
     examples: [
       { en: 'The engineer who designed this is on leave.', zh: '設計這個的工程師請假了。', note: 'who 指人，當主詞不可省' },
       { en: 'This is the report which explains the issue.', zh: '這是說明問題的那份報告。', note: 'which 指物' },
-      { en: 'The file I sent yesterday is outdated.', zh: '我昨天寄的檔案過期了。', note: '當受詞，that 省略' },
+      { en: 'The file I sent yesterday is outdated.', zh: '我昨天寄的檔案已經不是最新的了。', note: '當受詞，that 省略' },
       { en: 'Our office, which opened in 2020, is downtown.', zh: '我們辦公室（2020 年開幕）在市中心。', note: '逗號補充說明，不能用 that' }
     ],
     pitfalls: [
@@ -127,7 +127,7 @@ export default [
       '中文語序直譯：❌ `Standing at the door the person is my boss.` → ✅ `The person standing at the door is my boss.`'
     ],
     drills: [
-      { type: 'choice', q: 'The candidate _____ we interviewed yesterday accepted the offer.', options: ['who', 'whom', 'which', 'what'], answer: 1, explain: '關係代名詞當受詞（we interviewed him），正式用 whom；口語 who/that 也可，但選項中 whom 最精確。' },
+      { type: 'choice', q: 'The candidate _____ we interviewed yesterday accepted the offer.', options: ['whose', 'whom', 'which', 'what'], answer: 1, explain: '後面的子句缺受詞（we interviewed him），指人用 whom。口語也常說 who、that，或整個省略。' },
       { type: 'choice', q: 'This is the tool _____ solved our problem.', options: ['who', 'which', 'whose', 'what'], answer: 1, explain: 'tool 是物，用 which（或 that）。' },
       { type: 'choice', q: 'Our new office, _____ is near the station, opens next month.', options: ['that', 'which', 'who', 'where'], answer: 1, explain: '逗號的補充說明用法不能用 that，要用 which。' },
       { type: 'choice', q: 'The people _____ attended the workshop received a certificate.', options: ['which', 'who', 'whose', 'whom'], answer: 1, explain: 'people 是人且當主詞（attended），用 who。' },
@@ -162,8 +162,8 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'He _____ me that the meeting was cancelled.', options: ['said', 'told', 'spoke', 'talked'], answer: 1, explain: '後面接受詞 me，要用 tell。say 不能直接接人。' },
-      { type: 'choice', q: 'She asked me where I _____ the file.', options: ['put', 'had put', 'have put', 'did put'], answer: 1, explain: '轉述過去的話，時態往後退一格。' },
-      { type: 'choice', q: 'The client asked _____ we could deliver by Friday.', options: ['that', 'if', 'what', 'which'], answer: 1, explain: '轉述 yes/no 問句用 if 或 whether。' },
+      { type: 'choice', q: 'She asked me where I _____ the file.', options: ['putting', 'had put', 'have put', 'did put'], answer: 1, explain: '轉述過去的話，時態往後退一格。' },
+      { type: 'choice', q: 'The client asked _____ we could deliver by Friday.', options: ['that', 'if', 'do', 'to'], answer: 1, explain: '轉述 yes/no 問句用 if 或 whether 來接，不用 that，也不留下問句的 do。' },
       { type: 'choice', q: 'He said he _____ send the invoice the next day.', options: ['will', 'would', 'is going to', 'shall'], answer: 1, explain: '間接引語中 will 要退成 would。' },
       { type: 'order', tokens: ['she', 'told', 'us', 'that', 'she', 'was', 'leaving', 'early'], answer: 'She told us that she was leaving early', zh: '她告訴我們她要早退。' },
       { type: 'correct', wrong: 'He asked me what time is it.', answer: 'He asked me what time it was.', explain: '間接問句用直述語序，且時態後退。' }
@@ -186,7 +186,7 @@ export default [
     examples: [
       { en: 'She let me use her charger.', zh: '她讓我用她的充電器。', note: 'let + 原形' },
       { en: 'I had the hotel book a taxi.', zh: '我請飯店叫了計程車。', note: 'have + 人 + 原形' },
-      { en: 'I had my passport photocopied.', zh: '我把護照影印了。', note: 'have + 物 + 過去分詞' },
+      { en: 'I had my passport photocopied.', zh: '我請人影印了我的護照。', note: 'have + 物 + 過去分詞' },
       { en: 'We got the vendor to lower the price.', zh: '我們讓廠商降價了。', note: 'get + 人 + to V' }
     ],
     pitfalls: [
@@ -196,10 +196,10 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'The policy makes everyone _____ a badge.', options: ['to wear', 'wear', 'wearing', 'wears'], answer: 1, explain: 'make + 受詞 + 原形動詞。' },
-      { type: 'choice', q: 'I need to get someone _____ this document.', options: ['translate', 'to translate', 'translating', 'translated'], answer: 1, explain: 'get + 人 + to V。' },
-      { type: 'choice', q: 'She had her car _____ last week.', options: ['repair', 'to repair', 'repaired', 'repairing'], answer: 2, explain: '車是被修的，have + 物 + 過去分詞。' },
+      { type: 'choice', q: 'I need to get someone _____ this document.', options: ['translate', 'to translate', 'translates', 'translated'], answer: 1, explain: 'get + 人 + to V。' },
+      { type: 'choice', q: 'She had her car _____ last week.', options: ['repair', 'be repaired', 'repaired', 'repairing'], answer: 2, explain: '車是被修的：have + 物 + 過去分詞，中間不加 be。' },
       { type: 'choice', q: 'My boss let me _____ from home on Fridays.', options: ['to work', 'work', 'working', 'worked'], answer: 1, explain: 'let + 受詞 + 原形。' },
-      { type: 'order', tokens: ['I', 'had', 'the', 'hotel', 'hold', 'my', 'luggage'], answer: 'I had the hotel hold my luggage', zh: '我請飯店幫我寄放行李。' },
+      { type: 'order', tokens: ['I', 'had', 'the', 'hotel', 'hold', 'my', 'luggage'], answer: 'I had the hotel hold my luggage', alt: ['I had my hotel hold the luggage'], zh: '我請飯店幫我寄放行李。' },
       { type: 'correct', wrong: 'They made us to sign a form.', answer: 'They made us sign a form.', explain: 'make 後面接原形動詞，不加 to。' }
     ]
   },
@@ -224,12 +224,12 @@ export default [
     ],
     pitfalls: [
       '加 to：❌ `I saw him to leave.` → ✅ `I saw him leave.`',
-      '用一般子句代替：❌ `I saw that he left.` 文法對但語感不同，指「我得知他離開了」而非親眼看到。',
+      '用一般子句代替，意思就變了：`I saw that he left.` 文法沒錯，但說的是「我得知他離開了」，沒有親眼看到。',
       '第三人稱加 s：❌ `I heard him knocks.` → ✅ `I heard him knock.`'
     ],
     drills: [
-      { type: 'choice', q: 'I saw the manager _____ the room a minute ago.', options: ['to enter', 'enter', 'enters', 'entered'], answer: 1, explain: '感官動詞 + 受詞 + 原形，看到完整動作。' },
-      { type: 'choice', q: 'We heard the alarm _____ for ten minutes.', options: ['ring', 'ringing', 'to ring', 'rings'], answer: 1, explain: '持續十分鐘的進行狀態，用 V-ing。' },
+      { type: 'choice', q: 'I saw him _____ the room a minute ago.', options: ['to enter', 'enter', 'enters', 'entered'], answer: 1, explain: '感官動詞 + 受詞 + 原形，看到完整動作。' },
+      { type: 'choice', q: 'We heard them _____ for ten minutes.', options: ['laughed', 'laughing', 'to laugh', 'laughs'], answer: 1, explain: '持續十分鐘的進行狀態，用 V-ing。' },
       { type: 'choice', q: 'She noticed him _____ nervous during the interview.', options: ['to look', 'looks', 'looking', 'looked'], answer: 2, explain: '面試過程中持續的狀態，用 V-ing。' },
       { type: 'order', tokens: ['I', 'watched', 'the', 'technician', 'replace', 'the', 'part'], answer: 'I watched the technician replace the part', zh: '我看著技師換掉那個零件。' },
       { type: 'correct', wrong: 'I heard her to sing in the next room.', answer: 'I heard her sing in the next room.', explain: '感官動詞後面接原形，不加 to。' },
@@ -266,7 +266,7 @@ export default [
       { type: 'choice', q: 'I am _____ in learning more about the role.', options: ['interesting', 'interested', 'interest', 'interests'], answer: 1, explain: '我是感受者，用 -ed。be interested in 是固定搭配。' },
       { type: 'choice', q: 'The customers were _____ with the service.', options: ['satisfying', 'satisfied', 'satisfy', 'satisfaction'], answer: 1, explain: '顧客是感受者，用 -ed。' },
       { type: 'choice', q: 'It was a _____ experience for everyone.', options: ['frustrated', 'frustrating', 'frustrate', 'frustration'], answer: 1, explain: '經驗是造成挫折的原因，用 -ing。' },
-      { type: 'order', tokens: ['the', 'presentation', 'was', 'surprisingly', 'interesting'], answer: 'The presentation was surprisingly interesting', zh: '那場簡報意外地有趣。' },
+      { type: 'order', tokens: ['the', 'presentation', 'was', 'surprisingly', 'interesting'], answer: 'The presentation was surprisingly interesting', alt: ['Surprisingly the presentation was interesting'], zh: '那場簡報意外地有趣。' },
       { type: 'correct', wrong: 'I was very exciting about the news.', answer: 'I was very excited about the news.', explain: '我是感受興奮的人，用 -ed。' }
     ]
   },
@@ -296,11 +296,11 @@ export default [
     ],
     drills: [
       { type: 'choice', q: 'The role involves testing, debugging, and _____ documentation.', options: ['to write', 'writing', 'write', 'wrote'], answer: 1, explain: '前兩項是 V-ing，第三項要一致。' },
-      { type: 'choice', q: 'She is responsible for hiring and _____ new staff.', options: ['to train', 'trains', 'training', 'trained'], answer: 2, explain: '介系詞 for 後面且與 hiring 平行，用 training。' },
+      { type: 'choice', q: 'She is responsible for hiring and _____ new staff.', options: ['to train', 'train', 'training', 'trainer'], answer: 2, explain: '介系詞 for 後面且與 hiring 平行，用 training。' },
       { type: 'choice', q: 'The plan is not only expensive but also _____.', options: ['risk', 'risking', 'risky', 'to risk'], answer: 2, explain: 'not only 後面是形容詞 expensive，but also 也要接形容詞 risky。' },
-      { type: 'order', tokens: ['we', 'need', 'to', 'reduce', 'cost', 'and', 'improve', 'quality'], answer: 'We need to reduce cost and improve quality', zh: '我們需要降低成本並提升品質。' },
+      { type: 'order', tokens: ['we', 'need', 'to', 'reduce', 'cost', 'and', 'improve', 'quality'], answer: 'We need to reduce cost and improve quality', alt: ['We need to improve quality and reduce cost'], zh: '我們需要降低成本並提升品質。' },
       { type: 'correct', wrong: 'He likes to read, to travel, and cooking.', answer: 'He likes to read, to travel, and to cook.', explain: '三個項目形式要一致，全部用 to V（或全部用 V-ing）。' },
-      { type: 'correct', wrong: 'The course covers grammar, vocabulary, and how you can pronounce words.', answer: 'The course covers grammar, vocabulary, and pronunciation.', explain: '前兩項是名詞，第三項也要用名詞。' }
+      { type: 'correct', wrong: 'The course covers grammar, vocabulary, and to pronounce words.', answer: 'The course covers grammar, vocabulary, and pronunciation.', explain: '前兩項是名詞，第三項也要用名詞。' }
     ]
   },
 
@@ -330,7 +330,7 @@ export default [
       '中文式主詞：❌ `Learn English is hard.` → ✅ `It is hard to learn English.` 或 `Learning English is hard.`'
     ],
     drills: [
-      { type: 'choice', q: '_____ is necessary to confirm the booking in advance.', options: ['That', 'It', 'This', 'There'], answer: 1, explain: '虛主詞用 It，真正的主詞是後面的 to confirm...。' },
+      { type: 'choice', q: '_____ is hard to find a seat on this train.', options: ['That', 'It', 'This', 'There'], answer: 1, explain: '虛主詞用 It，真正的主詞是後面的 to find a seat...。' },
       { type: 'choice', q: 'The box was _____ heavy _____ I could not lift it.', options: ['too / to', 'so / that', 'very / that', 'such / that'], answer: 1, explain: 'so + 形容詞 + that + 子句。' },
       { type: 'choice', q: 'He is experienced _____ to handle this alone.', options: ['enough', 'too', 'so', 'very'], answer: 0, explain: 'enough 放形容詞後面，「夠有經驗可以...」。' },
       { type: 'choice', q: 'I _____ live in Kaohsiung, but I moved to Tainan last year.', options: ['am used to', 'used to', 'use to', 'was used to'], answer: 1, explain: '「以前住但現在不住」用 used to + 原形。' },

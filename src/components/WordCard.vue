@@ -1,267 +1,159 @@
 <script setup>
-import { ref, watch, computed, onMounted, nextTick } from 'vue'
-import AudioButton from './AudioButton.vue'
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
+import AudioButton from '@/components/AudioButton.vue'
+import SoundChunks from '@/components/SoundChunks.vue'
+import WordAnatomy from '@/components/WordAnatomy.vue'
+import UiIcon from '@/components/ui/UiIcon.vue'
 import { useSettings } from '@/stores/settings'
 import { useWords } from '@/stores/words'
 import { shownForms } from '@/lib/lexicon'
-import UiIcon from '@/components/ui/UiIcon.vue'
+import { loadNote, saveNote } from '@/lib/notes'
+import { keepAffix } from '@/lib/format'
 
+/**
+ * A word's card (v9), the same where a word is met for the first time and where it is looked up: how it sounds, in
+ * chunks, what it means, two sentences.
+ *
+ * What else is known about it — its parts, its family, its phrases, the mistake made with it, look-alikes, the
+ * learner's own line — is behind 更多: on a first meeting it was more than anybody read. Looked up (`revealed`), the
+ * card is open.
+ */
 const props = defineProps({
   word: { type: Object, required: true },
-  revealed: { type: Boolean, default: false },
-  showBandTag: { type: Boolean, default: true }
+  revealed: { type: Boolean, default: false }
 })
-
 const settings = useSettings()
 const words = useWords()
-/** The family as chips: real words, not the pieces of contractions (lib/lexicon.js shownForms) */
-const forms = computed(() => shownForms(props.word.headword, props.word.family).slice(0, 6))
-// v7: the dictionary keeps collocations and relatives in `confusables` too
-// (kind 'colloc' / 'family'); only real look-alikes are 容易搞混 (v7.0.5)
-const confusing = computed(() => (props.word.confusables || []).filter(c => c?.word && (!c.kind || c.kind === 'confusable')))
-const audio = ref(null)
 
-const bandClass = computed(() => ({
-  B1: 'chip--plain', B2: 'chip--plain', B3: 'chip--plain'
-}[props.word.band] || 'chip--plain'))
+const open = ref(props.revealed)
+const POS_SHORT = { n: '名', v: '動', adj: '形', adv: '副' }
+
+/** All of them, or two: one for each of its first two meanings, where it has two. */
+const examples = computed(() => {
+  const all = (props.word.examples || []).filter(x => x?.en)
+  if (open.value) return all
+  const first = all[0]
+  return [first, all.find(x => x !== first && (x.m || 0) !== (first?.m || 0) && (x.m || 0) < 2) || all[1]].filter(Boolean)
+})
+const links = computed(() => words.links(props.word.id))
+const family = computed(() => links.value.family.slice(0, 4))
+const parts = computed(() => !!words.anatomy(props.word.headword))
+const forms = computed(() => shownForms(props.word.headword, props.word.family).slice(0, 6))
+/** What is behind 更多, by name. */
+const more = computed(() => [
+  parts.value && '拆解', family.value.length && '同家族', links.value.colloc.length && '搭配', props.word.usage && '用法',
+  links.value.confusables.length && '別搞混', props.word.mnemonic && '記法'
+].filter(Boolean).slice(0, 4).join('、'))
 
 const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 /**
- * Highlight the target word inside its own example sentence: every word of the sentence that IS this
- * word — the headword or one of its forms, as the dictionary's lookup resolves it (am, were, don't for
- * be / do). It used to mark anything starting with the headword or its first 70%: "be" lit up "better",
- * "to" "Tokyo", "study" "Students" (v8.0 QA).
+ * The word marked in a sentence: every word of it that IS this word, the headword or one of its forms, as the
+ * dictionary's lookup resolves it. It used to mark whatever began with the headword: "be" lit up "better" (v8.0 QA).
  */
-function markExample (sentence, word) {
-  if (!sentence || !word?.headword) return sentence
-  const head = word.headword.toLowerCase()
-  const parts = String(sentence).split(/([A-Za-z]+(?:['’][A-Za-z]+)?)/)
-  return parts.map((t, i) => {
-    if (i % 2 === 0) return esc(t)
-    return t.toLowerCase() === head || words.lookup(t) === word.id ? `<em>${t}</em>` : t
-  }).join('')
+function marked (sentence) {
+  const head = props.word.headword.toLowerCase()
+  return String(sentence).split(/([A-Za-z]+(?:['’][A-Za-z]+)?)/)
+    .map((t, i) => (i % 2 === 0 ? esc(t) : t.toLowerCase() === head || words.lookup(t) === props.word.id ? `<mark>${t}</mark>` : t)).join('')
 }
 
-async function autoplay () {
-  if (!settings.state.autoPlayAudio) return
-  await nextTick()
-  audio.value?.play()
-}
+/* the learner's own line */
+const note = ref('')
+const kept = () => saveNote(props.word.id, note.value)
+onMounted(async () => { note.value = await loadNote(props.word.id) })
+onBeforeUnmount(() => { if (open.value) kept() })
 
+const sound = ref(null)
+const autoplay = () => { if (settings.state.autoPlayAudio) sound.value?.playWord() }
 onMounted(autoplay)
-watch(() => props.word.id, autoplay)
+watch(() => props.word.id, async id => { note.value = await loadNote(id); autoplay() })
 </script>
 
 <template>
   <article class="wcard">
-    <!-- ---------- front ---------- -->
-    <header class="wcard__front">
-      <div class="wcard__meta">
-        <span v-if="showBandTag" class="chip" :class="bandClass">{{ word.band }}</span>
-        <span class="chip chip--plain">#{{ word.id }}</span>
-      </div>
-
-      <h1 class="wcard__word">{{ word.headword }}</h1>
-
-      <div class="wcard__sound">
-        <AudioButton ref="audio" :text="word.headword" size="lg" />
-        <span v-if="word.ipa" class="wcard__ipa">{{ word.ipa }}</span>
-        <span v-else-if="!word.enriched" class="wcard__ipa dim">音標載入中…</span>
-      </div>
-
-      <p v-if="forms.length" class="wcard__family">
-        <span v-for="f in forms" :key="f" class="wcard__fam">{{ f }}</span>
-      </p>
+    <header class="wc__top">
+      <SoundChunks ref="sound" :word="word.headword" size="lg" why />
+      <p v-if="word.ipa" class="wc__ipa">{{ word.ipa }}</p>
+      <ul class="wc__means">
+        <li v-for="(m, i) in word.meanings" :key="i"><span class="wc__pos">{{ m.pos }}</span><span class="zh">{{ m.zh }}</span></li>
+      </ul>
     </header>
 
-    <!-- ---------- back ---------- -->
-    <Transition name="reveal">
-      <div v-if="revealed" class="wcard__back">
-        <div class="hr" />
+    <ul v-if="examples.length" class="wc__exs">
+      <li v-for="ex in examples" :key="ex.en" class="wc__ex">
+        <p class="wc__en" v-html="marked(ex.en)" />
+        <AudioButton :text="ex.en" size="sm" />
+        <p class="wc__zh zh">{{ ex.zh }}</p>
+      </li>
+    </ul>
 
-        <section v-if="word.meanings?.length" class="wcard__block">
-          <ul class="means">
-            <li v-for="(m, i) in word.meanings" :key="i" class="mean">
-              <span class="mean__pos">{{ m.pos }}</span>
-              <span class="mean__zh zh">{{ m.zh }}</span>
-            </li>
-          </ul>
-        </section>
-        <p v-else class="dim wcard__pending zh">此單字尚未產生翻譯資料</p>
+    <button v-if="!open && more" class="wc__more zh" data-act="more" @click="open = true">更多：{{ more }}<UiIcon name="chevD" tight /></button>
 
-        <section v-if="word.examples?.length" class="wcard__block stack stack-3">
-          <div class="eyebrow">例句</div>
-          <div v-for="(ex, i) in word.examples" :key="i" class="ex">
-            <div class="ex__row">
-              <p class="ex__en" v-html="markExample(ex.en, word)" />
-              <AudioButton :text="ex.en" size="sm" />
-            </div>
-            <p class="ex__zh zh">{{ ex.zh }}</p>
-          </div>
-        </section>
-
-        <section v-if="confusing.length" class="wcard__block">
-          <div class="confuse">
-            <div class="confuse__head">
-              <UiIcon name="bang" tight />
-              <span class="zh">容易搞混</span>
-            </div>
-            <div v-for="(c, i) in confusing" :key="i" class="confuse__item">
-              <div class="confuse__pair">
-                <span class="confuse__w">{{ word.headword }}</span>
-                <span class="confuse__vs">vs</span>
-                <span class="confuse__w">{{ c.word }}</span>
-                <AudioButton :text="c.word" size="sm" />
-              </div>
-              <p class="confuse__diff zh">{{ c.diff }}</p>
-            </div>
-          </div>
-        </section>
-
-        <section v-if="word.mnemonic" class="wcard__block">
-          <p class="mnemonic zh"><span class="mnemonic__tag">記法</span>{{ word.mnemonic }}</p>
-        </section>
-      </div>
-    </Transition>
+    <div v-if="open" class="wc__web">
+      <section v-if="parts">
+        <h3 class="wc__k zh">拆開來看</h3>
+        <WordAnatomy :word="word.headword" size="md" />
+      </section>
+      <section v-if="forms.length">
+        <h3 class="wc__k zh">它的變化</h3>
+        <p class="wc__forms"><span v-for="f in forms" :key="f">{{ f }}</span></p>
+      </section>
+      <section v-if="family.length">
+        <h3 class="wc__k zh">同一家族</h3>
+        <p class="wc__fam"><span v-for="f in family" :key="f.w"><b>{{ f.w }}</b><i v-if="f.pos" class="zh">{{ POS_SHORT[f.pos] }}</i><em v-if="f.zh" class="zh">{{ f.zh }}</em></span></p>
+      </section>
+      <section v-if="links.colloc.length">
+        <h3 class="wc__k zh">常跟誰一起出現</h3>
+        <p v-for="c in links.colloc" :key="c.en" class="wc__col"><b v-html="marked(c.en)" /><span class="zh">{{ c.zh }}</span><AudioButton :text="c.en" size="sm" /></p>
+      </section>
+      <section v-if="word.usage">
+        <h3 class="wc__k zh">最常用錯的地方</h3>
+        <p class="wc__p zh">{{ keepAffix(word.usage) }}</p>
+      </section>
+      <section v-if="links.confusables.length">
+        <h3 class="wc__k zh">別跟它搞混</h3>
+        <p v-for="c in links.confusables" :key="c.word" class="wc__p zh"><b class="wc__w">{{ c.word }}</b>　{{ c.diff }}</p>
+      </section>
+      <section v-if="word.mnemonic">
+        <h3 class="wc__k zh">記法（參考）</h3>
+        <p class="wc__p zh">{{ word.mnemonic }}</p>
+      </section>
+      <section>
+        <label class="wc__k zh" :for="`note${word.id}`">我的句子</label>
+        <textarea :id="`note${word.id}`" v-model="note" class="input wc__note" rows="2" placeholder="跟自己有關的最好記，中英混寫也可以" autocapitalize="off" spellcheck="false" @change="kept" />
+      </section>
+    </div>
   </article>
 </template>
 
 <style scoped>
-.wcard { overflow: hidden; }
+.wcard { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-4) var(--sp-3); }
 
-.wcard__front {
-  padding: var(--sp-5) var(--sp-5) var(--sp-4);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp-3);
-  text-align: center;
-}
+.wc__top { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+.wc__ipa { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.4; color: var(--ink-2); }
+.wc__means { list-style: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.wc__means li { display: flex; align-items: baseline; gap: 8px; font-size: var(--step-1); font-weight: 700; line-height: 1.45; }
+.wc__pos { font-family: var(--font-word); font-size: var(--step--1); font-weight: 500; color: var(--ink-3); }
 
-.wcard__meta { display: flex; gap: var(--sp-2); }
+.wc__exs { list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 0.5px solid var(--rule); }
+.wc__ex { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--sp-2); }
+.wc__en { font-family: var(--font-word); font-size: 1.125rem; line-height: 1.45; text-wrap: pretty; }
+.wc__en :deep(mark) { background: var(--sun-wash); color: inherit; padding: 0 3px; border-radius: 5px; font-weight: 700; box-shadow: inset 0 -2px 0 var(--sun); }
+.wc__zh { grid-column: 1; font-size: var(--step--1); line-height: 1.5; color: var(--ink-2); }
 
-.wcard__word {
-  font-family: var(--font-word);
-  font-size: clamp(2.2rem, 12vw, 3.4rem);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
-  word-break: break-word;
-  padding: var(--sp-1) 0;
-}
+.wc__more { align-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--sp-3); font-size: var(--step--1); font-weight: 600; color: var(--pen); }
 
-.wcard__sound { display: flex; align-items: center; gap: var(--sp-3); }
-
-.wcard__ipa {
-  font-family: var(--font-mono);
-  font-size: var(--step-0);
-  color: var(--ink-2);
-  letter-spacing: 0.01em;
-}
-
-.wcard__family {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
-  margin-top: var(--sp-1);
-}
-.wcard__fam {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  color: var(--ink-3);
-  background: var(--surface-2);
-  border-radius: var(--radius-sm);
-  padding: 2px 7px;
-}
-
-.wcard__back { padding: 0 var(--sp-5) var(--sp-5); }
-.wcard__block { margin-top: var(--sp-4); }
-.wcard__pending { text-align: center; padding: var(--sp-4) 0; font-size: var(--step--1); }
-
-/* meanings */
-.means { display: flex; flex-direction: column; gap: var(--sp-2); }
-.mean { display: flex; align-items: baseline; gap: var(--sp-3); }
-.mean__pos {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  color: var(--jade);
-  background: var(--jade-wash);
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-  min-width: 42px;
-  text-align: center;
-}
-.mean__zh { font-size: var(--step-1); font-weight: 500; line-height: 1.5; }
-
-/* examples */
-.ex {
-  background: var(--surface-2);
-  border-radius: var(--radius);
-  padding: var(--sp-3);
-  display: flex; flex-direction: column; gap: var(--sp-1);
-}
-.ex__row { display: flex; align-items: flex-start; gap: var(--sp-2); }
-.ex__en {
-  font-family: var(--font-word);
-  font-size: var(--step-1);
-  line-height: 1.5;
-  flex: 1;
-}
-.ex__en :deep(em) {
-  font-style: normal;
-  font-weight: 600;
-  color: var(--jade);
-  border-bottom: 2px solid var(--jade-edge);
-}
-.ex__zh { font-size: var(--step--1); color: var(--ink-2); }
-
-/* confusables */
-.confuse {
-  border: 1px solid var(--amber-edge);
-  background: var(--amber-wash);
-  border-radius: var(--radius);
-  padding: var(--sp-3);
-  display: flex; flex-direction: column; gap: var(--sp-3);
-}
-.confuse__head {
-  display: flex; align-items: center; gap: 6px;
-  color: var(--amber);
-  font-size: var(--step--1);
-  font-weight: 700;
-}
-.confuse__item { display: flex; flex-direction: column; gap: var(--sp-1); }
-.confuse__pair { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-.confuse__w {
-  font-family: var(--font-word);
-  font-size: var(--step-1);
-  font-weight: 600;
-}
-.confuse__vs {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  color: var(--ink-3);
-}
-.confuse__diff { font-size: var(--step--1); color: var(--ink-2); line-height: 1.6; }
-
-/* mnemonic */
-.mnemonic {
-  font-size: var(--step--1);
-  color: var(--ink-2);
-  background: var(--surface-2);
-  border-radius: var(--radius);
-  padding: var(--sp-3);
-  line-height: 1.65;
-}
-.mnemonic__tag {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  color: var(--violet);
-  background: var(--violet-wash);
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
-  margin-right: var(--sp-2);
-}
-
-/* reveal */
-.reveal-enter-active { transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
-.reveal-enter-from { opacity: 0; transform: translateY(-6px); }
+.wc__web { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) 0 var(--sp-2); border-top: 0.5px solid var(--rule); animation: rise 0.2s ease-out; }
+.wc__web section { display: flex; flex-direction: column; gap: 4px; }
+.wc__k { font-size: var(--step--1); font-weight: 700; line-height: 1.5; color: var(--ink-2); }
+.wc__p { font-size: var(--step-0); line-height: 1.6; }
+.wc__w, .wc__forms, .wc__fam b, .wc__col b { font-family: var(--font-word); }
+.wc__forms { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: var(--step-0); }
+.wc__fam { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: var(--step-0); }
+.wc__fam span { display: inline-flex; align-items: baseline; gap: 5px; }
+.wc__fam i, .wc__fam em { font-style: normal; font-size: var(--step--1); color: var(--ink-2); }
+.wc__fam i { font-weight: 700; color: var(--pen); }
+.wc__col { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 10px; min-height: 44px; font-size: var(--step-0); }
+.wc__col span { font-size: var(--step--1); color: var(--ink-2); }
+.wc__col :deep(mark) { background: none; color: var(--pen); }
+.wc__note { font-size: var(--step-0); resize: none; }
 </style>

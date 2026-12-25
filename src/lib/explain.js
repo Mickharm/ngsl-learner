@@ -26,13 +26,19 @@
  * lets the notebook say "most of your misses are parts of speech" and offer
  * the drill for that — instead of a flat list of the same words.
  *
+ * v9: what stands on the screen after a miss is one line and one example
+ * (lib/followup.js). This is what that line is chosen by (`diagnose`), and the
+ * full explanation behind 看完整說明 (`feedbackFor`, components/WordWhy.vue).
+ *
  * Pure.
  */
 import { lookAlike, editDistance } from './confusion.js'
 import { slotReason, FORM_TRICK } from './slot.js'
 import { POS_ZH, POS_TAG, normPos } from './forms.js'
 import { glossOf } from './game.js'
-import { linksOf, posKey } from './tasks.js'
+import { linksOf, posKey, relativeIn } from './tasks.js'
+import { posIn } from './kin.js'
+import { misspelt, missedRule } from './inflect.js'
 
 export const CAUSES = Object.freeze({
   unknown: { label: '還不熟', tone: 'plain', tip: '還沒進到記憶裡的字，先把它和一個搭配、一個畫面綁在一起，比多看幾次有用。' },
@@ -48,16 +54,36 @@ export const CAUSES = Object.freeze({
 const lc = s => String(s || '').toLowerCase()
 
 /**
+ * The word that was picked or typed instead, when the dictionary has it — as itself: "arrived" is not arrive mistaken
+ * for another, nor is "taped" tape, where tapped was wanted. Only a relative is known by any of its forms (employers,
+ * for employees): unless it is a word of its own (economics).
+ *
+ * @param {object} a.words  { get, find, lookup, forms } of stores/words.js
+ */
+export function otherWord ({ task, verdict: v, word, words }) {
+  if (v.correct || v.unknown || (!task.options && misspelt(task.headword, task.target, v.given, task.posKey))) return null
+  // (a Chinese option without a word behind it)
+  if (!v.givenId && !/^[a-z']+$/i.test(v.given)) return null
+  const ofRelative = () => {
+    const w = !relativeIn(word, words.forms, v.given) && words.get(words.lookup(v.given))
+    return w && w.family.some(f => lc(f) === lc(v.given)) && words.forms.related(word.headword, w.headword) ? w : null
+  }
+  const w = v.givenId ? words.get(v.givenId) : words.find(v.given) || ofRelative()
+  return w && w.id !== word.id && w.meanings.length ? w : null
+}
+
+/**
  * Give a miss its cause.
  *
  * @param {object} a
  * @param {object} a.task     lib/tasks.js task
  * @param {object} a.verdict  lib/tasks.js judge() result
  * @param {object} a.word
+ * @param {object} [a.other]  the word that was picked or typed, when the app holds it
  * @param {object} [a.forms]
  * @returns {string|null} a CAUSES key, or null for a clean right answer
  */
-export function diagnose ({ task, verdict, word, forms = null }) {
+export function diagnose ({ task, verdict, word, other = null, forms = null }) {
   if (verdict.correct) return verdict.formSlip ? 'form' : null
   if (verdict.unknown) return 'unknown'
   const head = lc(word.headword)
@@ -66,27 +92,35 @@ export function diagnose ({ task, verdict, word, forms = null }) {
   if (task.kind === 'listen') return 'listening'
   if (task.kind === 'sense' || task.kind === 'word') return 'meaning'
 
-  if (task.kind === 'pick' || task.kind === 'gloss') {
+  if (task.kind === 'pick' || task.kind === 'gloss' || task.kind === 'pos') {
     if (verdict.rel === 'family' || forms?.related?.(head, given)) return 'family'
     if (lookAlike(head, given)) return 'lookalike'
     return 'meaning'
   }
 
-  // produced answers: spell, type, form, colloc, dictation
+  // produced answers: chunk, spell, type, form, colloc, dictation
   if (!given) return task.kind === 'dictation' ? 'listening' : 'recall'
   const target = lc(task.target)
   if (task.kind === 'dictation') {
     const dd = editDistance(given, target)
     return dd <= 2 || dd <= Math.floor(target.length * 0.34) ? 'spelling' : 'listening'
   }
-  if (given !== target && forms?.related?.(head, given)) {
-    // a relative, or an inflection of the word itself
-    const fam = forms.familyOf(head).some(m => m.w === given && m.w !== head)
-    return fam ? 'family' : 'form'
-  }
+  // the right form, written by the wrong rule: refered, begined, taped for tapped
+  if (misspelt(head, target, given, task.posKey)) return 'spelling'
   const d = editDistance(given, target)
-  if (d <= 2 || d <= Math.floor(target.length * 0.34)) return 'spelling'
-  if (lookAlike(target, given)) return 'lookalike'
+  const slip = d <= 2 || d <= Math.floor(target.length * 0.34)
+  // heard and spelled: whatever came out, it is the spelling (or nothing did)
+  if (task.kind !== 'spell' && task.kind !== 'chunk') {
+    // one of the word's own forms (thought for thinking), or a relative
+    if (given !== target && (given === head || (word.family || []).some(f => lc(f) === given))) return 'form'
+    // … a relative with the part of speech that is wanted (hardly for hard) is wrong in its meaning, not in that
+    const kin = given !== target && relativeIn(word, forms, given, other)
+    if (kin) return kin.pos && kin.pos === (task.posKey || posIn(word, task.sentence, forms)) ? 'meaning' : 'family'
+    if (given !== target && forms?.related?.(head, given)) return 'form'
+  }
+  if (slip) return 'spelling'
+  // "conclood" is no word: it only looks like one because it was meant to be conclude
+  if (lookAlike(target, given)) return other ? 'lookalike' : 'spelling'
   return 'recall'
 }
 
@@ -124,7 +158,7 @@ const side = (w, forms) => w && ({
 })
 
 /**
- * Everything the feedback sheet shows for one answer.
+ * Everything the full explanation shows for one answer.
  *
  * @param {object} a
  * @param {object} a.task
@@ -133,19 +167,17 @@ const side = (w, forms) => w && ({
  * @param {object} [a.other]   the word that was picked or typed, when it is a word the app holds
  * @param {object} [a.forms]
  * @param {object} [a.card]    the card AFTER grading (for the miss count)
- * @param {(headword:string)=>string[]|null} [a.chunksOf]  syllables of a headword
- * @param {boolean} [a.exam]  the weekend paper: its 「不知道」 is 跳過, counted wrong
  * @param {(headword:string)=>string} [a.zhOf]
  * @returns {{
  *   cause:string|null, label:string, tone:string, headline:string,
  *   why:string, cueFound:boolean, formTable:Array|null,
  *   contrast:null|{ mine:object, right:object, letters:Array|null },
- *   spell:null|Array<{ch:string, ok:boolean}>, chunks:string[]|null,
- *   hook:string, colloc:Array, family:Array, misses:number, leech:boolean
+ *   spell:null|Array<{ch:string, ok:boolean}>,
+ *   tip:string, hook:string, colloc:Array, misses:number, leech:boolean
  * }}
  */
-export function feedbackFor ({ task, verdict, word, other = null, forms = null, card = null, chunksOf = () => null, zhOf = () => '', exam = false }) {
-  const cause = diagnose({ task, verdict, word, forms })
+export function feedbackFor ({ task, verdict, word, other = null, forms = null, card = null, zhOf = () => '' }) {
+  const cause = diagnose({ task, verdict, word, other, forms })
   const C = cause ? CAUSES[cause] : null
   const head = lc(word.headword)
   const links = linksOf(word, forms, zhOf)
@@ -154,21 +186,21 @@ export function feedbackFor ({ task, verdict, word, other = null, forms = null, 
   const s = task.sentence
   const out = {
     cause, label: C?.label || '', tone: C?.tone || 'jade', headline: '', why: '', cueFound: false, formTable: null,
-    contrast: null, spell: null, chunks: null,
-    hook: String(word.mnemonic || ''), colloc: links.colloc.slice(0, 3), family: links.family.slice(0, 4),
+    contrast: null, spell: null, tip: C?.tip || '',
+    hook: String(word.mnemonic || ''), colloc: links.colloc.slice(0, 3),
     misses: card?.lapses || 0, leech: (card?.lapses || 0) >= LEECH_AT
   }
   if (!cause) return out
 
   const given = lc(verdict.given)
-  const mine = side(other, forms)
+  // (a relative outside the dictionary: by what the word's own entry says of it)
+  const kin = !other && links.family.find(m => m.w === given && m.zh)
+  const mine = side(other, forms) || (kin ? { headword: kin.w, pos: POS_TAG[kin.pos] || '', zh: kin.zh, ex: null } : null)
   // the right word as THIS task asked it: the sense its sentence uses, in that sentence
   const right = { ...side(word, forms), pos: task.pos || side(word, forms).pos, zh: task.gloss || glossOf(word), ex: s ? { en: s.en, zh: s.zh } : (word.examples?.[0] || null) }
 
-  if (cause === 'unknown') {
-    // the weekend paper's button is 跳過, and a skipped item counts wrong there (v8.0 QA)
-    out.headline = exam ? '這一題跳過了，算一題錯。現在把它看清楚：' : '按「不知道」不會退階——比猜錯好。現在把它看清楚：'
-  } else if (cause === 'family') {
+  // (not known: there is nothing to put right, only the word to look at)
+  if (cause === 'family') {
     const gp = forms?.posOf?.(given) || (other ? posKey(other, forms) : '')
     out.headline = gp && pk && gp !== pk
       ? `${given} 是${POS_ZH[gp]}，這一格要的是${POS_ZH[pk]} ${task.target}。`
@@ -180,34 +212,31 @@ export function feedbackFor ({ task, verdict, word, other = null, forms = null, 
     out.formTable = FORM_TRICK
     if (mine) out.contrast = { mine, right, letters: null }
   } else if (cause === 'form') {
-    out.headline = verdict.correct
-      ? `字對了，但這句要的是 ${task.target}（${head} 的變化形）。算對，下次再考一次。`
-      : `${given} 是 ${head} 的另一個形，這句要的是 ${task.target}。`
+    out.headline = `${given} 是 ${head} 的另一個形，這句要的是 ${task.target}。`
   } else if (cause === 'lookalike') {
     out.headline = `${given} 和 ${head} 長得很像，意思完全不同。`
     out.contrast = { mine: mine || { headword: given, pos: '', zh: zhOf(given) || '', ex: null }, right, letters: letterContrast(given, head) }
   } else if (cause === 'meaning') {
-    if (task.options && task.options[0]?.zh !== undefined && task.kind !== 'pick' && task.kind !== 'gloss') {
-      out.headline = mine ? `「${verdict.given}」是 ${mine.headword} 的意思。` : `${head} 不是「${verdict.given}」。`
-    } else {
-      out.headline = mine ? `${given} 是「${mine.zh}」，這裡要的是「${right.zh}」。` : `這裡要的是 ${head}（${right.zh}）。`
-    }
+    // (the two side by side say it, and so does the line above them)
     if (mine) out.contrast = { mine, right, letters: null }
+    else out.headline = ['sense', 'word', 'listen'].includes(task.kind) ? `${head} 不是「${verdict.given}」。` : `這裡要的是 ${head}（${right.zh}）。`
   } else if (cause === 'spelling') {
-    out.spell = spellDiff(task.target, given)
+    const target = lc(task.target)
+    const rule = missedRule(head, target, given, task.posKey)
+    if (rule) out.tip = ''       // not how the word sounds, but the rule in the line above
+    if (rule?.rule === 'own' && rule.slips.includes(given)) return out     // begined and began: letter by letter says nothing
+    out.spell = spellDiff(target, given)
     const bad = out.spell.filter(x => !x.ok).length
-    out.headline = bad ? `差 ${bad} 個字母。紅色的是你漏掉或拼錯的地方：` : '字母都有，順序不對：'
-    out.chunks = chunksOf(head)
-  } else if (cause === 'recall') {
-    out.headline = given ? `你寫的是 ${given}，這裡要的是 ${task.target}。` : `這裡要的是 ${task.target}。`
-    out.chunks = chunksOf(head)
+    const over = given.length - (target.length - bad)      // letters that belong nowhere
+    const sorted = t => [...t].sort().join('')
+    out.headline = sorted(given) === sorted(target) ? '字母都有，順序不對：'
+      : !bad ? `多了 ${over} 個字母，正確的是：` : over > bad ? '紅色的地方不一樣：' : `差 ${bad} 個字母，紅色的地方：`
   } else if (cause === 'listening') {
     // v8.0 QA: 「你聽成了」 only when the two sound alike; otherwise it was the meaning that was picked
     out.headline = !mine ? '這個字用聽的還抓不到。'
       : lookAlike(mine.headword, head) ? `你聽成了 ${mine.headword}（${mine.zh}）。`
         : `你選的是 ${mine.headword} 的意思（${mine.zh}）；聽到的是 ${head}。`
     if (mine) out.contrast = { mine, right, letters: lookAlike(mine.headword, head) ? letterContrast(mine.headword, head) : null }
-    out.chunks = chunksOf(head)
   }
   return out
 }
@@ -250,11 +279,11 @@ export function summarize (errors, { now = Date.now(), days = 30 } = {}) {
   return { total, causes }
 }
 
-/** Rows logged before v7 carry only the task: the best that can be said of them. */
+/** Rows without a cause (logged before v7) carry only the task: the best that can be said of them. */
 function legacyCause (payload) {
   const m = payload?.mode
   if (m === 'listen') return 'listening'
-  if (m === 'spell') return 'spelling'
+  if (m === 'spell' || m === 'chunk') return 'spelling'
   if (m === 'cloze') return 'recall'
   if (m === 'meaning' || m === 'recall' || m === 'learn' || m === 'card') return 'meaning'
   return null

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict'
 import { makeForms, parseFamilies, normPos } from '../src/lib/forms.js'
-import { slotReason, GENERAL } from '../src/lib/slot.js'
+import { slotReason, formReason, plainReason, GENERAL } from '../src/lib/slot.js'
 
 let n = 0
 const ok = (c, m) => { assert.ok(c, m); n++ }
@@ -87,6 +87,24 @@ for (const pos of ['n', 'v', 'adj', 'adv']) {
   ok(!r.found && r.why.startsWith('這一句沒有明顯的線索字') && r.why.endsWith(GENERAL[pos].split('：')[1]), `nothing to go on (${pos}) → the general rule, said as general, marked as not found`)
 }
 ok(R('x', 'y', 'prep').why === '' && !R('x', 'y', 'prep').found, 'an unknown part of speech says nothing')
+
+/* ---- which form of a word: said of the one that stands there, and only where a word shows it ---- */
+{
+  const why = (before, after, w, pos) => formReason(before, after, w, w, pos)?.short || ''
+  for (const [b, a, w, pos, short] of [
+    ['I did not ', ' you.', 'recognize', 'v', 'did not 後面的動詞用原形'], ['They can hardly ', ' on it.', 'exist', 'v', 'can hardly 後面的動詞用原形'],
+    ['Does your store ', ' this brand?', 'carry', 'v', '問句有 does，動詞用原形'], ['What time did your flight ', ' yesterday?', 'arrive', 'v', '問句有 did，動詞用原形'],
+    ['Did that accident really ', ' last night?', 'happen', 'v', '問句有 did，動詞用原形'], ['The joke made everyone ', ' loudly.', 'laugh', 'v', 'made everyone 後面的動詞用原形'],
+    ['A hot bath will help ', ' your nerves.', 'calm', 'v', 'help 後面的動詞用原形'], ['', ' the flour with warm milk.', 'mix', 'v', '叫人做事，用動詞原形開頭'],
+    ['I had a very busy ', ' at work.', 'day', 'n', '前面有 a，名詞用單數'], ['See you next ', '.', 'week', 'n', 'next 後面的名詞用單數'], ['The young ', ' is playing.', 'child', 'n', '後面的動詞是 is，主詞用單數']
+  ]) ok(why(b, a, w, pos) === short, `${b}＿${a} → ${short} (${why(b, a, w, pos)})`)
+  for (const [b, a, w, pos] of [
+    ['Can you tell me where they ', ' tickets?', 'sell', 'v'], ['', ' we go for a walk?', 'shall', 'v'], ['They ', ' three houses.', 'own', 'v'], ['Take a deep breath and ', '.', 'relax', 'v'],
+    ['We must reduce the ', ' of production.', 'cost', 'n'], ['What ', ' is the rental car?', 'color', 'n'], ['A friend of the ', ' was there.', 'owner', 'n'], ['She has a car and big ', '.', 'house', 'n']
+  ]) ok(!why(b, a, w, pos), `${b}＿${a} → nothing shows it (${why(b, a, w, pos)})`)
+  ok(plainReason('They ', 'grows').short === '主詞是 they，動詞不加 s' && plainReason('The trains usually ', 'runs').short === '主詞是複數，動詞不加 s', 'they ＿, not grows: whose verb it is')
+  ok(plainReason('They ', 'growing').rule === 'ing:be' && !plainReason('Step outside and ', 'breathes') && !plainReason('They ', 'grew'), '… not growing; and of grew there is nothing to say')
+}
 // punctuation and case do not matter
 ok(found('“I had NO ', '!”', 'n', 'no'), 'case and quotes are ignored')
 

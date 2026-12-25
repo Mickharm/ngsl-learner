@@ -3,7 +3,8 @@
    the model changes. [word](/phonemes/) pins one word's pronunciation (misaki notation).
    python build_overrides.py <texts.json> <out overrides.json>"""
 import json, re, sys
-texts = {e["text"] for e in json.load(open(sys.argv[1], encoding="utf-8"))}
+items = json.load(open(sys.argv[1], encoding="utf-8"))
+texts = {e["text"] for e in items}
 out = {}
 def pin(text, word, ipa):
     assert text in texts, "not in the app's texts: " + text
@@ -88,6 +89,7 @@ say('"Don\'t worry. Two other people are late too, so we will start at 9:30."', 
 say("The next train leaves at 10:15.", "The next train leaves at ten fifteen.")
 say("How do you read 6:05?", "How do you read six oh five?")
 say("My name is Chen. My number is 0912-345-678.", "My name is Chen. My number is oh nine one two, three four five, six seven eight.")
+say("My number is 0912-345-678.", "My number is oh nine one two, three four five, six seven eight.")
 say("there is / there are", "there is, there are")
 
 # --- v7.3.0, the 18 new stories: found by listening back (Whisper, then the phoneme recogniser confirmed both) ---
@@ -107,5 +109,26 @@ pin("Perfect small talk. Lin would be proud.", "Perfect", "pˈɜɹfəkt")   # at
 say("Kai! You opened with the third sentence!", "Kai! . You opened with the third sentence!")   # no pause after the name: heard as "Caillou opened"
 pin("I got this shirt in Taipei.", "this", "ðˈɪs")              # unstressed, its s ran into "shirt": heard as "the shirt"
 pin("She talks fast, and you didn't pause it once.", "it", "ˈɪt")   # unstressed it was /ət/: heard as "pause at once"
+# --- v9.0, the lessons' sentences with the answer in them: found by reading the plan ---
+pin("I often read the news on the train to work.", "read", "ɹˈid")          # a habit, not yesterday
+pin("After many years here, I am used to driving on the left.", "used", "jˈust")
+say("If she leaves right now, she will catch the 8:30 train.", "If she leaves right now, she will catch the eight thirty train.")
+say("The train leaves at 10:30. That is half past ten.", "The train leaves at ten thirty. That is half past ten.")
+say("We have lunch at 12:00 p.m.", "We have lunch at twelve p.m.")
+say("The party ended after midnight, at 12:30 a.m.", "The party ended after midnight, at twelve thirty a.m.")
+# ... and by listening back (Whisper):
+pin("It is not easy to find a good apartment in this city.", "this", "ðˈɪs")   # weak, it ran into "city": heard as "the city"
+say("I moved to this city when I was ten years old.", "I moved to, [this](/ðˈɪs/) city, when I was ten years old.")
+say("On Friday, Ruth took the form and the doctor's letter back to the branch.", "On Friday, Ruth took the form and the doctor's letter, back to the branch.")   # "led her back"
+# --- v9.0, the listening clips: made for people who understand two words in ten ---
+say("I watched movies all weekend.", "I [watched](/wˈɑʧt/), movies all weekend.")   # the -ed was gone
+say("Kai, I need to call my wife.", "Kai! I need to call my wife.")                  # a name, then a breath
+say("Kai, which train goes to the market?", "Kai, . Which train goes to the market?")
+say("Emma, we're five hours early!", "Emma, . We're five hours early!")
+for e in items:                                                    # two sentences: a clear pause between them (gen_full_kokoro.py plain)
+    if "clip" in e["src"]:
+        t = out.get(e["text"], e["text"])
+        cut = re.sub(r"(?<=[a-z0-9][.?!]) (?=[A-Z])", "\n", t) if e["text"] == t else t
+        if cut != t: out[e["text"]] = cut
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print(len(out), "overrides")

@@ -4,25 +4,23 @@ import { useWords } from '@/stores/words'
 import { EXAMPLES, PARTS, familyOf } from '@/data/morphology'
 
 /**
- * A headword written on the four-line staff (英文四線格), the way it was
- * first written in a Taiwanese exercise book — and marked up the way a
- * student marks a word to remember it:
+ * The parts of a word on the four-line staff (英文四線格), the way it was first
+ * written in a Taiwanese exercise book — and marked up the way a student marks
+ * a word to remember it: highlighter over each part (pink 字首, yellow 字根,
+ * blue 字尾, nothing on the plain base word), its meaning written under it in
+ * textbook Kai, a formula line, and a legend. Colour is never shown without its
+ * legend (the v2 complaint).
  *
- *   parts      highlighter over each part (pink 字首, yellow 字根, blue 字尾,
- *              nothing on the plain base word), its meaning written under it
- *              in textbook Kai, a formula line, and a legend
- *   syllables  the word split by dictionary dots, a dot over the stressed
- *              syllable, and a legend saying what the dot means
- *   whole      one syllable: just the word on the staff
- *
- * Colour is never shown without its legend (the v2 complaint).
+ * A word without parts shows nothing here. How it sounds is SoundChunks.vue.
  */
 const props = defineProps({
   word: { type: String, required: true },
   size: { type: String, default: 'lg' },      // lg | md | sm
   legend: { type: Boolean, default: true },
   /** tap a part to list other words that use it */
-  explore: { type: Boolean, default: true }
+  explore: { type: Boolean, default: true },
+  /** what the parts come to, in place of the data's: 「？」 while the word is being guessed from them */
+  sum: { type: String, default: '' }
 })
 
 const words = useWords()
@@ -32,16 +30,17 @@ watch(() => props.word, () => { picked.value = null })
 
 const KIND_ZH = { prefix: '字首', root: '字根', suffix: '字尾', base: '原本的字' }
 const kindsShown = computed(() => {
-  if (an.value?.mode !== 'parts') return []
+  if (!an.value) return []
   const present = new Set(an.value.tiles.map(t => t.kind))
   return ['prefix', 'root', 'base', 'suffix'].filter(k => present.has(k))
 })
 
 const formula = computed(() => {
   const a = an.value
-  if (a?.mode !== 'parts') return ''
+  if (!a) return ''
   const left = a.tiles.filter(t => t.kind !== 'link' && t.gloss).map(t => t.gloss.split(/[、；]/)[0]).join(' ＋ ')
-  return a.zh ? `${left} → ${a.zh}` : left
+  const all = props.sum || a.zh
+  return all ? `${left} → ${all}` : left
 })
 
 const pickedInfo = computed(() => {
@@ -66,51 +65,32 @@ function pick (t) {
 
 <template>
   <div v-if="an" class="ana" :class="`ana--${size}`">
-    <!-- parts -->
-    <template v-if="an.mode === 'parts'">
-      <div class="ana__row" :aria-label="word">
-        <component
-          :is="explore && t.kind !== 'base' && t.kind !== 'link' ? 'button' : 'span'"
-          v-for="(t, i) in an.tiles" :key="i"
-          class="ana__col"
-          :class="{ 'ana__col--on': picked === t, 'ana__col--first': i === 0, 'ana__col--last': i === an.tiles.length - 1 }"
-          type="button"
-          @click="pick(t)"
-        >
-          <span class="staff ana__staff"><span class="mark" :class="`mark--${t.kind}`">{{ t.text }}</span></span>
-          <span v-if="t.kind !== 'link'" class="ana__gloss">{{ t.gloss || ' ' }}</span>
-          <span v-if="t.base" class="ana__base">{{ t.base }}</span>
-        </component>
-      </div>
-      <p v-if="formula && size !== 'sm'" class="ana__formula">{{ formula }}</p>
-      <div v-if="pickedInfo" class="ana__more zh">
-        <p><b class="en">{{ pickedInfo.label }}</b>　{{ pickedInfo.zh }}<template v-if="pickedInfo.pos">，做出{{ POS_ZH[pickedInfo.pos] }}</template></p>
-        <p v-if="pickedInfo.more" class="ana__moretext">{{ pickedInfo.more }}</p>
-        <p v-if="pickedInfo.list.length" class="ana__also">
-          一樣有它的字：<span v-for="e in pickedInfo.list" :key="e.w" class="ana__alsow"><b class="en">{{ e.w }}</b> {{ e.zh }}</span>
-        </p>
-      </div>
-      <div v-if="legend" class="legend ana__legend">
-        <span v-for="k in kindsShown" :key="k" class="legend__k"><span class="legend__sw" :class="`lt--${k}`" />{{ KIND_ZH[k] }}</span>
-        <span v-if="explore && kindsShown.some(k => k !== 'base')" class="legend__k">點螢光筆的部分看更多</span>
-      </div>
-    </template>
-
-    <!-- syllables -->
-    <template v-else-if="an.mode === 'syllables'">
-      <div class="ana__syls" :aria-label="word">
-        <span class="staff ana__staff ana__staff--whole"><template v-for="(t, i) in an.tiles" :key="i"><span v-if="i" class="syl__dot" aria-hidden="true">·</span><span class="syl" :class="{ 'syl--stress': t.stress }">{{ t.text }}</span></template></span>
-      </div>
-      <div v-if="legend" class="legend ana__legend">
-        <span class="legend__k">分 {{ an.tiles.length }} 段念</span>
-        <span class="legend__k"><span class="ana__key" aria-hidden="true">•</span>上面有點的那段是重音：念最大聲、最長</span>
-      </div>
-    </template>
-
-    <!-- one syllable -->
-    <template v-else>
-      <span class="staff ana__staff ana__staff--whole ana__whole">{{ word }}</span>
-    </template>
+    <div class="ana__row" :aria-label="word">
+      <component
+        :is="explore && t.kind !== 'base' && t.kind !== 'link' ? 'button' : 'span'"
+        v-for="(t, i) in an.tiles" :key="i"
+        class="ana__col"
+        :class="{ 'ana__col--on': picked === t, 'ana__col--first': i === 0, 'ana__col--last': i === an.tiles.length - 1 }"
+        type="button"
+        @click="pick(t)"
+      >
+        <span class="staff ana__staff"><span class="mark" :class="`mark--${t.kind}`">{{ t.text }}</span></span>
+        <span v-if="t.kind !== 'link'" class="ana__gloss">{{ t.gloss || ' ' }}</span>
+        <span v-if="t.base" class="ana__base">{{ t.base }}</span>
+      </component>
+    </div>
+    <p v-if="formula && size !== 'sm'" class="ana__formula">{{ formula }}</p>
+    <div v-if="pickedInfo" class="ana__more zh">
+      <p><b class="en">{{ pickedInfo.label }}</b>　{{ pickedInfo.zh }}<template v-if="pickedInfo.pos">，做出{{ POS_ZH[pickedInfo.pos] }}</template></p>
+      <p v-if="pickedInfo.more" class="ana__moretext">{{ pickedInfo.more }}</p>
+      <p v-if="pickedInfo.list.length" class="ana__also">
+        一樣有它的字：<span v-for="e in pickedInfo.list" :key="e.w" class="ana__alsow"><b class="en">{{ e.w }}</b> {{ e.zh }}</span>
+      </p>
+    </div>
+    <div v-if="legend" class="legend ana__legend">
+      <span v-for="k in kindsShown" :key="k" class="legend__k"><span class="legend__sw" :class="`lt--${k}`" />{{ KIND_ZH[k] }}</span>
+      <span v-if="explore && kindsShown.some(k => k !== 'base')" class="legend__k">點螢光筆的部分看更多</span>
+    </div>
   </div>
 </template>
 
@@ -126,7 +106,6 @@ button.ana__col { cursor: pointer; }
 .ana__staff { font-size: var(--fs); font-weight: 700; color: var(--ink); padding: 0; }
 .ana__col--first .ana__staff { padding-left: 0.3em; }
 .ana__col--last .ana__staff { padding-right: 0.3em; }
-.ana__staff--whole { padding: 0 0.3em; }
 
 /* the highlighter, inside the staff: covers the x-height band only */
 .mark { position: relative; z-index: 0; }
@@ -151,16 +130,4 @@ button.ana__col { cursor: pointer; }
 .ana__alsow { display: inline-block; margin-right: 10px; }
 .en { font-family: var(--font-word); color: var(--ink); }
 .ana__legend { justify-content: center; }
-
-.ana__syls { max-width: 100%; }
-.syl { position: relative; font-weight: 400; }
-.syl--stress { font-weight: 700; }
-.syl--stress::before {
-  content: ''; position: absolute; left: 50%; top: 0.16em;
-  width: 0.16em; height: 0.16em; border-radius: 50%; background: var(--redpen);
-  transform: translateX(-50%);
-}
-.syl__dot { color: var(--ink-3); font-weight: 400; padding: 0 0.02em; }
-.ana__key { color: var(--redpen); font-size: 1.4em; line-height: 0; vertical-align: -0.1em; margin-right: 2px; }
-.ana__whole { font-size: calc(var(--fs) * 1.05); font-weight: 700; }
 </style>

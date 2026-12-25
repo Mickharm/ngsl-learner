@@ -1011,13 +1011,85 @@ export async function speakAudio (text, opts = {}) {
     buf = await geminiBuffer(t, opts)
   }
   // the self-play run measures how long each play waited (scripts/play.mjs, AUDIO=1)
-  if (typeof window !== 'undefined' && window.__ttsTrace) window.__ttsTrace.push({ text: String(text).slice(0, 60), word: !!w, recorded: !!rec, voice: recVoice(opts.pitch, opts.voice), waited: Date.now() - t0, at: location.hash })
+  const line = { text: String(text).slice(0, 60), word: !!w, recorded: !!rec, voice: recVoice(opts.pitch, opts.voice), waited: Date.now() - t0, at: globalThis.location?.hash }
+  if (typeof window !== 'undefined' && window.__ttsTrace) window.__ttsTrace.push(line)
   // a newer tap (or a stop) arrived while this one was fetching
-  if (mine !== gen) return false
+  if (mine !== gen) return (line.ended = false)
   const tempo = tempoFor(opts.rate)
   if (tempo < 1) buf = slowed(buf, tempo)
   // v7.3: from here on there is sound. A caller that must know whether its clip was HEARD (a listening
   // item) cannot use the promise for that: it resolves at the end, and learners answer mid-clip.
-  try { opts.onStart?.() } catch { /* the caller's */ }
-  return play(buf)
+  whenSounding(() => { if (mine === gen) opts.onStart?.() })
+  return (line.ended = await play(buf))   // the robot's mark: over (true), or stopped by something newer (false)
+}
+
+/**
+ * v9: a page that was loaded again in the middle of a lesson may not make a sound before the first tap. A clip
+ * started until then is held by the browser and sounds with that tap — and only from then on has it been heard.
+ */
+function whenSounding (fn) {
+  const tell = () => { try { fn() } catch { /* the caller's */ } }
+  const c = unlockAudio()
+  if (!c?.addEventListener || c.state === 'running') return tell()
+  const on = () => { if (c.state === 'running') { c.removeEventListener('statechange', on); tell() } }
+  c.addEventListener('statechange', on)
+}
+
+/**
+ * v9: recordings that are played one after another (lib/clipPlayer.js): all of them here and decoded before the
+ * first begins, so that nothing is waited for in the middle.
+ *
+ * @param {Array<{ text:string, voice?:string }>} items
+ * @returns {Promise<Array<number|null>>}  how long each is, in seconds; null: there is no recording of it.
+ *   Rejects (`nofile`) when one will not load.
+ */
+export async function loadRecorded (items) {
+  unlockAudio()
+  await recordedReady()
+  return Promise.all(items.map(async ({ text, voice }) => {
+    const t = String(text).trim()
+    const w = wordFileOf(t, 1, voice)
+    const rec = w ? null : recordedIdOf(t, 1, voice)
+    if (!w && !rec) return null
+    const url = w ? wordUrl(w) : recordedUrl(rec)
+    // as in speakAudio: a second try, and a download still on its way is joined
+    return (await within(fileBuffer(url), FILE_TIMEOUT_MS).catch(() => sleep(350).then(() => within(fileBuffer(url), FILE_TIMEOUT_MS)))).duration
+  }))
+}
+
+/* ---------- a stretch of a word's recording (v9: its sound chunks) ---------- */
+
+/** Short enough to keep a t, long enough that a cut inside a vowel does not click. */
+const PART_FADE_MS = 8
+
+/**
+ * Play the recording of a headword from `from` to `to`, in seconds of the
+ * decoded buffer (lib/spell.js has the places). Resolves as speakAudio does.
+ * Rejects when it cannot: `nofile` — not a headword, or its file will not
+ * load; `place` — nothing there. What to say instead is lib/tts.js speakPart's.
+ */
+export async function speakAudioPart (headword, from, to, opts = {}) {
+  unlockAudio()
+  stopAudio()
+  const mine = gen
+  const w = headwordOf(headword)
+  if (!w) throw new AudioTtsError('nofile')
+  const t0 = Date.now()
+  let buf
+  try { buf = await within(wordBuffer(w), FILE_TIMEOUT_MS).catch(() => sleep(350).then(() => within(wordBuffer(w), FILE_TIMEOUT_MS))) } catch (err) {
+    if (mine !== gen) return false   // something newer is playing: do not speak over it
+    throw err
+  }
+  const rate = buf.sampleRate
+  let data = buf.getChannelData(0).slice(Math.max(0, Math.round(from * rate)), Math.round(to * rate))
+  if (!data.length) throw new AudioTtsError('place')
+  // cut first, slowed after: the edges stay where they were measured
+  data = fadeEdges(stretch(data, rate, tempoFor(opts.rate)), rate, PART_FADE_MS, PART_FADE_MS)
+  const line = { text: w, word: true, part: [from, to], recorded: false, voice: 'normal', waited: Date.now() - t0, at: globalThis.location?.hash }
+  if (typeof window !== 'undefined' && window.__ttsTrace) window.__ttsTrace.push(line)
+  if (mine !== gen) return (line.ended = false)
+  const part = unlockAudio().createBuffer(1, data.length, rate)
+  part.getChannelData(0).set(data)
+  whenSounding(() => { if (mine === gen) opts.onStart?.() })
+  return (line.ended = await play(part))
 }

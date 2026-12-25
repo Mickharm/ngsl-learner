@@ -10,14 +10,16 @@ import { tapsHeld } from '@/lib/tapGuard'
 import { songOfWeek, earlierSongs, songOpen, songsKey, readLog, writeLog, answerSlot, withAnswerAt } from '@/lib/series'
 import SessionHeader from '@/components/SessionHeader.vue'
 import AudioButton from '@/components/AudioButton.vue'
-import PhraseCard from '@/components/PhraseCard.vue'
 import UiIcon from '@/components/ui/UiIcon.vue'
 
 /**
- * v7.4 — 每週一歌: not a period, something to look forward to on the home screen. One song a week (data/
- * songs.js): what it is about, a plain link to the official video, the everyday sayings in it, what to
+ * v7.4 — 每週一歌: not a station of the day, something to look forward to on the home screen. One song a week
+ * (data/songs.js): what it is about, a plain link to the official video, the everyday sayings in it, what to
  * listen for, three questions; the words themselves only when the song is in the public domain — spoken
  * from our recordings, not sung.
+ *
+ * v9: the sayings are one list that can be taken in at a glance before the song is played; a tap on one opens when
+ * it is said and an example.
  *
  * Nothing is loaded from YouTube here: the link opens the video in a new tab (no embed: an embedded player
  * would load Google's scripts on this page, and on a phone it plays in a small box anyway). For a song that
@@ -59,32 +61,53 @@ function pick (k, i) {
     writeLog(songsKey(auth.userId), log.value)
   }
 }
-watch(() => song.value?.id, () => { picked.value = []; stopSpeaking(); if (typeof window !== 'undefined') window.scrollTo(0, 0) })
+/** which sayings are open */
+const said = ref(new Set())
+function unfold (k) { const s = new Set(said.value); s.has(k) ? s.delete(k) : s.add(k); said.value = s }
+watch(() => song.value?.id, () => { picked.value = []; said.value = new Set(); stopSpeaking(); if (typeof window !== 'undefined') window.scrollTo(0, 0) })
 
+// opened from the home page, from 課本目錄, or from another song
+const goBack = () => (window.history.state?.back ? router.back() : router.push('/'))
 function open (s) { router.push(s === thisWeek.value ? '/song' : `/song?id=${s.id}`) }
 onUnmounted(() => stopSpeaking())
 </script>
 
 <template>
   <div class="view">
-    <SessionHeader :title="song === thisWeek ? '本週一歌' : '之前的歌'" exit-to="/" />
+    <SessionHeader :title="song === thisWeek ? '本週一歌' : '之前的歌'" :exit-action="goBack" />
 
     <main v-if="song" class="shell song">
       <section class="sg card">
-        <p class="sg__k zh">{{ song === thisWeek ? '本週一歌' : '之前的歌' }}</p>
         <h1 class="sg__title">{{ song.title }}</h1>
         <p class="sg__by">{{ song.artist }}<span v-if="song.year" class="sg__year num">{{ song.year }}</span></p>
         <a class="btn btn--primary btn--block sg__go zh" :href="song.link.url" target="_blank" rel="noopener noreferrer">
           到 YouTube 看官方影片
           <UiIcon name="external" tight />
         </a>
-        <p class="sg__fine zh">{{ song.public_domain ? '這首歌的詞曲已經是公有領域；影片裡的錄音仍有版權，所以用連結。' : '歌詞與錄音的版權屬於原作者，這裡不收錄；連結會開啟 YouTube。' }}</p>
+        <p v-if="!song.public_domain" class="sg__fine zh">歌詞的版權屬於原作者，這裡不放。</p>
       </section>
 
       <p class="sg__intro zh">{{ song.intro_zh }}</p>
 
       <h2 class="sec zh">歌裡的日常說法</h2>
-      <PhraseCard v-for="p in song.phrases" :key="p.en" :phrase="p" />
+      <ul class="says card">
+        <li v-for="(p, k) in song.phrases" :key="p.en" class="say">
+          <div class="say__row">
+            <AudioButton :text="p.en" voice="normal" size="sm" />
+            <button class="say__b" :aria-expanded="said.has(k)" @click="unfold(k)">
+              <span class="say__t"><span class="say__en">{{ p.en }}</span><span class="say__zh zh">{{ p.zh }}</span></span>
+              <UiIcon name="chevD" tight class="say__a" :class="{ 'is-up': said.has(k) }" />
+            </button>
+          </div>
+          <div v-if="said.has(k)" class="say__more">
+            <p class="say__use zh">{{ p.use_zh }}</p>
+            <div class="say__ex">
+              <AudioButton :text="p.ex" voice="normal" size="sm" />
+              <p><span class="say__exen">{{ p.ex }}</span><span class="say__exzh zh">{{ p.ex_zh }}</span></p>
+            </div>
+          </div>
+        </li>
+      </ul>
 
       <h2 class="sec zh">聽的時候注意</h2>
       <ul class="tips card">
@@ -92,22 +115,17 @@ onUnmounted(() => stopSpeaking())
       </ul>
 
       <template v-if="song.public_domain && song.lyrics?.length">
-        <h2 class="sec zh">歌詞</h2>
-        <p class="hint zh">這裡是唸的，不是唱的。</p>
+        <h2 class="sec zh">歌詞<span class="sec__s">這裡是唸的，不是唱的</span></h2>
         <ol class="lyr card">
           <li v-for="(l, k) in song.lyrics" :key="k" class="lyr__l">
-            <div class="lyr__row">
-              <p class="lyr__en">{{ l }}</p>
-              <AudioButton :text="l" voice="normal" size="sm" />
-            </div>
-            <p class="lyr__zh zh">{{ song.lyrics_zh?.[k] }}</p>
+            <AudioButton :text="l" voice="normal" size="sm" />
+            <p><span class="lyr__en">{{ l }}</span><span class="lyr__zh zh">{{ song.lyrics_zh?.[k] }}</span></p>
           </li>
         </ol>
-        <p v-if="song.lyrics_note_zh" class="hint hint--left zh">{{ song.lyrics_note_zh }}</p>
+        <p v-if="song.lyrics_note_zh" class="hint zh">{{ song.lyrics_note_zh }}</p>
       </template>
 
-      <h2 class="sec zh">考考自己</h2>
-      <p v-if="done && !answered" class="hint hint--left zh">上次答對 {{ done.quiz }}/{{ song.quiz.length }}。可以再做一次。</p>
+      <h2 class="sec zh">考考自己<span v-if="done && !answered" class="sec__s">上次答對 {{ done.quiz }}/{{ song.quiz.length }}</span></h2>
       <section v-for="(q, k) in song.quiz" :key="`${song.id}-${k}`" class="sq">
         <div class="card qcard">
           <p class="qcard__q">{{ q.q }}</p>
@@ -124,15 +142,16 @@ onUnmounted(() => stopSpeaking())
         </div>
         <p v-if="picked[k] != null" class="sq__why zh">{{ q.explain_zh }}</p>
       </section>
-      <p v-if="answered === song.quiz.length" class="sq__done zh" role="status">答對 {{ right }}/{{ song.quiz.length }}。<template v-if="song === thisWeek && more">下個星期一換下一首。</template></p>
+      <p v-if="answered === song.quiz.length" class="sq__done zh" role="status">答對 {{ right }}/{{ song.quiz.length }}。<template v-if="song === thisWeek && more">下週換下一首。</template></p>
 
       <template v-if="others.length">
         <h2 class="sec zh">{{ song === thisWeek ? '之前的歌' : '其他的歌' }}</h2>
-        <ul class="list">
+        <ul class="list card">
           <li v-for="s in others" :key="s.id">
             <button class="row-btn" @click="open(s)">
-              <span class="row-btn__t">{{ s.title }}</span>
-              <span class="row-btn__s zh">{{ s === thisWeek ? '本週' : s.artist }}<template v-if="log[s.id]"> · 答對 {{ log[s.id].quiz }}/{{ s.quiz.length }}</template></span>
+              <span class="row-btn__b"><span class="row-btn__t">{{ s.title }}</span>
+                <span class="row-btn__s zh">{{ s === thisWeek ? '本週的歌' : s.artist }}<template v-if="log[s.id]">，答對 {{ log[s.id].quiz }}/{{ s.quiz.length }}</template></span></span>
+              <UiIcon name="chevR" tight class="row-btn__a" />
             </button>
           </li>
         </ul>
@@ -145,40 +164,56 @@ onUnmounted(() => stopSpeaking())
 .view { min-height: 100dvh; }
 .song { display: flex; flex-direction: column; gap: var(--sp-4); padding-bottom: calc(env(safe-area-inset-bottom) + var(--sp-6)); }
 .sec { margin-top: var(--sp-2); }
-.hint { font-size: var(--step--2); color: var(--ink-3); text-align: center; line-height: 1.6; margin-top: calc(var(--sp-2) * -1); }
-.hint--left { text-align: left; margin-top: 0; }
+.sec__s { margin-left: 10px; font-size: 0.8125rem; font-weight: 400; color: var(--ink-2); }
+.hint { font-size: 0.8125rem; color: var(--ink-2); line-height: 1.6; }
 
 .sg { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--sp-5) var(--sp-5) var(--sp-4); text-align: center; }
-.sg__k { font-size: var(--step--1); font-weight: 600; color: var(--ink-3); }
 .sg__title { font-family: var(--font-word); font-size: var(--step-3); font-weight: 700; line-height: 1.2; text-wrap: balance; }
 .sg__by { font-size: var(--step-0); color: var(--ink-2); }
-.sg__year { margin-left: 10px; color: var(--ink-3); font-size: var(--step--1); }
+.sg__year { margin-left: 10px; font-size: 0.875rem; }
 .sg__go { margin-top: var(--sp-3); }
-.sg__fine { font-size: var(--step--2); color: var(--ink-3); line-height: 1.6; margin-top: 4px; max-width: 32ch; }
-.sg__intro { font-size: var(--step--1); color: var(--ink-2); line-height: 1.8; padding: 0 4px; }
+.sg__fine { font-size: 0.8125rem; color: var(--ink-2); line-height: 1.6; margin-top: 4px; }
+.sg__intro { font-size: 0.9375rem; color: var(--ink-2); line-height: 1.8; padding: 0 4px; text-wrap: pretty; }
+
+/* a list of what will be heard; one tapped tells when it is said */
+.says, .lyr, .list { padding: 4px 18px 4px 10px; }
+.says::after, .lyr::after, .list::after { content: none; }
+.say + .say, .lyr__l + .lyr__l, .list li + li { box-shadow: inset 0 0.5px 0 var(--rule); }
+.say__row { display: flex; align-items: center; gap: 10px; }
+.say__b { flex: 1; min-width: 0; min-height: 62px; display: flex; align-items: center; gap: 12px; padding: 9px 0; text-align: left; }
+.say__t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.say__en { font-family: var(--font-word); font-size: 1.1875rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.say__zh { font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.say__a { flex-shrink: 0; color: var(--ink-3); transition: transform 0.2s; }
+.say__a.is-up { transform: rotate(180deg); }
+.say__more { display: flex; flex-direction: column; gap: 8px; padding: 0 0 14px; }
+.say__use { padding-left: 40px; font-size: 0.9375rem; line-height: 1.7; }
+.say__ex { display: flex; align-items: flex-start; gap: 10px; }
+.say__exen { display: block; font-family: var(--font-word); font-size: var(--step-0); line-height: 1.5; }
+.say__exzh { display: block; font-size: 0.875rem; line-height: 1.5; color: var(--ink-2); }
 
 .tips { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
-.tips li { position: relative; padding-left: 16px; font-size: var(--step--1); color: var(--ink-2); line-height: 1.75; }
+.tips li { position: relative; padding-left: 16px; font-size: 0.9375rem; line-height: 1.7; text-wrap: pretty; }
 .tips li::before { content: ''; position: absolute; left: 0; top: 0.72em; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 
-.lyr { display: flex; flex-direction: column; padding: var(--sp-2) var(--sp-4); }
-.lyr__l { padding: 10px 0; }
-.lyr__l + .lyr__l { border-top: 0.5px solid var(--rule); }
-.lyr__row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.lyr__en { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.5; min-width: 0; }
-.lyr__zh { font-size: var(--step--1); color: var(--ink-2); line-height: 1.5; }
+.lyr__l { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.lyr__en { display: block; font-family: var(--font-word); font-size: var(--step-0); line-height: 1.4; }
+.lyr__zh { display: block; font-size: 0.875rem; color: var(--ink-2); line-height: 1.5; }
 
 .sq { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sq + .sq { margin-top: var(--sp-2); }
 .qcard { padding: var(--sp-4); text-align: center; }
-.qcard__q { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.5; }
-.qcard__zh { font-size: var(--step--1); color: var(--ink-3); margin-top: 4px; }
+.qcard__q { font-family: var(--font-word); font-size: var(--step-0); line-height: 1.5; text-wrap: balance; }
+.qcard__zh { font-size: 0.875rem; color: var(--ink-2); margin-top: 4px; text-wrap: balance; }
 .qopts { display: flex; flex-direction: column; gap: var(--sp-2); }
 .qopt { min-height: 50px; padding: var(--sp-2) var(--sp-4); text-align: left; font-family: var(--font-word); font-size: var(--step-0); line-height: 1.45; }
-.sq__why { font-size: var(--step--1); color: var(--ink-2); line-height: 1.7; padding: 0 4px; }
+.sq__why { font-size: 0.9375rem; line-height: 1.7; padding: 0 4px; text-wrap: pretty; }
 .sq__done { font-size: var(--step-0); font-weight: 700; color: var(--jade); text-align: center; }
 
-.list { display: flex; flex-direction: column; gap: var(--sp-2); }
-.row-btn { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding: 14px var(--sp-4); border-radius: var(--r-control); background: var(--surface); box-shadow: var(--rim); text-align: left; }
-.row-btn__t { font-family: var(--font-word); font-size: var(--step-0); font-weight: 600; min-width: 0; }
-.row-btn__s { font-size: var(--step--2); color: var(--ink-2); white-space: nowrap; }
+.list { padding: 2px 18px; }
+.row-btn { width: 100%; min-height: 60px; display: flex; align-items: center; gap: var(--sp-3); padding: 8px 0; text-align: left; }
+.row-btn__b { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row-btn__t { font-family: var(--font-word); font-size: var(--step-0); font-weight: 700; line-height: 1.4; }
+.row-btn__s { font-size: 0.8125rem; line-height: 1.45; color: var(--ink-2); }
+.row-btn__a { flex-shrink: 0; color: var(--ink-3); }
 </style>

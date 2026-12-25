@@ -59,11 +59,11 @@ export default {
     {
       type: 'choice',
       q: 'I _____ the food at this restaurant.',
-      options: ['really like', 'very like', 'like very much', 'am like'],
+      options: ['really like', 'very like', 'like very much', 'like really'],
       answer: 0,
       zh: '我很喜歡這家餐廳的菜。',
       explain: '修飾動詞 like 用 really，放在動詞前面；very 只能修飾形容詞或副詞。也可以把 very much 放句尾。',
-      why: ['', '「很喜歡」直譯；very 不能直接修飾動詞 like。', 'very much 不能插在動詞和受詞中間，要放句尾。', 'like 是一般動詞，前面不能再加 be 動詞 am。']
+      why: ['', '「很喜歡」直譯；very 不能直接修飾動詞 like。', 'very much 不能插在動詞和受詞中間，要放句尾。', 'like 後面要直接接受詞，really 要放在 like 前面。']
     },
     {
       type: 'choice',
@@ -76,7 +76,7 @@ export default {
     },
     { type: 'order', tokens: ['us', 'coffee', 'my', 'two', 'bought', 'of', 'boss', 'cups'], answer: 'My boss bought us two cups of coffee', zh: '老闆買了兩杯咖啡給我們。' },
     { type: 'order', tokens: ['the', 'on', 'put', 'table', 'she', 'keys', 'the'], answer: 'She put the keys on the table', zh: '她把鑰匙放在桌上。' },
-    { type: 'order', tokens: ['to', 'market', 'buy', 'we', 'the', 'fruit', 'went', 'to'], answer: 'We went to the market to buy fruit', zh: '我們去市場買水果。' },
+    { type: 'order', tokens: ['to', 'market', 'buy', 'we', 'the', 'fruit', 'went', 'to'], answer: 'We went to the market to buy fruit', alt: ['To buy fruit we went to the market'], zh: '我們去市場買水果。' },
     { type: 'correct', wrong: 'My manager she works on the top floor.', answer: 'My manager works on the top floor.', explain: '主詞 My manager 已經有了，不能再加一個 she。中文說「我的經理她…」，英文一個動詞只配一個主詞。' },
     { type: 'correct', wrong: 'He every morning reads the news on his phone.', answer: 'He reads the news on his phone every morning.', explain: '中文說「他每天早上看新聞」，但英文的 every morning 不能夾在主詞和動詞中間，要放句尾。' },
     { type: 'correct', wrong: 'This is a nice gift, and I like very much.', answer: 'This is a nice gift, and I like it very much.', explain: 'like 後面一定要有受詞。中文可以只說「我很喜歡」，英文要補上代名詞 it。' }
@@ -158,7 +158,7 @@ export default {
     },
     { type: 'order', tokens: ['ready', 'the', 'are', 'meeting', 'we', 'for', 'not'], answer: 'We are not ready for the meeting', zh: '我們還沒準備好開會。' },
     { type: 'order', tokens: ['your', 'at', 'is', 'day', 'this', 'work', 'first'], answer: 'Is this your first day at work?', zh: '這是你第一天上班嗎？' },
-    { type: 'order', tokens: ['a', 'nurse', 'my', 'hospital', 'is', 'at', 'sister', 'a'], answer: 'My sister is a nurse at a hospital', zh: '我姊姊是醫院的護士。' },
+    { type: 'order', tokens: ['a', 'nurse', 'my', 'hospital', 'is', 'at', 'sister', 'a'], answer: 'My sister is a nurse at a hospital', zh: '我姊姊在醫院當護士。' },
     { type: 'correct', wrong: 'The people in my team is very nice.', answer: 'The people in my team are very nice.', explain: '主詞是 The people（複數），不是離動詞最近的 team，所以 be 動詞用 are。' },
     { type: 'correct', wrong: 'Are you know the way to the station?', answer: 'Do you know the way to the station?', explain: 'know 是一般動詞，疑問句要用 Do 開頭。be 動詞和一般動詞原形不能一起當主要動詞。' },
     { type: 'correct', wrong: 'My boss very busy this week.', answer: 'My boss is very busy this week.', explain: '中文「老闆很忙」不用「是」，但英文形容詞 busy 前面一定要有 be 動詞。' }
@@ -238,11 +238,11 @@ export default {
       explain: 'every twenty minutes 是固定的班次，用現在簡單式；主詞 The bus 是單數，動詞加 s。',
       why: ['', '主詞 The bus 是第三人稱單數，動詞要加 s。', 'V-ing 前面沒有 be 動詞；固定班次用現在簡單式。', 'The bus 是單數不配 are；固定班次也不用進行式。']
     },
-    { type: 'order', tokens: ['work', 'Friday', 'she', 'not', 'afternoons', 'does', 'on'], answer: 'She does not work on Friday afternoons', zh: '她星期五下午不上班。' },
+    { type: 'order', tokens: ['work', 'Friday', 'she', 'not', 'afternoons', 'does', 'on'], answer: 'She does not work on Friday afternoons', alt: ['On Friday afternoons she does not work'], zh: '她星期五下午不上班。' },
     { type: 'order', tokens: ['the', 'does', 'open', 'what', 'bank', 'time'], answer: 'What time does the bank open?', zh: '銀行幾點開門？' },
     { type: 'order', tokens: ['your', 'live', 'parents', 'does', 'with', 'brother', 'your'], answer: 'Does your brother live with your parents?', zh: '你弟弟跟你父母住在一起嗎？' },
     { type: 'correct', wrong: 'Everyone in my team want a longer holiday.', answer: 'Everyone in my team wants a longer holiday.', explain: 'everyone 文法上是第三人稱單數，動詞要加 s：wants。' },
-    { type: 'correct', wrong: 'I am not eat meat or fish.', answer: 'I do not eat meat or fish.', explain: 'eat 是一般動詞，否定要借助 do：do not eat。be 動詞不能和動詞原形疊在一起。' },
+    { type: 'correct', either: true, wrong: 'I am not eat meat or fish.', answer: 'I do not eat meat or fish.', explain: 'eat 是一般動詞，否定要借助 do：do not eat。be 動詞不能和動詞原形疊在一起。' },
     { type: 'correct', wrong: 'Where your sister works now?', answer: 'Where does your sister work now?', explain: '有一般動詞的疑問句要加 does，放在主詞前面；加了 does 以後動詞回到原形 work。' }
   ],
 
@@ -402,7 +402,7 @@ export default {
       explain: 'every 後面接單數可數名詞，動詞也用單數。句中的 has 就是線索：Every room has …。',
       why: ['「每個房間」感覺很多間，但 every 後面接單數。', '', 'all 後面的可數名詞要用複數，動詞也不會是 has。', 'every 後面直接接名詞；each of the rooms 才用 of。']
     },
-    { type: 'order', tokens: ['much', 'not', 'time', 'she', 'free', 'have', 'does'], answer: 'She does not have much free time', zh: '她沒有多少空閒時間。' },
+    { type: 'order', tokens: ['much', 'not', 'time', 'she', 'free', 'have', 'does'], answer: 'She does not have much free time', alt: ['She does not have much time free'], zh: '她沒有多少空閒時間。' },
     { type: 'order', tokens: ['a', 'advice', 'gave', 'of', 'he', 'piece', 'me'], answer: 'He gave me a piece of advice', zh: '他給了我一個建議。' },
     { type: 'order', tokens: ['a', 'milk', 'drink', 'my', 'of', 'children', 'lot'], answer: 'My children drink a lot of milk', zh: '我的孩子喝很多牛奶。' },
     { type: 'correct', wrong: 'How many money do you need for the trip?', answer: 'How much money do you need for the trip?', explain: 'money 是不可數名詞，問數量用 How much；How many 配可數名詞的複數。' },
@@ -484,9 +484,9 @@ export default {
       explain: '後面的 of your hotel 把 name 限定住了——你的飯店只有一個名字，所以用 the name。',
       why: ['中文「飯店的名字」沒有冠詞；單數名詞前不能空著。', '', '飯店只有一個名字，是特定的，不能用 a。', '飯店只有一個名字，而且動詞是單數 is。']
     },
-    { type: 'order', tokens: ['to', 'hour', 'the', 'it', 'reach', 'an', 'airport', 'takes'], answer: 'It takes an hour to reach the airport', zh: '到機場要一個小時。' },
-    { type: 'order', tokens: ['time', 'the', 'had', 'at', 'we', 'party', 'a', 'great'], answer: 'We had a great time at the party', zh: '我們在派對上玩得很開心。' },
-    { type: 'order', tokens: ['only', 'in', 'the', 'she', 'doctor', 'is', 'village', 'the'], answer: 'She is the only doctor in the village', zh: '她是村裡唯一的醫生。' },
+    { type: 'order', tokens: ['to', 'hour', 'the', 'it', 'reach', 'an', 'airport', 'takes'], answer: 'It takes an hour to reach the airport', alt: ['To reach the airport it takes an hour'], zh: '到機場要一個小時。' },
+    { type: 'order', tokens: ['time', 'the', 'had', 'at', 'we', 'party', 'a', 'great'], answer: 'We had a great time at the party', alt: ['At the party we had a great time'], zh: '我們在派對上玩得很開心。' },
+    { type: 'order', tokens: ['only', 'in', 'the', 'she', 'doctor', 'is', 'village', 'the'], answer: 'She is the only doctor in the village', alt: ['In the village she is the only doctor'], zh: '她是村裡唯一的醫生。' },
     { type: 'correct', wrong: 'We went to the restaurant by the taxi.', answer: 'We went to the restaurant by taxi.', explain: '「by + 交通工具」表示搭乘方式時不加冠詞：by taxi、by bus、by train。' },
     { type: 'correct', wrong: 'She is a honest person, and everyone trusts her.', answer: 'She is an honest person, and everyone trusts her.', explain: 'honest 的 h 不發音，開頭是母音，所以用 an。a / an 看發音不看拼字。' },
     { type: 'correct', wrong: 'Can you close window, please?', answer: 'Can you close the window, please?', explain: '說話的人和聽的人都知道是哪一扇窗，要加 the。單數可數名詞前面不能沒有限定詞。' }
@@ -567,10 +567,10 @@ export default {
       why: ['中文「在上班」直譯成 in；固定說法是 at work。', 'at work 是固定用法，work 前面不加 the。', '', '介系詞要用 at，而且 work 前面不加 the。']
     },
     { type: 'order', tokens: ['the', 'May', 'is', 'of', 'her', 'middle', 'in', 'birthday'], answer: 'Her birthday is in the middle of May', zh: '她的生日在五月中。' },
-    { type: 'order', tokens: ['on', 'office', 'the', 'second', 'is', 'post', 'floor', 'the'], answer: 'The post office is on the second floor', zh: '郵局在二樓。' },
-    { type: 'order', tokens: ['on', 'hotel', 'we', 'night', 'at', 'Sunday', 'the', 'arrived'], answer: 'We arrived at the hotel on Sunday night', zh: '我們星期天晚上抵達飯店。' },
+    { type: 'order', tokens: ['on', 'office', 'the', 'second', 'is', 'post', 'floor', 'the'], answer: 'The post office is on the second floor', alt: ['On the second floor is the post office'], zh: '郵局在二樓。' },
+    { type: 'order', tokens: ['on', 'hotel', 'we', 'night', 'at', 'Sunday', 'the', 'arrived'], answer: 'We arrived at the hotel on Sunday night', alt: ['On Sunday night we arrived at the hotel', 'We arrived on Sunday night at the hotel'], zh: '我們星期天晚上抵達飯店。' },
     { type: 'correct', wrong: 'The new store will open in March 3.', answer: 'The new store will open on March 3.', explain: '只說月份用 in March，但有日期（3 號）就是特定的某一天，要用 on。' },
-    { type: 'correct', wrong: 'She started her new job on last Monday.', answer: 'She started her new job last Monday.', explain: '時間前面有 last / next / this / every 時，不加 on 這類介系詞。' },
+    { type: 'correct', either: true, wrong: 'She started her new job on last Monday.', answer: 'She started her new job last Monday.', explain: '時間前面有 last / next / this / every 時，不加 on 這類介系詞。' },
     { type: 'correct', wrong: 'We had dinner in home last night.', answer: 'We had dinner at home last night.', explain: '「在家」是固定用法 at home。中文「在家裡」容易直譯成 in，但 home 前面用 at。' }
   ],
 
@@ -649,8 +649,8 @@ export default {
       why: ['it is 是「它是…」；說某處有某物要用 there is。', '「有」直譯成 has；這裡的 it 沒有指任何東西。', '', 'one 是單數（一家），be 動詞用 is。']
     },
     { type: 'order', tokens: ['a', 'here', 'there', 'office', 'is', 'near', 'post'], answer: 'Is there a post office near here?', zh: '這附近有郵局嗎？' },
-    { type: 'order', tokens: ['free', 'on', 'there', 'train', 'no', 'are', 'this', 'seats'], answer: 'There are no free seats on this train', zh: '這班火車沒有空位了。' },
-    { type: 'order', tokens: ['two', 'outside', 'were', 'cars', 'the', 'there', 'bank', 'police'], answer: 'There were two police cars outside the bank', zh: '銀行外面有兩輛警車。' },
+    { type: 'order', tokens: ['free', 'on', 'there', 'train', 'no', 'are', 'this', 'seats'], answer: 'There are no free seats on this train', alt: ['There are no seats free on this train', 'On this train there are no free seats', 'On this train there are no seats free'], zh: '這班火車沒有空位了。' },
+    { type: 'order', tokens: ['two', 'outside', 'were', 'cars', 'the', 'there', 'bank', 'police'], answer: 'There were two police cars outside the bank', alt: ['Outside the bank there were two police cars'], zh: '銀行外面有兩輛警車。' },
     { type: 'correct', wrong: 'There is many cars on the road today.', answer: 'There are many cars on the road today.', explain: 'be 動詞跟著後面的名詞變：many cars 是複數，用 There are。' },
     { type: 'correct', wrong: 'There is a big storm last night.', answer: 'There was a big storm last night.', explain: 'last night 是過去的時間，There is 要變成過去式 There was。' },
     { type: 'correct', wrong: 'In my office have ten people.', answer: 'There are ten people in my office.', explain: '中文「辦公室裡有十個人」的「有」是存在，英文用 There are …，地點放句尾。have 前面一定要有「擁有者」當主詞。' }
@@ -731,11 +731,11 @@ export default {
       why: ['arrive 前面是主詞位置，不能用受格 them。', 'their 是「他們的」，後面要接名詞。', '', "they're = they are，後面不能再接原形動詞 arrive。"]
     },
     { type: 'order', tokens: ['our', 'told', 'plan', 'her', 'I', 'new', 'about'], answer: 'I told her about our new plan', zh: '我跟她說了我們的新計畫。' },
-    { type: 'order', tokens: ['not', 'bag', 'mine', 'that', 'is', 'black'], answer: 'That black bag is not mine', zh: '那個黑色的包包不是我的。' },
+    { type: 'order', tokens: ['not', 'bag', 'mine', 'that', 'is', 'black'], answer: 'That black bag is not mine', alt: ['Mine is not that black bag'], zh: '那個黑色的包包不是我的。' },
     { type: 'order', tokens: ['to', 'us', 'new', 'they', 'house', 'invited', 'their'], answer: 'They invited us to their new house', zh: '他們邀請我們去他們的新家。' },
     { type: 'correct', wrong: 'Excuse me, I think this seat is my.', answer: 'Excuse me, I think this seat is mine.', explain: 'my 後面一定要接名詞。後面沒有名詞時，用所有格代名詞 mine（= my seat）。' },
     { type: 'correct', wrong: "The restaurant changed it's menu last week.", answer: 'The restaurant changed its menu last week.', explain: "it's 是 it is 的縮寫；「它的」是 its，沒有撇號。" },
-    { type: 'correct', wrong: 'My father is a doctor, and she works in a hospital.', answer: 'My father is a doctor, and he works in a hospital.', explain: 'father 是男性，代名詞用 he。中文「他／她」發音一樣，說英文時要特別留意性別。' }
+    { type: 'correct', either: true, wrong: 'My father is a doctor, and she works in a hospital.', answer: 'My father is a doctor, and he works in a hospital.', explain: 'father 是男性，代名詞用 he。中文「他／她」發音一樣，說英文時要特別留意性別。' }
   ],
 
   /* ---------------- g10 形容詞位置與頻率副詞 ---------------- */
@@ -812,10 +812,10 @@ export default {
       explain: '形容詞通常放名詞前面，但 something / anything / nothing 是例外：形容詞要放在後面（something new）。',
       why: ['something 這類字是例外，形容詞要放在它後面。', '', 'some new 後面少了名詞，句子不完整。', 'thing 是單數可數名詞，前面不能沒有 a。']
     },
-    { type: 'order', tokens: ['his', 'at', 'never', 'phone', 'he', 'work', 'answers'], answer: 'He never answers his phone at work', zh: '他上班時從不接電話。' },
+    { type: 'order', tokens: ['his', 'at', 'never', 'phone', 'he', 'work', 'answers'], answer: 'He never answers his phone at work', alt: ['At work he never answers his phone'], zh: '他上班時從不接電話。' },
     { type: 'order', tokens: ['first', 'always', 'the', 'in', 'she', 'person', 'is', 'office', 'the'], answer: 'She is always the first person in the office', zh: '她總是第一個到辦公室的人。' },
     { type: 'order', tokens: ['white', 'in', 'nice', 'they', 'house', 'a', 'live', 'small'], answer: 'They live in a nice small white house', zh: '他們住在一棟漂亮的白色小房子裡。' },
-    { type: 'correct', wrong: 'Others people in my team work from home.', answer: 'Other people in my team work from home.', explain: 'other 放在名詞 people 前面是形容詞，形容詞不加 s。others 只能單獨用（= other people）。' },
+    { type: 'correct', either: true, wrong: 'Others people in my team work from home.', answer: 'Other people in my team work from home.', explain: 'other 放在名詞 people 前面是形容詞，形容詞不加 s。others 只能單獨用（= other people）。' },
     { type: 'correct', wrong: 'We eat usually dinner at home on Sundays.', answer: 'We usually eat dinner at home on Sundays.', explain: '頻率副詞 usually 要放在一般動詞 eat 的前面，不能夾在動詞和受詞中間。' },
     { type: 'correct', wrong: 'I was very boring during the long meeting.', answer: 'I was very bored during the long meeting.', explain: '人「覺得」無聊用 -ed：bored。boring 是「令人無聊的」，I was boring 變成「我這個人很無趣」。' }
   ]

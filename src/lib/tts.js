@@ -59,7 +59,7 @@
  */
 
 import { claimPlaybackSession } from './audioSession.js'
-import { speakAudio, stopAudio, unlockAudio, prefetchAudio, cancelPrefetch as cancelAudioPrefetch, hasRecorded } from './audioTts.js'
+import { speakAudio, speakAudioPart, headwordOf, stopAudio, unlockAudio, prefetchAudio, cancelPrefetch as cancelAudioPrefetch, hasRecorded } from './audioTts.js'
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null
 
@@ -454,6 +454,30 @@ export function speak (text, opts = {}) {
       })
   }
   return speakSystem(text, opts)
+}
+
+/**
+ * v9: one sound chunk of a headword — the stretch from `from` to `to` (seconds, from lib/spell.js) of its
+ * recording. Resolves when it is over, like speak(); a newer tap stops it.
+ *
+ * Only the recording can say a piece of a word, so it is played whichever voice was chosen in the settings.
+ * Where there is none, the whole word is said instead.
+ * @param {{rate?:number, voiceURI?:string, leadIn?:number, onStart?:Function, onSilent?:Function}} opts  as for speak()
+ */
+export function speakPart (headword, from, to, opts = {}) {
+  if (!headword) return Promise.resolve(false)
+  if (!(to > from)) return speak(headword, opts)
+  unlockAudio()   // inside the tap, before any await
+  try { if (synth && (synth.speaking || synth.pending)) synth.cancel() } catch { /* ignore */ }
+  return speakAudioPart(headword, from, to, { rate: opts.rate ?? 0.9, onStart: opts.onStart }).catch(err => {
+    if (err?.code !== 'nofile' || !headwordOf(headword)) return speak(headword, opts)
+    // the file did not load, and the whole word is in the same file: no second wait for it. The device's own
+    // voice says the word — or, on iOS, where that may be silent, nothing does, and the learner is told (see speak)
+    if (!ownVoiceUnsure()) return speakSystem(headword, opts)
+    onFallback('nofile')
+    try { opts.onSilent?.() } catch { /* the caller's */ }
+    return false
+  })
 }
 
 function speakSystem (text, opts) {

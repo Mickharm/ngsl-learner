@@ -1,0 +1,336 @@
+# word · its hard chunk · why it is spelled so — written by hand where the rules of teach.mjs have nothing good to say.
+# At most 26 characters. Read by scripts/spell/teach.mjs; the builder stops on a chunk that is not one of the word's.
+
+# how many
+necessary nec 一個 c，兩個 s
+necessarily nec 一個 c，兩個 s
+recommend om 一個 c，兩個 m
+recommendation om 一個 c，兩個 m
+accommodation com 兩個 c，兩個 m
+tomorrow mor 一個 m，兩個 r
+embarrass bar 兩個 r，兩個 s
+success suc cc 念 /ks/，結尾兩個 s
+successful ful success＋ful，結尾一個 l
+successfully ful successful＋ly，有兩個 l
+succeed suc cc 念 /ks/，後面兩個 e
+address ad 兩個 d，兩個 s
+occur oc 兩個 c，一個 r
+occasion oc 兩個 c，一個 s
+occasionally oc 兩個 c，結尾是 ally
+occupy oc 兩個 c，一個 p
+professor fes 一個 f，兩個 s
+profession ssion 一個 f，兩個 s
+professional ssion 一個 f，兩個 s
+committee mit m、t、e 都要寫兩次
+commit com 兩個 m，一個 t
+commitment com commit＋ment，前面兩個 m
+commission com 兩個 m，兩個 s
+permission ssion 一個 m，兩個 s
+disappoint ap 一個 s，兩個 p
+disappear ap 一個 s，兩個 p
+appear pear 兩個 p，ear 念 /ɪr/
+parallel al 先兩個 l，最後一個 l
+across cross 一個 c，兩個 s
+opposite op 兩個 p，一個 s
+apparent ap 兩個 p，一個 r
+apparently ap 兩個 p，一個 r
+aggressive gres 兩個 g，兩個 s
+possess sess 前後都寫兩個 s
+possession ssion possess＋ion，共四個 s
+assess sess 前後都寫兩個 s
+assessment sess assess＋ment，共四個 s
+accident ci cc 念 /ks/，success 也是
+access cess cc 念 /ks/，結尾兩個 s
+different fer 兩個 f，中間的 e 不要漏
+difference fer 兩個 f，中間的 e 不要漏
+until til 字尾只有一個 l
+control trol o 念 /oʊ/，字尾一個 l
+fulfill fill 前面一個 l，字尾兩個 l
+immediate ate 兩個 m，ate 念 /ət/
+immediately ate 兩個 m，ate 念 /ət/
+official cial 兩個 f，cial 念 /ʃəl/
+office fice 兩個 f，ice 念 /ɪs/
+associate ci 兩個 s，ci 念 /si/
+association ci 兩個 s，ci 念 /si/
+personnel nel 兩個 n，字尾是 nel
+spirit spir 中間只有一個 r
+welcome wel wel＋come，只有一個 l
+
+# made of other words
+everyone ery every＋one，寫在一起
+everything ery every＋thing，寫在一起
+everybody ery every＋body，寫在一起
+everywhere ery every＋where，寫在一起
+everyday ery every＋day，寫在一起
+maybe be may＋be，寫在一起
+something some some＋thing，寫在一起
+someone one some＋one，寫在一起
+anyone one any＋one，寫在一起
+somebody some some＋body，寫在一起
+somewhat what some＋what，寫在一起
+somehow some some＋how，寫在一起
+somewhere where some＋where，寫在一起
+sometimes times some＋times，字尾有 s
+without with with＋out，寫在一起
+within with with＋in，寫在一起
+withdraw with with＋draw，寫在一起
+whatever what what＋ever，寫在一起
+whenever when when＋ever，寫在一起
+wherever wher where＋ever，共用一個 e
+however how how＋ever，寫在一起
+throughout through through＋out，gh 不發音
+therefore fore there＋fore，字尾有 e
+moreover more more＋over，寫在一起
+otherwise wise other＋wise，寫在一起
+meanwhile while mean＋while，寫在一起
+nevertheless the never＋the＋less，寫在一起
+nowadays days now＋a＋days，字尾有 s
+understand stand under＋stand，寫在一起
+breakfast break break＋fast，ea 念 /e/
+extraordinary traor extra＋ordinary，寫在一起
+cooperation op co＋operation，兩個 o 相連
+toward ward to＋ward，寫在一起
+disease ease dis＋ease，ea 念 /iː/
+yourself your your＋self，寫在一起
+themselves selves self 的複數是 selves
+ourselves selves self 的複數是 selves
+business busi busy＋ness，y 改成 i
+happiness pi happy＋ness，y 改成 i
+marriage riage marry＋age，y 改成 i
+truly tru true＋ly，e 要拿掉
+argument gu argue＋ment，e 要拿掉
+judgment judg judge＋ment，e 要拿掉
+fully ful full＋ly，只寫兩個 l
+surely sure sure＋ly，s 念 /ʃ/
+roughly rough rough＋ly，gh 念 /f/
+government ern govern＋ment，n 不要漏
+environment ron environ＋ment，n 不要漏
+environmental ron environ＋ment，n 不要漏
+development op develop＋ment，中間沒有 e
+knowledge knowl know＋ledge，k 不發音
+acknowledge knowl ac＋knowledge，k 不發音
+colleague league col＋league，gue 念 /ɡ/
+eventually tual event＋ual＋ly，有兩個 l
+majority jor major＋ity，寫在一起
+secretary re 拼法是 secret＋ary
+although though al＋though，ough 念 /oʊ/
+because cause be＋cause，au 念 /ɔː/
+ashamed shamed shame＋d，ed 念 /d/
+illness ill ill＋ness，寫在一起
+besides sides beside＋s，字尾有 s
+involvement volve involve＋ment，e 要留著
+
+# letters nobody hears
+interest terest 第一個 e 不發音，但要寫
+evening eve 第二個 e 不發音，但要寫
+vegetable vege 第二個 e 不發音，但要寫
+chocolate choco 第二個 o 不發音，但要寫
+temperature pera pera 念 /prə/，e 不發音
+laboratory ora ora 念 /rə/，o 不發音
+several er 中間的 er 念得輕，要寫
+probably a 中間的 a 不要漏
+library brar 兩個 r 都要寫：li-brar-y
+recognize og 中間有 g：rec-og-nize
+often ten t 不發音，listen 也是
+listen ten t 不發音，often 也是
+listener ten listen＋er，t 不發音
+castle tle t 不發音，listen 也是
+mortgage mort t 不發音，但要寫
+muscle cle c 不發音，cle 念 /əl/
+hour hour h 不發音，honest 也是
+honest hon h 不發音，hour 也是
+honor hon h 不發音，hour 也是
+exhibit hib h 不發音，但要寫
+exhibition hi h 不發音，但要寫
+exhaust haust h 不發音，但要寫
+vehicle hi h 不發音，但要寫
+adjust ad d 不發音，但要寫
+adjustment ad d 不發音，但要寫
+island is s 不發音，is 念 /aɪ/
+psychological psy psy 念 /saɪ/，p 不發音
+except cept x 後面還要寫 c
+exception cep x 後面還要寫 c
+excellent cel x 後面還要寫 c
+exceed ceed x 後面還要寫 c
+excite cite x 後面還要寫 c
+excitement cite x 後面還要寫 c
+excess cess x 後面寫 c，結尾兩個 s
+discipline ci s 後面還要寫 c
+acquire quire cqu 念 /kw/，c 不發音
+acquisition qui cqu 念 /kw/，c 不發音
+develop op op 念 /əp/，字尾沒有 e
+strength ngth 順序是 n-g-t-h
+length ngth 順序是 n-g-t-h
+strengthen strength 順序是 n-g-t-h
+
+# letters that say something else
+people peo eo 念 /iː/，o 不發音
+woman wom o 念 /ʊ/，複數是 women
+busy bus u 念 /ɪ/，business 也是
+what a wh 念 /w/，a 念 /ʌ/
+one o o 念 /wʌ/，once 也是
+once o o 念 /wʌ/，one 也是
+again gain ai 念 /e/，said 也是
+against gainst ai 念 /e/，again 也是
+eye eye 三個字母 e-y-e，念 /aɪ/
+owe owe owe 念 /oʊ/，e 不發音
+heart ear hear＋t，ear 念 /ɑːr/
+key ey ey 念 /iː/，不是 ee
+they ey the＋y，ey 念 /eɪ/
+friend ie ie 念 /e/，先 i 再 e
+friendly friend ie 念 /e/，先 i 再 e
+friendship friend ie 念 /e/，先 i 再 e
+receive ceive c 後面寫 ei，念 /iː/
+perceive ceive c 後面寫 ei，念 /iː/
+weird eir eir 念 /ɪr/，先 e 再 i
+foreign eign eign 念 /ən/，g 不發音
+height eigh 拼法像 weight，念 /aɪ/
+straight aigh aigh 念 /eɪ/，gh 不發音
+daughter daugh augh 念 /ɔː/，gh 不發音
+ought ough ough 念 /ɔː/，gh 不發音
+though ough ough 念 /oʊ/，although 也是
+through ough ough 念 /uː/，gh 不發音
+enough nough gh 念 /f/，laugh 也是
+rough gh gh 念 /f/，enough 也是
+tough gh gh 念 /f/，enough 也是
+cough ou ou 念 /ɔː/，gh 念 /f/
+laugh au au 念 /æ/，gh 念 /f/
+laughter laugh laugh＋ter，gh 念 /f/
+aunt au au 念 /æ/，laugh 也是
+beautiful beau eau 念 /juː/，結尾一個 l
+beauty beau eau 念 /juː/，beautiful 也是
+yeah eah eah 念 /eə/，h 不發音
+folk ol ol 念 /oʊ/，l 不發音
+sugar sug s 念 /ʃ/，sure 也是
+language guage 先 u 再 a，age 念 /ɪdʒ/
+distinguish guish gu 念 /ɡw/，language 也是
+persuade suade su 念 /sw/，字尾是 ade
+minute ute ute 念 /ɪt/，e 不發音
+question tion tion 在 s 後面念 /tʃən/
+suggestion tion tion 在 s 後面念 /tʃən/
+equation tion tion 在這裡念 /ʒən/
+decision sion sion 念 /ʒən/，vision 也是
+patient tient tient 念 /ʃənt/
+species cies cies 念 /ʃiːz/
+efficiency cien cien 念 /ʃən/，efficient 也是
+especially cial cial 念 /ʃəl/，special 也是
+financial cial cial 念 /ʃəl/，special 也是
+ocean cean cean 念 /ʃən/
+fashion ion shion 念 /ʃən/，不是 tion
+region gion gion 念 /dʒən/，religion 也是
+religion gion gion 念 /dʒən/，region 也是
+religious gious gious 念 /dʒəs/
+soldier dier di 念 /dʒ/
+appreciate ci ci 念 /ʃi/，p 要寫兩次
+sexual sex x 念 /kʃ/
+anxious anx x 念 /kʃ/，字尾是 ious
+anxiety xi x 在這裡念 /z/
+luxury lux x 念 /kʃ/，anxious 也是
+decide cide c 在 i 前面念 /s/
+exercise cise 字尾寫 cise，不是 size
+surprise prise 字尾寫 ise，不是 ize
+enterprise prise 字尾寫 ise，不是 ize
+comprise prise 字尾寫 ise，不是 ize
+compromise mise 字尾寫 ise，不是 ize
+advertise tise 字尾寫 ise，不是 ize
+revise vise 字尾寫 ise，不是 ize
+schedule sched ch 念 /k/，school 也是
+character char ch 念 /k/，school 也是
+restaurant tau au 念 /ə/，字尾是 rant
+tongue ngue ngue 念 /ŋ/，ue 不發音
+league gue gue 念 /ɡ/，ue 不發音
+technique nique que 念 /k/，unique 也是
+unique nique que 念 /k/，ue 不發音
+police lice ice 念 /iːs/，e 不發音
+promise ise ise 念 /ɪs/，e 不發音
+premise ise ise 念 /ɪs/，e 不發音
+purpose pose pose 念 /pəs/，e 不發音
+medicine cine c 念 /s/，字尾 e 不發音
+mobile bile bile 念 /bəl/，e 不發音
+iron ron 先寫 r 再寫 on，念 /ərn/
+pretty pret e 念 /ɪ/，t 要寫兩次
+theory theo eo 念 /ɪ/，o 不發音
+bury bur u 念 /e/，只有一個 r
+cigarette rette 字尾是 ette，念 /et/
+portrait trait trait 念 /trət/，有 ai
+orange ange ange 念 /ɪndʒ/，e 不發音
+clothes thes thes 念 /ðz/，e 不發音
+guarantee guar guar 念 /ɡer/，u 不發音
+separate a 中間寫 a，不是 e
+definitely nite 中間寫 i，不是 a
+fortune tune t 在 u 前面念 /tʃ/
+mature ture ture 念 /tʃɜːr/
+experience ence ence 念 /əns/，不是 ance
+volunteer teer eer 念 /ɪr/，career 也是
+inquiry qui qu 念 /kw/，i 念 /aɪ/
+
+# two that are easily taken for each other
+accept cept accept 是接受，except 是除外
+than a than 用來比較，then 是然後
+then e then 是然後，than 用來比較
+from o 先 r 再 o：f-r-o-m
+form or 先 o 再 r：f-o-r-m
+quite i quite 是相當，quiet 是安靜
+quiet et quiet 是安靜，quite 是相當
+lose o lose 一個 o，loose 兩個 o
+loose oo loose 兩個 o，lose 一個 o
+choose oo 兩個 o，過去式 chose 一個
+desert des desert 是沙漠，只有一個 s
+advice vice advice 是名詞，advise 是動詞
+advise vise advise 是動詞，advice 是名詞
+effect ef effect 是名詞，affect 是動詞
+affect af affect 是動詞，effect 是名詞
+breath ea breath 是名詞，breathe 是動詞
+breathe ea breathe 是動詞，breath 是名詞
+trial al trial 是審判，trail 是小路
+trail ai trail 是小路，trial 是審判
+wander wan wander 是閒逛，wonder 是想知道
+wonder won wonder 是想知道，wander 是閒逛
+latter lat latter 是後者，later 一個 t
+principal pal principal 是主要的，字尾 al
+principle ple principle 是原則，字尾 le
+too oo too 是「也、太」，有兩個 o
+see ee see 是看，sea 是海
+sea ea sea 是海，see 是看
+meet ee meet 是見面，meat 是肉
+meat ea meat 是肉，meet 是見面
+week ee week 是星期，weak 是虛弱
+weak ea weak 是虛弱，week 是星期
+here ere here 是這裡，hear 是聽
+hear ear hear 是聽，here 是這裡
+wear ear wear 是穿，where 是哪裡
+weigh eigh weigh 是稱重，way 是路
+whether wheth whether 是「是否」，weather 是天氣
+weather weath weather 是天氣，whether 是「是否」
+hole o hole 是洞，whole 是整個
+sail ai sail 是航行，sale 是銷售
+sale a sale 是銷售，sail 是航行
+add dd add 是加，ad 是廣告
+cell c cell 是細胞，sell 是賣
+role o role 是角色，roll 是滾動
+roll o roll 是滾動，role 是角色
+site i site 是地點，sight 是視力
+sight igh sight 是視力，site 是地點
+cite c cite 是引用，site 是地點
+piece ie piece 是一片，peace 是和平
+peace ea peace 是和平，piece 是一片
+son o son 是兒子，sun 是太陽
+sun u sun 是太陽，son 是兒子
+male a male 是男性，mail 是郵件
+mail ai mail 是郵件，male 是男性
+ensure en ensure 是確保，insure 是投保
+insure in insure 是投保，ensure 是確保
+plane a plane 是飛機，plain 是樸素的
+plain ai plain 是樸素的，plane 是飛機
+route ou route 是路線，root 是根
+root oo root 是根，route 是路線
+council cil council 是議會，counsel 是忠告
+counsel sel counsel 是忠告，council 是議會
+steal ea steal 是偷，steel 是鋼鐵
+steel ee steel 是鋼鐵，steal 是偷
+stare are stare 是盯著看，stair 是樓梯
+stair air stair 是樓梯，stare 是盯著看
+tail ai tail 是尾巴，tale 是故事
+tale a tale 是故事，tail 是尾巴
+buy uy buy 是買，by 是「在旁邊、被」
+forth or forth 是往前，fourth 是第四

@@ -10,9 +10,11 @@ import affix from './essentials-affix.js'
  * prepositions, phrasal verbs, money — and word formation, which is the
  * largest single scoring block in TOEIC Part 5 and was missing entirely.
  *
- * The teaching layer (explanations, tables, pitfalls) is fixed and offline so
- * it is right every time. Practice beyond the seed drills is generated per
- * learner — see generateDrills() in lib/gemini.js.
+ * Everything is fixed and offline, so that it is right every time. The questions are made of the
+ * drills here and those of essentials-tips.js — see lib/grammarGames.js.
+ *
+ * An `order` drill lists in `alt` every other order that is right as well: the same tiles, the same meaning.
+ * Like `answer` without a full stop — with one, scripts/speech-texts.mjs would want it recorded.
  */
 const ESSENTIALS = [...time, ...forms, ...usage, ...affix].map((u, i) => ({ ...u, order: i + 1 }))
 
